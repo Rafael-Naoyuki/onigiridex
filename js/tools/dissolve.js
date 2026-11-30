@@ -54,6 +54,12 @@ function poolHtml(lv, title, per, qtyHtml){
 const POOL_CACHE = new Map();
 const poolOf = lv => { lv = Math.max(lv, 20); if (!POOL_CACHE.has(lv)) POOL_CACHE.set(lv, matPool(lv).map(([m]) => m)); return POOL_CACHE.get(lv); };
 const disQty = lv => lv >= 6 ? 3 : lv >= 3 ? 2 : 1;
+// no-recipe magatama: units rolled in total (Lv 8+ adds 1 unit of a second material), and the chance that none comes back
+const disUnits = lv => disQty(lv) + (lv >= 8 ? 1 : 0);
+const disNone = (lv, p) => Math.pow(1 - p, disUnits(lv));
+// chance of getting exactly k+1 of one given material, times the pool size (the Lv 8+ second material adds to x1)
+const poolAmounts = (lv, p) => binom(disQty(lv), p).slice(1).map((v, k) => v + (k == 0 && lv >= 8 ? p : 0));
+const lvRange = lv => `drop Lv ${Math.max(1, Math.max(20, lv) - 30)}–${Math.max(20, lv)}`;
 function disSources(i, lv){
   const p = disUnitChance(lv), rows = [];
   (DIS_FROM[i] || []).forEach(k => { const d = DIS[k], q = RECIPES[d.r].m.filter(([m]) => m == i).reduce((a, [, n]) => a + n, 0), pp = d.ba ? 1 : p;
@@ -61,9 +67,12 @@ function disSources(i, lv){
   DIS.forEach((d, k) => {
     if (d.ub || d.ba) return;
     if (d.r < 0){
-      const pool = poolOf(d.lv + 2); if (!pool.includes(i)) return;
+      const pool = poolOf(d.lv + 2);
       const q = disQty(lv), n = pool.length;
-      rows.push({k, how: "pool", n, q, pp: p, scale: 1 / n, exp: q * p / n, any: (1 - Math.pow(1 - p, q)) / n});
+      if (pool.includes(i)){ const x = lv >= 8 ? p : 0;   // Lv 8+: one more unit of a different material
+        rows.push({k, how: "pool", n, q, pp: p, scale: 1 / n, exp: (q * p + x) / n, any: (1 - Math.pow(1 - p, q) + x) / n, dist: poolAmounts(lv, p).map(v => v / n)}); }
+      const fb = poolOf(d.lv - 15);
+      if (fb.includes(i)){ const f = disNone(lv, p) / fb.length; rows.push({k, how: "cons", n: fb.length, q: 1, pp: 1, scale: f, exp: f, any: f}); }
     } else {
       const pool = poolOf(d.lv - 15); if (!pool.includes(i)) return;
       const none = RECIPES[d.r].m.reduce((a, [, n]) => a * Math.pow(1 - p, n), 1);
@@ -91,10 +100,12 @@ function disResultHtml(k, lv){
       ${r ? `<div class="wrap"><table class="tbl"><thead><tr><th>Material</th><th class="r">In the recipe</th><th class="r">Expected back</th><th class="r">At least 1</th><th>Chance of each amount</th></tr></thead><tbody>
         ${mats.map(x => `<tr><td>${itemLink(x.m)}</td><td class="r num">×${fmt(x.n)}</td><td class="r num"><b>${x.exp >= 10 ? fmt(Math.round(x.exp)) : x.exp.toFixed(2)}</b></td><td class="r">${pct(x.any)}</td><td class="qds">${qtyDist(x.n, d.ba ? 1 : p)}</td></tr>`).join("")}
         </tbody></table></div>
-        <div class="hint">Recipe: <a href="#/item/${r.i}" style="color:var(--accent2)">${esc(ITEMS[r.i][0])}</a> · ${fmt(r.p)} ryou to craft.${!d.ba && pNothing > 0.0005 ? ` If nothing comes back (${(pNothing * 100).toFixed(pNothing < .01 ? 2 : 1)}%), you get 1 random material instead:` : ""}</div>
-        ${!d.ba && pNothing > 0.0005 ? poolHtml(d.lv - 15, `Consolation pool (drop Lv ${Math.max(20, d.lv - 15) - 30}–${Math.max(20, d.lv - 15)})`, pNothing, `<span class="qd"><b>×1</b> always</span>`).replace("<details class=\"grp pool\" open>", "<details class=\"grp pool\">") : ""}`
+        <div class="hint">Recipe: <a href="#/item/${r.i}" style="color:var(--accent2)">${esc(ITEMS[r.i][0])}</a> · ${fmt(r.p)} ryou to craft.${!d.ba && pNothing > 0.0005 ? ` If nothing comes back (${(pNothing * 100).toFixed(pNothing < .01 ? 2 : 1)}%), you get 1 random material from the fallback pool instead:` : ""}</div>
+        ${!d.ba && pNothing > 0.0005 ? poolHtml(d.lv - 15, `Fallback pool (${lvRange(d.lv - 15)})`, pNothing, `<span class="qd"><b>×1</b> always</span>`).replace("<details class=\"grp pool\" open>", "<details class=\"grp pool\">") : ""}`
       : `<div class="note">No crafting recipe: you get <b>${lv >= 6 ? 3 : lv >= 3 ? 2 : 1}× one random material</b>${lv >= 8 ? " plus 1 more (different) random material" : ""} from the pool below; each unit still has the ${(p * 100).toFixed(0)}% chance to come back.</div>
-         ${poolHtml(d.lv + 2, `Random material pool (drop Lv ${Math.max(20, d.lv + 2) - 30}–${Math.max(20, d.lv + 2)})`, 1 - Math.pow(1 - p, disQty(lv)), qtyDist(disQty(lv), p))}`}
+         ${poolHtml(d.lv + 2, `Main pool (${lvRange(d.lv + 2)})`, d.ba ? 1 : 1 - Math.pow(1 - p, disQty(lv)) + (lv >= 8 ? p : 0), qtyDist(disQty(lv), d.ba ? 1 : p) + (lv >= 8 ? ` <span class="mute">+ second material:</span> ${qtyDist(1, d.ba ? 1 : p)}` : ""))}
+         ${d.ba ? "" : `<div class="callout" style="margin:10px 0"><span><b>${pct(disNone(lv, p))}</b> of the time the main pool gives nothing (${disUnits(lv) > 1 ? `all ${disUnits(lv)} rolls fail` : "the roll fails"}). You then get <b>1 material from the fallback pool</b>, which has lower drop levels.</span></div>
+         ${poolHtml(d.lv - 15, `Fallback pool (${lvRange(d.lv - 15)})`, disNone(lv, p), `<span class="qd"><b>×1</b> always</span>`)}`}`}
       ${!d.ba ? `<h3 class="sub-h" style="margin-top:16px">Gemstones</h3>
         ${g.chance > 0 ? `<div class="gemline"><span><b>${pct(g.chance)}</b> chance of gems · avg ${g.avg.toFixed(2)} per dissolve</span><span class="qds">${g.dist.map(([c, pc]) => `<span class="qd"><b>×${c}</b> ${pct(pc)}</span>`).join("")}</span></div>
           <div class="chips" style="margin-top:6px">${g.types.map(i => `<span class="chip">${itemLink(i)}</span>`).join("")}</div><div class="hint">One gem type per dissolve, picked at random: each type ${pct(g.chance / g.types.length)} per dissolve.</div>`

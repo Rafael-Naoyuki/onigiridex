@@ -11,10 +11,12 @@ function planAdd(i, q = 1){
 // crafting tree with a shared "already have" pool, so an item you own is only counted once
 function planCompute(){
   const pool = Object.assign({}, PLAN.own);
-  const raw = new Map(), recipes = new Map(), gross = new Map(), choices = new Map();
+  const raw = new Map(), recipes = new Map(), gross = new Map(), choices = new Map(), made = new Map();
   let crafts = 0, ryou = 0, nodes = 0;
   const visit = (i, qty, depth, seen) => {
     nodes++;
+    if (PLAN_GEAR.includes(ITEMS[i][2]) && RCP_MAKE[i]){   // craftable gear of the plan, for the "already made" checklist
+      const g = made.get(i) || {need: 0, rest: 0, sub: false}; g.need += qty; g.rest += Math.max(0, qty - (pool[i] || 0)); if (depth) g.sub = true; made.set(i, g); }
     const take = Math.min(pool[i] || 0, qty); if (take) pool[i] -= take;
     const rest = qty - take, list = RCP_MAKE[i] || [];
     const n = {i, qty, have: take, rest, kids: [], canCraft: list.length > 0, alt: list.length};
@@ -35,7 +37,21 @@ function planCompute(){
     return n;
   };
   const roots = PLAN.targets.filter(t => ITEMS[t.i]).map(t => visit(t.i, Math.max(1, t.q | 0), 0, new Set()));
-  return {roots, raw, gross, recipes, crafts, ryou, choices};
+  return {roots, raw, gross, recipes, crafts, ryou, choices, made};
+}
+
+// ---- checklist of the weapons / magatama / accessories inside the tree: tick one and everything under it is skipped
+const PLAN_GEAR = [8, 9, 26];
+const planByName = (a, b) => ITEMS[a][0].localeCompare(ITEMS[b][0]);
+function planMade(made){
+  const list = [...made.entries()].filter(([, g]) => g.sub);
+  if (!list.length) return "";
+  const n = list.filter(([, g]) => g.rest == 0).length;
+  return `<details class="card plan-choose" id="pmade" ${PLAN.showMade !== false ? "open" : ""}>
+    <summary class="sim-head"><h3>Already made? <span class="mute">${n} of ${list.length} ticked · a ticked item removes all the materials under it</span></h3><span class="plan-rec-t">${PLAN.showMade !== false ? "Hide" : "Show"}</span></summary>
+    ${PLAN_GEAR.map(k => { const rows = list.filter(([i]) => ITEMS[i][2] == k).sort((a, b) => planByName(a[0], b[0])); return rows.length ? `<h4 class="pm-h">${esc(KIND[k] || "Other")}</h4><div class="pm-list">${rows.map(([i, g]) => `<div class="pm-item ${g.rest == 0 ? "on" : ""}">
+      <input type="checkbox" data-made="${i}|${g.need}" ${g.rest == 0 ? "checked" : ""} aria-label="I already have ${g.need} ${esc(ITEMS[i][0])}">${itemLink(i)}${g.need > 1 ? `<span class="pm-n">have <input class="pl-have" type="number" min="0" data-own="${i}" value="${PLAN.own[i] || ""}" placeholder="0" aria-label="Have"> / ${fmt(g.need)}</span>` : ""}</div>`).join("")}</div>` : ""; }).join("")}
+  </details>`;
 }
 
 // short description of a recipe, so two recipes of the same item can be told apart
@@ -107,7 +123,7 @@ function planGroups(gross){
   const kinds = [...byKind.keys()].sort((a, b) => rank(a) - rank(b) || a - b);
   if (!kinds.length) return `<tr><td colspan="5">${emptyState("Nothing to farm", "Everything in this plan is crafted from items you already have.")}</td></tr>`;
   return kinds.map(k => {
-    const rows = byKind.get(k).sort((a, b) => (a[1].rest == 0) - (b[1].rest == 0) || b[1].rest - a[1].rest || ITEMS[a[0]][0].localeCompare(ITEMS[b[0]][0]));
+    const rows = byKind.get(k).sort((a, b) => (a[1].rest == 0) - (b[1].rest == 0) || (PLAN.sort == "name" ? 0 : b[1].rest - a[1].rest) || ITEMS[a[0]][0].localeCompare(ITEMS[b[0]][0]));
     const left = rows.filter(r => r[1].rest > 0).length, hidden = !!(PLAN.hideKind || {})[k];
     return `<tr class="pl-grp ${hidden ? "shut" : ""}" data-hkind="${k}" tabindex="0" role="button" aria-expanded="${!hidden}" title="Click to ${hidden ? "show" : "hide"} this group"><td colspan="5"><i class="pl-arr">${hidden ? "▸" : "▾"}</i>${esc(KIND[k] || "Other")} <em>${rows.length}</em><span>${left ? `${left} to get` : "all done ✓"}${hidden ? " · hidden" : ""}</span></td></tr>` +
       (hidden ? "" : rows.map(([i, g]) => `<tr class="${g.rest == 0 ? "pl-done" : ""}"><td class="name">${itemLink(i)}</td><td class="r num">${fmt(g.need)}</td>
@@ -159,7 +175,7 @@ function planPlaces(gross){
   let html = groups.map(({r, ks}) => {
     const runs = Math.max(...ks.map(k => runsTxt(need[k].rest, r.per[k].exp)));
     const body = `<table class="pf-tbl"><thead><tr><th>Item</th><th class="r">Missing</th><th class="r"><span class="tip" title="Chance to get at least one in one full clear">Per run</span></th><th class="r"><span class="tip" title="Average runs to collect what is missing">Runs</span></th><th class="r">Have</th></tr></thead><tbody>
-      ${ks.sort((a, b) => runsTxt(need[b].rest, r.per[b].exp) - runsTxt(need[a].rest, r.per[a].exp)).map(k => { const x = need[k], p = r.per[k], rn = runsTxt(x.rest, p.exp);
+      ${ks.sort((a, b) => PLAN.sort == "name" ? planByName(items[a], items[b]) : runsTxt(need[b].rest, r.per[b].exp) - runsTxt(need[a].rest, r.per[a].exp)).map(k => { const x = need[k], p = r.per[k], rn = runsTxt(x.rest, p.exp);
         return `<tr><td class="name">${itemLink(x.i)}${p.best?.eid != null ? `<div class="pf-mob">${esc(E[p.best.eid]?.n || "")}${p.best.boss ? " · boss" : ""}</div>` : p.best?.rank ? `<div class="pf-mob">clear reward</div>` : ""}</td>
           <td class="r num"><b>${fmt(x.rest)}</b></td><td class="r">${pct(1 - p.none)}</td><td class="r num">${isFinite(rn) ? "~" + fmt(rn) : "—"}</td><td class="r">${haveIn(x.i)}</td></tr>`; }).join("")}</tbody></table>`;
     return card(`d:${r.d.id}:${r.diff}`, `${dunLink(r.d.id)} <span class="chip d${r.diff}"><b>${DIFFS[r.diff]}</b></span>`, [r.d.gn ? esc(r.d.gn) : "", r.L.lv > 0 ? `Lv ${r.L.lv}` : "", `<b>${ks.length}</b> item${ks.length > 1 ? "s" : ""} here`, isFinite(runs) ? `~${fmt(runs)} runs for all` : ""].filter(Boolean).join(" · "), "dun", body,
@@ -170,7 +186,7 @@ function planPlaces(gross){
   html += [...other.entries()].sort((a, b) => order(a[0]) - order(b[0])).map(([key, ks]) => {
     const t = key.startsWith("f:") ? [`<a href="#/field/${key.slice(2)}">${esc(ST[key.slice(2)]?.n || "Field")}</a> <span class="chip">FIELD</span>`, "Respawning field monsters"] : OTHER_T[key];
     const body = `<table class="pf-tbl"><thead><tr><th>Item</th><th class="r">Missing</th><th>How to get</th><th class="r">Have</th></tr></thead><tbody>
-      ${ks.map(k => { const x = need[k]; return `<tr><td class="name">${itemLink(x.i)}</td><td class="r num"><b>${fmt(x.rest)}</b></td><td>${gearChips(x.i, gearSources(x.i))}</td><td class="r">${haveIn(x.i)}</td></tr>`; }).join("")}</tbody></table>`;
+      ${ks.sort((a, b) => PLAN.sort == "name" ? planByName(items[a], items[b]) : need[b].rest - need[a].rest).map(k => { const x = need[k]; return `<tr><td class="name">${itemLink(x.i)}</td><td class="r num"><b>${fmt(x.rest)}</b></td><td>${gearChips(x.i, gearSources(x.i))}</td><td class="r">${haveIn(x.i)}</td></tr>`; }).join("")}</tbody></table>`;
     return card(key, t[0], t[1] +` · <b>${ks.length}</b> item${ks.length > 1 ? "s" : ""}`, key.startsWith("f:") ? "field" : key, body);
   }).join("");
   if (done.length) html += `<details class="pf-card done"><summary class="pf-h"><div class="pf-t">Already have <span class="ok">✓</span></div><span class="mute">${done.length} item${done.length > 1 ? "s" : ""}</span></summary>
@@ -238,6 +254,7 @@ function viewPlan(){
     <div class="sim-kpi"><span>Crafting cost</span><b>${fmtM(res.ryou)} <small>ryou</small></b></div>
     <div class="sim-kpi"><span>Recipes needed</span><b>${fmt(recList.length)}</b></div>
   </div>
+  ${planMade(res.made)}
   ${planChoices(res.choices)}
   <div class="plan-main ${dia ? "dia" : ""}">
     <section class="card plan-tree">
@@ -253,6 +270,7 @@ function viewPlan(){
     <section class="card plan-list">
       <div class="sim-head"><h3>What to farm</h3><div class="sim-head-ctl">
         <div class="seg" role="group" aria-label="Group by"><button data-pgrp="type" class="${PLAN.grp == "place" ? "" : "on"}" title="One table grouped by item type">By type</button><button data-pgrp="place" class="${PLAN.grp == "place" ? "on" : ""}" title="One card per dungeon: everything you can get there together">By place</button></div>
+        <div class="seg" role="group" aria-label="Sort by"><button data-psort="qty" class="${PLAN.sort == "name" ? "" : "on"}" aria-pressed="${PLAN.sort != "name"}" title="Most missing first (by place: most runs first)">Quantity</button><button data-psort="name" class="${PLAN.sort == "name" ? "on" : ""}" aria-pressed="${PLAN.sort == "name"}" title="A to Z">Name</button></div>
         <span class="pf-folds"><button class="linkbtn" id="pfold" title="Fold every group">Hide all</button><button class="linkbtn" id="punfold" title="Unfold every group">Show all</button></span>
         ${farmable.length ? `<button class="btn pri sm" id="pfarm" title="Best dungeons for every raw material that drops">Open ${farmable.length} in Farm Finder</button>` : ""}</div></div>
       ${PLAN.grp != "place" ? `<div class="wrap"><table class="tbl plan-tbl"><thead><tr><th>Item</th><th class="r">Need</th><th class="r">Have</th><th class="r">Missing</th><th>How to get</th></tr></thead><tbody>
@@ -342,6 +360,9 @@ function bindPlan(farmable){
   if ($("#pexp")) $("#pexp").onclick = () => { if (PLAN.view == "tree"){ PLAN_DOPEN.clear(); PLAN_DDEF = true; re(); } else $$(".plan-tree details").forEach(d => d.open = true); };
   if ($("#pcol")) $("#pcol").onclick = () => { if (PLAN.view == "tree"){ PLAN_DOPEN.clear(); PLAN_DDEF = false; re(); } else $$(".plan-tree details").forEach(d => d.open = false); };
   if ($("#pfarm")) $("#pfarm").onclick = () => farmGo(farmable);
+  $$("[data-psort]").forEach(b => b.onclick = () => { PLAN.sort = b.dataset.psort; re(); });
+  $$("[data-made]").forEach(c => c.onchange = () => { const [i, n] = c.dataset.made.split("|").map(Number); if (c.checked) PLAN.own[i] = n; else delete PLAN.own[i]; re(); });
+  if ($("#pmade")) $("#pmade").ontoggle = e => { PLAN.showMade = e.target.open; savePlan(); const t = $("#pmade .plan-rec-t"); if (t) t.textContent = PLAN.showMade ? "Hide" : "Show"; };
   $$("[data-pgrp]").forEach(b => b.onclick = () => { PLAN.grp = b.dataset.pgrp; re(); });
   // fold / unfold groups of "What to farm" (by type: item kind, by place: dungeon card)
   const foldKind = k => { PLAN.hideKind = Object.assign({}, PLAN.hideKind); if (PLAN.hideKind[k]) delete PLAN.hideKind[k]; else PLAN.hideKind[k] = 1; re(); };

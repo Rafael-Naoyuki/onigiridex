@@ -181,13 +181,13 @@ function viewItem(i, qs){
           <td>${bb ? (bb.eid ? enemyLink(bb.eid) + " · " : "") + (bb.did ? dunLink(bb.did) + ` <span class="chip d${bb.diff}"><b>${DIFFS[bb.diff]}</b></span> ${pct(bb.p)}` : "") : ""}${bs ? `${bb ? " · " : ""}<span class="mute">${bs} shop${bs > 1 ? "s" : ""}</span>` : ""}${!bb && !bs ? `<span class="faint">event / quest / cash</span>` : ""}</td></tr>`; }).join("")}</tbody></table></div>` : ""}`;
   } else if (tab == "dissolve"){
     const how = x => x.how == "recipe" ? `<span class="chip">recipe ×${fmt(x.q)}</span>` : x.how == "pool" ? `<span class="chip" title="No recipe: one material out of ${x.n} is picked">random 1 of ${x.n}${x.q > 1 ? ` · ×${x.q}` : ""}</span>`
-      : `<span class="chip faint" title="Only when nothing of the recipe comes back: one material out of ${x.n}">consolation 1 of ${x.n}</span>`;
+      : `<span class="chip faint" title="Only when nothing else comes back: one material out of ${x.n}">fallback 1 of ${x.n}</span>`;
     const nR = disFrom.filter(x => x.how == "recipe").length, nP = disFrom.filter(x => x.how == "pool").length, nC = disFrom.filter(x => x.how == "cons").length;
     body = `<div class="hint" style="margin:0 0 8px">Dissolution skill level <b>${DUI.lv}</b> (change it in <a href="#/dissolve" style="color:var(--accent2)">Magatama Dissolution</a>) ·
-        ${[[nR, "from the recipe"], [nP, "from the random pool of magatama without recipe"], [nC, "as consolation"]].filter(([n]) => n).map(([n, t]) => `<b>${n}</b> ${t}`).join(" · ")}</div>
+        ${[[nR, "from the recipe"], [nP, "from the random pool of magatama without recipe"], [nC, "from the fallback pool"]].filter(([n]) => n).map(([n, t]) => `<b>${n}</b> ${t}`).join(" · ")}</div>
       <div class="wrap"><table class="tbl"><thead><tr><th>Dissolve this magatama</th><th class="r">Lv</th><th>How</th><th class="r"><span class="tip" title="Average amount of this item per dissolve">Expected</span></th><th class="r">Chance per dissolve</th><th>Chance of each amount</th><th>How to get the magatama</th><th></th></tr></thead><tbody>
       ${disFrom.slice(0, 250).map(x => { const d = DIS[x.k]; return `<tr><td>${itemLink(d.c)}</td><td class="r num">${d.lv}</td><td>${how(x)}${d.ba ? ` <span class="badge b-elite">ALL</span>` : ""}</td>
-        <td class="r num"><b>${x.exp >= 10 ? fmt(Math.round(x.exp)) : x.exp >= 0.01 ? x.exp.toFixed(2) : x.exp.toFixed(4)}</b></td><td class="r">${pct(x.any)}</td><td class="qds">${qtyDist(x.q, x.pp, x.scale)}</td>
+        <td class="r num"><b>${x.exp >= 10 ? fmt(Math.round(x.exp)) : x.exp >= 0.01 ? x.exp.toFixed(2) : x.exp.toFixed(4)}</b></td><td class="r">${pct(x.any)}</td><td class="qds">${x.dist ? x.dist.map((v, k) => `<span class="qd"><b>×${k + 1}</b> ${pct(v)}</span>`).join("") : qtyDist(x.q, x.pp, x.scale)}</td>
         <td style="font-size:12.5px">${howToGet(d.c)}</td><td class="r"><a class="btn sm" href="#/dissolve" data-dsel="${d.c}">Details</a></td></tr>`; }).join("")}</tbody></table></div>
       ${disFrom.length > 250 ? `<div class="mute" style="margin-top:6px">Showing the best 250 of ${disFrom.length}.</div>` : ""}`;
   } else if (tab == "dissolveinto" && disSelf != null){

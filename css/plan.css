@@ -226,3 +226,14 @@ details.pn[open]>summary .pn-row::before{transform:rotate(90deg)}
 .pe-item span{font-weight:700;font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .pe-item em{font-style:normal;font-size:11px;color:var(--faint)}
 @media (max-width:900px){.pe-steps{grid-template-columns:1fr}}
+
+/* already-made checklist */
+.pm-h{margin:8px 0 4px;font-size:12px;color:var(--mute)}
+.pm-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,270px),1fr));gap:4px 14px}
+.pm-item{display:flex;align-items:center;gap:8px;padding:5px 4px;min-width:0;border-bottom:1px solid color-mix(in srgb,var(--line) 50%,transparent);font-size:12.5px}
+.pm-item>input[type=checkbox]{flex:none;width:17px;height:17px;accent-color:var(--gold);cursor:pointer}
+.pm-item>.it{min-width:0}
+.pm-item.on>.it{opacity:.6}
+.pm-n{margin-left:auto;flex:none;color:var(--mute);white-space:nowrap}
+.plan-list .sim-head-ctl{flex-wrap:wrap}
+@media (max-width:640px){.pn-row{flex-wrap:wrap}.pn-kids{padding-left:6px;margin-left:4px}}
