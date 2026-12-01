@@ -46,6 +46,7 @@ function route(){
     console.error(err);
     app.innerHTML = emptyState("Something went wrong on this page", esc(err.message));
   }
+  if (typeof bindSchedule == "function") bindSchedule();
   if (!keepScroll) window.scrollTo(0, 0);
 }
 window.addEventListener("hashchange", route);

@@ -1,0 +1,26 @@
+/* dungeon schedule */
+.sc-now{display:flex;flex-wrap:wrap;gap:8px 28px;align-items:center;padding:14px 18px;margin-bottom:14px;background:var(--card);border:1px solid color-mix(in srgb,var(--gold) 45%,var(--line));border-radius:var(--radius,14px)}
+.sc-now span{display:block;font-size:12px;color:var(--mute)}
+.sc-now b{font-size:20px;color:var(--gold)}
+.sc-now p{margin:0;flex:1 1 260px;font-size:12.5px;color:var(--mute)}
+.sc-days{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px;margin-bottom:18px}
+.sc-day{position:relative;display:flex;flex-direction:column;gap:2px;padding:9px 10px;text-align:left;font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:10px;cursor:pointer;min-width:0}
+.sc-day:hover{border-color:var(--gold)}
+.sc-day.on{background:linear-gradient(180deg,var(--teal),var(--teal2));border-color:#c99a45;color:#fff}
+.sc-day span{font-size:11.5px;color:var(--mute);line-height:1.35}
+.sc-day.on span{color:#fff}
+.sc-day em{font-style:normal;font-size:11px;font-weight:700;color:var(--gold)}
+.sc-day.on em{color:#ffe2a0}
+.sc-tbl td,.sc-tbl th{vertical-align:middle}
+.sc-tbl .d{text-align:center;width:62px}
+.sc-tbl .d.now{background:color-mix(in srgb,var(--gold) 12%,transparent)}
+.sc-tbl .dot{display:inline-block;width:11px;height:11px;border-radius:50%;background:var(--gold)}
+.sc-tbl tr.g td{font-weight:700;color:var(--gold);background:var(--bg2)}
+.sc-chips{display:inline-flex;gap:4px;align-items:center;flex-wrap:wrap}
+.sc-chips .chip.now{border-color:var(--gold);color:var(--gold);font-weight:700}
+.sc-home{padding:14px 16px}
+.sc-home-h{display:flex;flex-wrap:wrap;gap:4px 14px;align-items:baseline;margin-bottom:10px}
+.sc-home-h a{margin-left:auto;color:var(--gold);font-weight:700}
+.sc-home .chips{display:flex;flex-wrap:wrap;gap:6px}
+.sc-home .chip{white-space:normal}
+@media (max-width:760px){.sc-days{grid-template-columns:repeat(2,minmax(0,1fr))}.sc-home-h a{margin-left:0}}

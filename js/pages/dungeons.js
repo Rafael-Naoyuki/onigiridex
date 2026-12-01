@@ -21,9 +21,10 @@ function viewEndgame(){
     <p class="mute endgame-sub">${esc(g.sub)}</p>
     <div class="grid">${g.ds.map(dungeonCard).join("")}</div></section>`).join("") || emptyState("No endgame dungeons found", "")}`;
 }
-const dungeonTabs = active => `<nav class="tabs dtabs-page"><a href="#/dungeons" class="${active == "all" ? "on" : ""}">All dungeons</a><a href="#/dungeons/endgame" class="${active == "endgame" ? "on" : ""}">Endgame<span class="n">${DUN.filter(d => d.L.some(Boolean) && ENDGAME.some(g => g.test(d))).length}</span></a></nav>`;
+const dungeonTabs = active => `<nav class="tabs dtabs-page"><a href="#/dungeons" class="${active == "all" ? "on" : ""}">All dungeons</a><a href="#/dungeons/schedule" class="${active == "schedule" ? "on" : ""}">Schedule</a><a href="#/dungeons/endgame" class="${active == "endgame" ? "on" : ""}">Endgame<span class="n">${DUN.filter(d => d.L.some(Boolean) && ENDGAME.some(g => g.test(d))).length}</span></a></nav>`;
 function viewDungeons(sub){
   if (sub == "endgame") return viewEndgame();
+  if (sub == "schedule") return viewSchedule();
   setCrumbs([["Dungeons"]]);
   const st = load("od2-dfilter", {q:"", ev:false, sort:"region", maxLv:""});
   app.innerHTML = `${ph({title:"Dungeons", sub:"Grouped by the town or field where the entrance is, ordered by level."})}
@@ -110,7 +111,7 @@ function viewDungeon(id, qs){
   else body = tab == "drops" ? dDrops() : tab == "rewards" && L.rr ? dRewards() : dFloors();
   app.innerHTML = `${ph({k: esc(d.gn || "Dungeon"), title: esc(d.n) + (d.ara ? ` <span class="badge b-ara">ARAMITAMA</span>` : ""), jp: d.j, sub: d.desc ? esc(d.desc) : "",
       actions: `${boss ? `<button class="btn pri" data-sim="${boss.eid}|${esc(boss.vname)}|${d.id}|${diff}">Simulate boss</button>` : ""}`})}
-    <div class="ctlbar">${diffSeg(diff, d.L.map((x, i) => x ? i : -1).filter(i => i >= 0), i => `${DIFFS[i]} · ${d.L[i].lv > 0 ? "Lv " + d.L[i].lv : "—"}`)}${fixed ? `<span class="chip">Fixed party of <b>${L.fp}</b></span>` : partySeg()}</div>
+    <div class="ctlbar">${diffSeg(diff, d.L.map((x, i) => x ? i : -1).filter(i => i >= 0), i => `${DIFFS[i]} · ${d.L[i].lv > 0 ? "Lv " + d.L[i].lv : "—"}`)}${fixed ? `<span class="chip">Fixed party of <b>${L.fp}</b></span>` : partySeg()}${weekChips(d.id)}</div>
     <div class="tiles">
       ${tile("Recommended Lv", L.lv > 0 ? L.lv : "—", "", "hl")}${tile("Floors", L.f.length)}${tile("Kills / clear", fmt(kills), "real spawn count")}
       ${tile("Boss", boss ? `<a href="#/monster/${boss.eid}?v=${encodeURIComponent(boss.vname)}">${esc(boss.e.n)}</a>` : "—", boss ? `${fmtM(boss.v[1])} HP · DEF ${fmtM(boss.v[3])}` : "", "wide")}
