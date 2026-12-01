@@ -42,6 +42,8 @@ function planCompute(){
 
 // ---- checklist of the weapons / magatama / accessories inside the tree: tick one and everything under it is skipped
 const PLAN_GEAR = [8, 9, 26];
+// "have" total + a "+" box: type what you just farmed and it is added to the total
+const planHave = i => `<span class="pl-hv"><input class="pl-have" type="number" min="0" data-own="${i}" value="${PLAN.own[i] || ""}" placeholder="0" aria-label="Have"><input class="pl-add" type="number" data-ownadd="${i}" placeholder="+" title="Add what you just farmed: type the amount and press Enter (a negative number subtracts)" aria-label="Add farmed ${esc(ITEMS[i][0])}"></span>`;
 const planByName = (a, b) => ITEMS[a][0].localeCompare(ITEMS[b][0]);
 function planMade(made){
   const list = [...made.entries()].filter(([, g]) => g.sub);
@@ -127,7 +129,7 @@ function planGroups(gross){
     const left = rows.filter(r => r[1].rest > 0).length, hidden = !!(PLAN.hideKind || {})[k];
     return `<tr class="pl-grp ${hidden ? "shut" : ""}" data-hkind="${k}" tabindex="0" role="button" aria-expanded="${!hidden}" title="Click to ${hidden ? "show" : "hide"} this group"><td colspan="5"><i class="pl-arr">${hidden ? "▸" : "▾"}</i>${esc(KIND[k] || "Other")} <em>${rows.length}</em><span>${left ? `${left} to get` : "all done ✓"}${hidden ? " · hidden" : ""}</span></td></tr>` +
       (hidden ? "" : rows.map(([i, g]) => `<tr class="${g.rest == 0 ? "pl-done" : ""}"><td class="name">${itemLink(i)}</td><td class="r num">${fmt(g.need)}</td>
-        <td class="r"><input class="pl-have" type="number" min="0" data-own="${i}" value="${PLAN.own[i] || ""}" placeholder="0" aria-label="Have"></td>
+        <td class="r">${planHave(i)}</td>
         <td class="r num">${g.rest ? `<b>${fmt(g.rest)}</b>` : `<span class="ok">✓</span>`}</td>
         <td>${g.rest ? gearChips(i, gearSources(i)) : ""}</td></tr>`).join(""));
   }).join("");
@@ -167,7 +169,7 @@ function planPlaces(gross){
     const key = f ? "f:" + f.sid : src.find(s => s.k == "reward") ? "reward" : src.find(s => s.label == "Appraise") ? "appraise" : src.find(s => s.k == "shop") ? "shop" : src.find(s => s.k == "box") ? "box" : "none";
     (other.get(key) || other.set(key, []).get(key)).push(k);
   }
-  const haveIn = i => `<input class="pl-have" type="number" min="0" data-own="${i}" value="${PLAN.own[i] || ""}" placeholder="0" aria-label="Have">`;
+  const haveIn = planHave;
   const runsTxt = (rest, exp) => exp > 0 ? Math.ceil(rest / exp) : Infinity;
   // every card can be folded (click its header); folded cards keep their title and summary line
   const card = (key, title, sub, cls, body, extra = "") => { const hidden = !!(PLAN.hidePlace || {})[key];
@@ -348,6 +350,12 @@ function bindPlan(farmable){
   $$(".plan-tree details").forEach(d => d.ontoggle = () => PLAN_OPEN.set(d.dataset.path, d.open));
   $$(".pn-have").forEach(l => l.onclick = e => { e.preventDefault(); e.stopPropagation(); l.querySelector("input").focus(); });
   $$("[data-own]").forEach(inp => { inp.onclick = e => e.stopPropagation(); inp.onchange = () => { const v = Math.max(0, +inp.value || 0); if (v) PLAN.own[inp.dataset.own] = v; else delete PLAN.own[inp.dataset.own]; re(); }; });
+  $$("[data-ownadd]").forEach(inp => {
+    inp.onkeydown = e => { if (e.key == "Enter") inp.dataset.enter = 1; };
+    inp.onchange = () => { const i = inp.dataset.ownadd, d = Math.trunc(+inp.value || 0), enter = inp.dataset.enter; if (!d) return;
+      const v = Math.max(0, (PLAN.own[i] || 0) + d); if (v) PLAN.own[i] = v; else delete PLAN.own[i];
+      re(); if (enter) $(`[data-ownadd="${i}"]`)?.focus({preventScroll: true}); };
+  });
   $$("[data-nocraft]").forEach(b => b.onclick = e => { e.preventDefault(); e.stopPropagation(); const i = b.dataset.nocraft; if (PLAN.nocraft[i]) delete PLAN.nocraft[i]; else PLAN.nocraft[i] = 1; re(); });
   $$("[data-rsel]").forEach(s => { s.onclick = e => { e.preventDefault(); e.stopPropagation(); }; s.onchange = () => { PLAN.rsel[s.dataset.rsel] = +s.value; re(); }; });
   // diagram view
