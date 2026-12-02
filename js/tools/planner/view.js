@@ -277,6 +277,12 @@ function viewBuild(){
           <label title="+3 magatama capacity per level"><span>Nigimitama <i>(max 8)</i></span><input type="number" id="bnigi" min="0" max="8" value="${BUILD.nigi || 0}"></label>
           <label title="10 + Nigimitama quests Lv2-8"><span>Quest points <i>(max 260)</i></span><input type="number" id="bbonus" min="0" max="260" value="${BUILD.bonusPts || 0}"></label>
         </div>
+        <div class="res8" title="Oni Resonance (鬼共鳴): characters on your account, this one included. Every one after the first gives +200 P.DEF / M.DEF and +2% Ryou">
+          <span class="res8-h">Oni Resonance</span>
+          <label>Chars Lv 50+<input type="number" data-res="0" min="0" max="30" value="${(BUILD.res || [])[0] || 0}"></label>
+          <label>Chars Lv 100+<input type="number" data-res="1" min="0" max="30" value="${(BUILD.res || [])[1] || 0}"></label>
+          <span class="res8-v">${r.resDef ? `+${fmt(r.resDef)} P.DEF / M.DEF · +${BuildCalc.resonanceRyou(BUILD.res)}% Ryou` : "No bonus (needs 2+ characters)"}</span>
+        </div>
         <label class="xsel" title="Succession (襲名) title: its bonuses count like equipment"><span>Succession</span>
           <select id="bsyu"><option value="">None</option>${SYU.slice().sort((a, b) => a.n.localeCompare(b.n)).map(x => `<option value="${x.id}" ${x.id == BUILD.syumei ? "selected" : ""}>${esc(x.n)} · ${esc(x.o.map(o => optText(o).replace(/<[^>]+>/g, "")).join(", ").slice(0, 70))}</option>`).join("")}</select></label>
         ${SYU_BY[BUILD.syumei] ? `<div class="xopts">${optList(SYU_BY[BUILD.syumei].o)}</div>` : ""}
@@ -328,6 +334,7 @@ function bindBuild(r){
   // character + status
   on("#blv", "oninput", e => { BUILD.lv = Math.max(1, Math.min(BDB.cap, +e.target.value || 1)); later(); });
   on("#bpers", "onchange", e => { BUILD.pers = +e.target.value; re(); });
+  $$("[data-res]").forEach(inp => inp.onchange = () => { BUILD.res = (BUILD.res || [0, 0]).slice(); BUILD.res[+inp.dataset.res] = Math.max(0, Math.min(30, +inp.value || 0)); re(); });
   on("#bnigi", "oninput", e => { BUILD.nigi = Math.max(0, Math.min(NIGI_MAX, +e.target.value || 0)); later(); });
   on("#bbonus", "oninput", e => { BUILD.bonusPts = Math.max(0, Math.min(QUEST_PTS_MAX, +e.target.value || 0)); later(); });
   const capOf = i => STAT_CAP - P.base[i];

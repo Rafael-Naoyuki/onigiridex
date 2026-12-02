@@ -27,6 +27,8 @@ function bonusAttack(str){ const t = [0,9,21,41,69,105,149,201,261,329,405]; ret
 function defBonus(vit){ const t = [0,8,17,32,53,80,113,152,197,248,305]; return vit < 10 ? 0 : t[Math.min(10, T(vit / 10))]; }
 function dexCritBonus(dex){ const t = [0,50,110,180,260,350,450,560,680,810,950]; return dex < 10 ? 0 : t[Math.min(10, T(dex / 10))]; }
 function weaponPowerLimit(lv){ return lv <= 100 ? 3000 : lv >= 111 ? 4000 + (lv - 110) * 400 : 3000 + (lv - 100) * 100; }
+function resonanceDef(r){ return Math.max(0, ((r[0]|0) - 1) * 200) + Math.max(0, ((r[1]|0) - 1) * 200); }
+function resonanceRyou(r){ return Math.max(0, ((r[0]|0) - 1) * 2) + Math.max(0, ((r[1]|0) - 1) * 2); }
 function crystalCapacity(lv, nigi){
   const add = lv > 99 ? 20 : lv > 89 ? 18 : lv > 79 ? 16 : lv > 69 ? 14 : lv > 59 ? 12 : lv > 49 ? 10 : lv > 39 ? 8 : lv > 29 ? 6 : lv > 19 ? 4 : lv > 9 ? 2 : 0;
   const lvcap = lv < 80 ? lv + 20 : 100 + T((lv - 80) / 2);
@@ -206,6 +208,9 @@ function compute(build, DB){
   for (const o of equipOpts) if (o.t == "s" && !o.if){ if (o.g == 1) bonus[o.s] += o.v|0; else sec[o.s] += o.v|0; }
   if (cat == 4) bonus[SS.CRI] += 5;  // axe
   for (const o of equipOpts) if (o.t == "s" && o.if && !hasHPSP(o.if) && checkCond(o.if, ctx)){ if (o.g == 1) bonus[o.s] += o.v|0; else sec[o.s] += o.v|0; }
+  // Oni Resonance (鬼共鳴, MultiCharaBonusData): characters on the account at Lv 50+ / Lv 100+
+  const res = build.res || [0, 0], resDef = resonanceDef(res);
+  sec[SS.P_DEF] += resDef; sec[SS.M_DEF] += resDef; sec[SS.DROPMONEY_BOOST] += resonanceRyou(res);
   // crystal defence + VIT bonus
   let pdefC = 0, mdefC = 0;
   for (const c of active){ const r = F(F(0.7) + F(F(c.grade / 100) * F(0.6))); pdefC += T(F(c.set.pd * r)) + (c.xpd|0); mdefC += T(F(c.set.md * r)) + (c.xmd|0); }
@@ -264,10 +269,10 @@ function compute(build, DB){
   return {
     lv, pers:P, total, alloc, persBase, statusBonus, spent, ptsTotal, ptsLeft: ptsTotal - spent, overStat,
     sec, raw, minAtk, maxAtk, atk: sec[SS.ATK], watk, wp, wpLimit, cat, weapon:wsel,
-    capacity, used, slots, active, skillPow, extraDmgLimit, onHit, effects, dexCrit: dexCritBonus(dex), equipOpts, ctx
+    capacity, used, slots, resDef, active, skillPow, extraDmgLimit, onHit, effects, dexCrit: dexCritBonus(dex), equipOpts, ctx
   };
 }
 
-const API = {compute, ornamentOn, ornamentsFor, SS, weaponAttack, enhanceCap, crystalCapacity, checkCond, secondaryFromBase, weaponPowerLimit, dexCritBonus};
+const API = {compute, resonanceDef, resonanceRyou, ornamentOn, ornamentsFor, SS, weaponAttack, enhanceCap, crystalCapacity, checkCond, secondaryFromBase, weaponPowerLimit, dexCritBonus};
 if (typeof module !== "undefined" && module.exports) module.exports = API; else root.BuildCalc = API;
 })(typeof window !== "undefined" ? window : globalThis);
