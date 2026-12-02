@@ -273,6 +273,7 @@ function viewPlan(){
       <div class="sim-head"><h3>What to farm</h3><div class="sim-head-ctl">
         <div class="seg" role="group" aria-label="Group by"><button data-pgrp="type" class="${PLAN.grp == "place" ? "" : "on"}" title="One table grouped by item type">By type</button><button data-pgrp="place" class="${PLAN.grp == "place" ? "on" : ""}" title="One card per dungeon: everything you can get there together">By place</button></div>
         <div class="seg" role="group" aria-label="Sort by"><button data-psort="qty" class="${PLAN.sort == "name" ? "" : "on"}" aria-pressed="${PLAN.sort != "name"}" title="Most missing first (by place: most runs first)">Quantity</button><button data-psort="name" class="${PLAN.sort == "name" ? "on" : ""}" aria-pressed="${PLAN.sort == "name"}" title="A to Z">Name</button></div>
+        <button class="btn sm" id="pcopy" title="Copy the missing items as plain text (to paste in Discord, notes...)">Copy missing</button>
         <span class="pf-folds"><button class="linkbtn" id="pfold" title="Fold every group">Hide all</button><button class="linkbtn" id="punfold" title="Unfold every group">Show all</button></span>
         ${farmable.length ? `<button class="btn pri sm" id="pfarm" title="Best dungeons for every raw material that drops">Open ${farmable.length} in Farm Finder</button>` : ""}</div></div>
       ${PLAN.grp != "place" ? `<div class="wrap"><table class="tbl plan-tbl"><thead><tr><th>Item</th><th class="r">Need</th><th class="r">Have</th><th class="r">Missing</th><th>How to get</th></tr></thead><tbody>
@@ -320,6 +321,21 @@ function planRerender(){
   const t2 = $("#tg"); if (t2){ t2.scrollLeft = tl; t2.scrollTop = tt; }
 }
 
+// missing items as plain text, grouped by item type
+function planMissingText(){
+  const res = planCompute(), byKind = new Map();
+  for (const [i, g] of res.gross) if (g.rest > 0){ const k = ITEMS[i][2]; (byKind.get(k) || byKind.set(k, []).get(k)).push([i, g.rest]); }
+  const rank = k => { const x = PLAN_KIND_ORDER.indexOf(k); return x < 0 ? 99 : x; };
+  const kinds = [...byKind.keys()].sort((a, b) => rank(a) - rank(b) || a - b);
+  const tg = PLAN.targets.filter(t => ITEMS[t.i]).map(t => `${ITEMS[t.i][0]}${t.q > 1 ? " x" + t.q : ""}`).join(", ");
+  const lines = [`Missing for: ${tg || "-"}`];
+  if (!kinds.length) lines.push("Nothing missing!");
+  for (const k of kinds){
+    const rows = byKind.get(k).sort((a, b) => PLAN.sort == "name" ? ITEMS[a[0]][0].localeCompare(ITEMS[b[0]][0]) : b[1] - a[1] || ITEMS[a[0]][0].localeCompare(ITEMS[b[0]][0]));
+    lines.push("", `${KIND[k] || "Other"}:`, ...rows.map(([i, n]) => `- ${ITEMS[i][0]} x${n}`));
+  }
+  return lines.join("\n");
+}
 function bindPlan(farmable){
   const re = planRerender;
   // item search: craftable items first
@@ -368,6 +384,8 @@ function bindPlan(farmable){
   if ($("#pexp")) $("#pexp").onclick = () => { if (PLAN.view == "tree"){ PLAN_DOPEN.clear(); PLAN_DDEF = true; re(); } else $$(".plan-tree details").forEach(d => d.open = true); };
   if ($("#pcol")) $("#pcol").onclick = () => { if (PLAN.view == "tree"){ PLAN_DOPEN.clear(); PLAN_DDEF = false; re(); } else $$(".plan-tree details").forEach(d => d.open = false); };
   if ($("#pfarm")) $("#pfarm").onclick = () => farmGo(farmable);
+  const pc = $("#pcopy"); if (pc) pc.onclick = async () => { const b = pc, txt = planMissingText();
+    try { await navigator.clipboard.writeText(txt); b.textContent = "Copied ✓"; setTimeout(() => { b.textContent = "Copy missing"; }, 1800); } catch(err){ prompt("Copy this text:", txt); } };
   $$("[data-psort]").forEach(b => b.onclick = () => { PLAN.sort = b.dataset.psort; re(); });
   $$("[data-made]").forEach(c => c.onchange = () => { const [i, n] = c.dataset.made.split("|").map(Number); if (c.checked) PLAN.own[i] = n; else delete PLAN.own[i]; re(); });
   if ($("#pmade")) $("#pmade").ontoggle = e => { PLAN.showMade = e.target.open; savePlan(); const t = $("#pmade .plan-rec-t"); if (t) t.textContent = PLAN.showMade ? "Hide" : "Show"; };
