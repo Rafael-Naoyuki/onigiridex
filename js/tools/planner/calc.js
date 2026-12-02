@@ -27,8 +27,9 @@ function bonusAttack(str){ const t = [0,9,21,41,69,105,149,201,261,329,405]; ret
 function defBonus(vit){ const t = [0,8,17,32,53,80,113,152,197,248,305]; return vit < 10 ? 0 : t[Math.min(10, T(vit / 10))]; }
 function dexCritBonus(dex){ const t = [0,50,110,180,260,350,450,560,680,810,950]; return dex < 10 ? 0 : t[Math.min(10, T(dex / 10))]; }
 function weaponPowerLimit(lv){ return lv <= 100 ? 3000 : lv >= 111 ? 4000 + (lv - 110) * 400 : 3000 + (lv - 100) * 100; }
-function resonanceDef(r){ return Math.max(0, ((r[0]|0) - 1) * 200) + Math.max(0, ((r[1]|0) - 1) * 200); }
-function resonanceRyou(r){ return Math.max(0, ((r[0]|0) - 1) * 2) + Math.max(0, ((r[1]|0) - 1) * 2); }
+function resClamp(r){ const a = Math.min(7, Math.max(0, (r && r[0]) | 0)), b = Math.min(7, Math.max(0, (r && r[1]) | 0)); return [Math.max(a, b), b]; }
+function resonanceDef(r){ r = resClamp(r); return Math.max(0, ((r[0]|0) - 1) * 200) + Math.max(0, ((r[1]|0) - 1) * 200); }
+function resonanceRyou(r){ r = resClamp(r); return Math.max(0, ((r[0]|0) - 1) * 2) + Math.max(0, ((r[1]|0) - 1) * 2); }
 function crystalCapacity(lv, nigi){
   const add = lv > 99 ? 20 : lv > 89 ? 18 : lv > 79 ? 16 : lv > 69 ? 14 : lv > 59 ? 12 : lv > 49 ? 10 : lv > 39 ? 8 : lv > 29 ? 6 : lv > 19 ? 4 : lv > 9 ? 2 : 0;
   const lvcap = lv < 80 ? lv + 20 : 100 + T((lv - 80) / 2);
