@@ -331,6 +331,21 @@ function extraTarget(key){
   const i = +key.slice(1); return BUILD.crys[i] && (BUILD.crys[i].extra ||= []);
 }
 
+// ornament lines: chosen lines as rows (value + remove), the rest as "+ add" chips
+function ornLines(i, k, O, os, on, picked){
+  const full = O.pick && picked >= O.pick;
+  const val = j => os.val && os.val[j] != null && os.val[j] !== "" ? os.val[j] : null;
+  const txt = (ln, j) => optText(Object.assign({}, ln.o, ln.k && val(j) != null ? {[ln.k]: +val(j)} : {}));
+  const w = ln => `<span class="op" title="${O.pick ? "Weight when picking" : "Chance to appear"}">${O.pick ? "w" : ""}${ln.p}${O.pick ? "" : "%"}</span>`;
+  const sel = O.L.map((ln, j) => on[j] ? `<div class="ol">
+      <span class="ot">${txt(ln, j)}</span>
+      ${ln.lo != null ? `<input type="number" class="ov" data-oval="${i}|${k}|${j}" min="${ln.lo}" max="${ln.hi}" value="${val(j) ?? ln.o[ln.k]}" title="Rolls ${ln.lo} to ${ln.hi}" aria-label="Rolled value"><span class="orng">${ln.lo}~${ln.hi}</span>` : "<span></span><span></span>"}
+      ${w(ln)}<button class="ol-x" data-oon="${i}|${k}|${j}" title="Remove this line" aria-label="Remove line">✕</button></div>` : "").join("");
+  const rest = O.L.map((ln, j) => on[j] ? "" : `<button class="ol-add" data-oon="${i}|${k}|${j}" ${full ? "disabled" : ""} title="${full ? "All " + O.pick + " lines chosen: remove one to swap" : "Add this line"}">+ ${optText(ln.o)} ${w(ln)}</button>`).join("");
+  return `<div class="orn-lines">${sel || `<div class="mute ol-empty">No lines chosen yet: pick from below.</div>`}</div>
+    ${rest ? `<div class="ol-pool"><div class="ol-ph">${full ? "Full: remove a line to swap" : O.pick ? `Add ${O.pick - picked} more` : "Other lines"}</div>${rest}</div>` : ""}`;
+}
+
 // ornaments of one magatama slot
 function ornamentBlock(i, c, set){
   const n = set.sl || 0;
@@ -348,14 +363,9 @@ function ornamentBlock(i, c, set){
       <select data-orn="${i}|${k}"><option value="">Ornament slot ${k + 1}: empty</option>
         ${popular.length ? `<optgroup label="★ Most used">${popular.map(o => optOf(o, O)).join("")}</optgroup>` : ""}
         <optgroup label="All ornaments">${list.map(o => optOf(o, O)).join("")}</optgroup></select>
-      ${O ? `<div class="orn-meta">${O.pick ? `<span class="${picked > O.pick ? "bad" : "mute"}">pick ${O.pick} of ${O.L.length} (${picked} selected)</span>` : `<span class="mute">each line rolls separately</span>`}
+      ${O ? `<div class="orn-meta">${O.pick ? `<span class="${picked > O.pick ? "bad" : "mute"}"><b>${picked}/${O.pick}</b> lines chosen</span>` : `<span class="mute">each line rolls separately</span>`}
           · cost +${O.cost}${O.pd[1] ? ` · P.DEF +${O.pd[1]}` : ""}${O.md[1] ? ` · M.DEF +${O.md[1]}` : ""}</div>
-        <div class="orn-lines">${O.L.map((ln, j) => `<label class="ol ${on[j] ? "" : "off"}">
-          <input type="checkbox" data-oon="${i}|${k}|${j}" ${on[j] ? "checked" : ""}>
-          <span class="ot">${optText(Object.assign({}, ln.o, ln.k && os.val && os.val[j] != null && os.val[j] !== "" ? {[ln.k]: +os.val[j]} : {}))}</span>
-          ${ln.lo != null ? `<input type="number" class="ov" data-oval="${i}|${k}|${j}" min="${ln.lo}" max="${ln.hi}" value="${os.val && os.val[j] != null && os.val[j] !== "" ? os.val[j] : ln.o[ln.k]}" title="Rolls ${ln.lo} to ${ln.hi}"><span class="orng">${ln.lo}~${ln.hi}</span>` : ""}
-          <span class="op" title="${O.pick ? "Weight when picking" : "Chance to appear"}">${O.pick ? "w" : ""}${ln.p}${O.pick ? "" : "%"}</span>
-        </label>`).join("")}</div>` : ""}
+        ${ornLines(i, k, O, os, on, picked)}` : ""}
     </div>`);
   }
   return `<details class="grp ornd" ${(c.orn || []).some(Boolean) ? "open" : ""}><summary>Ornaments (${n} slot${n > 1 ? "s" : ""})</summary>${rows.join("")}</details>`;

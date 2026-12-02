@@ -404,8 +404,8 @@ function bindBuild(r){
   $$("[data-cg]").forEach(inp => inp.oninput = () => { BUILD.crys[+inp.dataset.cg].grade = Math.max(0, Math.min(100, +inp.value)); later(); });
   $$("[data-cc]").forEach(inp => inp.oninput = () => { BUILD.crys[+inp.dataset.cc].cost = Math.max(0, +inp.value || 0); later(); });
   $$("[data-orn]").forEach(sel => sel.onchange = () => { const [i, k] = sel.dataset.orn.split("|").map(Number); const c = BUILD.crys[i]; c.orn ||= []; c.orn[k] = sel.value ? {id:+sel.value} : null; re(); });
-  $$("[data-oon]").forEach(cb => cb.onchange = () => { const [i, k, j] = cb.dataset.oon.split("|").map(Number); const os = BUILD.crys[i].orn[k]; const O = OBY[os.id];
-    os.on = BuildCalc.ornamentOn(O, os).slice(); os.on[j] = cb.checked; re(); });
+  $$("[data-oon]").forEach(cb => cb.onclick = () => { const [i, k, j] = cb.dataset.oon.split("|").map(Number); const os = BUILD.crys[i].orn[k]; const O = OBY[os.id];
+    os.on = BuildCalc.ornamentOn(O, os).slice(); os.on[j] = !os.on[j]; re(); });
   $$("[data-oval]").forEach(inp => inp.oninput = () => { const [i, k, j] = inp.dataset.oval.split("|").map(Number); const os = BUILD.crys[i].orn[k]; os.val ||= []; os.val[j] = inp.value === "" ? null : +inp.value; later(); });
   // rolled options
   $$(".xadd").forEach(row => {

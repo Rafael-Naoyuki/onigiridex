@@ -419,12 +419,19 @@ details.xed>summary{font-size:12px}
 .orn select{width:100%;padding:4px 7px;font-size:12px}
 .orn-meta{font-size:11.5px;color:var(--mute);margin:5px 0 3px}
 .orn-meta .bad{color:var(--accent2)}
-.orn-lines{display:flex;flex-direction:column;gap:2px}
-.ol{display:grid;grid-template-columns:18px minmax(0,1fr) auto auto auto;gap:6px;align-items:center;font-size:12px;padding:2px 0}
-.ol.off .ot{opacity:.45;text-decoration:line-through}
-.ol .ov{width:56px;padding:2px 5px;font-size:12px}
-.ol .orng{font-size:10.5px;color:var(--faint);white-space:nowrap}
-.ol .op{font-size:10.5px;color:var(--faint);white-space:nowrap;min-width:32px;text-align:right}
+.orn-lines{display:flex;flex-direction:column;gap:3px}
+.ol{display:grid;grid-template-columns:minmax(0,1fr) auto auto auto 22px;gap:6px;align-items:center;font-size:12.5px;font-weight:600;padding:3px 4px 3px 8px;border-radius:7px;background:color-mix(in srgb,var(--gold) 9%,transparent);border-left:2px solid var(--gold)}
+.ol .ov{width:52px;padding:2px 5px;font-size:12px}
+.ol .orng,.ol .op{font-size:10.5px;color:var(--faint);white-space:nowrap}
+.ol-x{border:0;background:none;color:var(--mute);cursor:pointer;font-size:12px;border-radius:5px;padding:2px}
+.ol-x:hover{color:var(--accent2);background:color-mix(in srgb,var(--accent2) 14%,transparent)}
+.ol-empty{font-size:12px;padding:4px 2px}
+.ol-pool{display:flex;flex-wrap:wrap;gap:4px;margin-top:6px}
+.ol-ph{flex-basis:100%;font-size:10.5px;text-transform:uppercase;letter-spacing:.06em;color:var(--faint)}
+.ol-add{font:inherit;font-size:11.5px;padding:3px 8px;border:1px dashed var(--line);border-radius:999px;background:transparent;color:inherit;cursor:pointer;display:inline-flex;gap:5px;align-items:center}
+.ol-add .op{font-size:10px;color:var(--faint)}
+.ol-add:hover:not(:disabled){border-style:solid;border-color:var(--gold);color:var(--gold)}
+.ol-add:disabled{opacity:.4;cursor:not-allowed}
 .sklist{display:flex;flex-direction:column;gap:3px}
 .skrow{display:flex;justify-content:space-between;gap:8px;font-size:12.5px;padding:4px 8px;border-radius:7px;background:var(--bg2)}
 .skrow:hover{color:var(--accent)}
@@ -869,7 +876,7 @@ h2 .linkbtn{margin-left:auto;font-size:12px}
 .st8 .nx.bad{color:var(--accent2)} .st8 .nx.ok{color:var(--jade)}
 
 /* equipment */
-.eq8-h{align-items:center;margin-bottom:6px}
+.eq8-h{align-items:center;margin-bottom:6px;flex-wrap:wrap;gap:6px}
 .eq8-h .sect{margin:0}
 .sets8{display:flex;align-items:center;gap:3px;flex-wrap:wrap}
 .sets8>.mute{font-size:11.5px;margin-right:4px}
@@ -1000,7 +1007,7 @@ main:has(.bp8-page){padding-top:14px;padding-bottom:14px}
 .eqc.empty.wrow{min-height:50px}
 .eqc.empty.sm{min-height:52px}
 .eqc.c{padding:7px 10px}
-.eq8-lbl{margin:10px 0 6px}
+.eq8-lbl{margin:10px 0 6px;flex-wrap:wrap}
 .fx .n{display:block}.fx .n .elb{vertical-align:-2px}
 /* magatama + accessories: one row each, like weapons */
 .eqc-top.row .eqc-prev{flex:1;min-width:0;display:flex;gap:10px;justify-content:flex-end;overflow:hidden;white-space:nowrap;font-size:11.5px;color:var(--mute)}
@@ -1017,6 +1024,7 @@ main:has(.bp8-page){padding-top:14px;padding-bottom:14px}
 .bp8{grid-template-columns:300px minmax(0,1fr) 400px}
 @media (min-width:2000px){.bp8{grid-template-columns:320px minmax(0,1fr) 460px}}
 @media (max-width:1450px){.bp8{grid-template-columns:290px minmax(0,1fr)}}
+@media (max-width:900px){.bp8{grid-template-columns:minmax(0,1fr)}}
 .bp8-col.side,.bp8-page .bp8-col.side{min-width:0}
 .dpanel,.bp8-page .dpanel{min-width:0;width:100%}
 .dtabs{flex-wrap:wrap}
