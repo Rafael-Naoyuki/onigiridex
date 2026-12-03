@@ -40,6 +40,35 @@ function rotCalc(list, mode, cdMul){
   return {rows: a.rows, sumRT: a.sumRT, L, dmg: a.dmg, dps: L ? a.dmg / L : 0, idle: L - a.sumRT,
     loop: {rows: b.rows, sumRT: b.sumRT, L: LB, dmg: b.dmg, dps: LB ? b.dmg / LB : 0, idle: LB - b.sumRT, limiter: maxB > b.sumRT ? b.rows.find(x => x.need == maxB) : null}};
 }
+// "Fill the gaps": cast by cast. The limiting skill (longest CBT + rCD) goes as soon as it is ready; while it is on
+// cooldown, the other skills are cast in rotation order if they are ready and their RT ends before it comes back.
+// Runs until the limiter was cast `cycles` times and is ready again.
+function rotFill(list, mode, cdMul, cycles){
+  const R = list.map(sk => rotOf(sk)), n = list.length;
+  const need = R.map(r => (r.cbt || 0) * 0.5 + (r.fc ? r.cd : r.cd * cdMul));
+  const lim = need.indexOf(Math.max(...need));
+  const ready = new Array(n).fill(0), casts = [], since = new Set();
+  let t = 0, last = -1, nLim = 0, dmg = 0, guard = 0;
+  const cast = i => { const r = R[i], ch = casts.length ? 0.5 : 1, T = r.t * ch, CBT = (r.cbt || 0) * ch, RT = r.rt * ch, rCD = r.fc ? r.cd : r.cd * cdMul;
+    casts.push({i, sk: list[i], D: rotDmg(r, mode), start: t, T, CBT, RT, rCD, cdStart: t + CBT, ready: t + CBT + rCD, fill: since.has(i)});
+    if (i == lim) since.clear(); else since.add(i);
+    ready[i] = t + CBT + rCD; dmg += rotDmg(r, mode); last = i; t += RT; if (i == lim) nLim++; };
+  // first rotation keeps the chosen order
+  for (let i = 0; i < n; i++){ t = Math.max(t, ready[i]); cast(i); }
+  while (guard++ < 2000){
+    if (nLim >= cycles && t >= ready[lim] - 1e-9) break;
+    if (nLim < cycles && ready[lim] <= t + 1e-9){ cast(lim); continue; }
+    const end = ready[lim];
+    let pick = -1;
+    for (let k = 1; k <= n; k++){ const i = (last + k) % n; if (i == lim) continue;
+      if (ready[i] <= t + 1e-9 && t + R[i].rt * 0.5 <= end + 1e-9){ pick = i; break; } }
+    if (pick >= 0){ cast(pick); continue; }
+    const next = Math.min(end, ...ready.filter((v, i) => i != lim && v > t + 1e-9 && v + R[i].rt * 0.5 <= end + 1e-9));
+    t = Math.max(t, Math.min(next, end));
+  }
+  const L = Math.max(t, ready[lim]);
+  return {casts, dmg, L, dps: L ? dmg / L : 0, lim};
+}
 const rotOffset = (c, k) => k ? c.L + (k - 1) * c.loop.L : 0;
 const rotAvg = (c, n) => { const t = rotOffset(c, n); return t ? c.dmg * n / t : 0; };
 function rotPerms(a){ return a.length < 2 ? [a] : a.flatMap((x, i) => rotPerms([...a.slice(0, i), ...a.slice(i + 1)]).map(p => [x, ...p])); }
@@ -102,22 +131,34 @@ function drawRot(){
   const controls = `<div class="rot-ctl">
     <div class="seg" id="rmode" role="group" aria-label="Damage column">${ROT_MODES.map((m, i) => `<button data-m="${i}" class="${ROT.mode == i ? "on" : ""}">${m}</button>`).join("")}</div>
     <label>Cooldown cut <input type="number" id="rcut" min="0" max="95" value="${ROT.cut}">%</label>
-    <label>Cycles <select id="rcyc">${[1, 2, 3, 4].map(n => `<option ${ROT.cycles == n ? "selected" : ""}>${n}</option>`).join("")}</select></label>
+    <label>Cycles <select id="rcyc">${[1, 2, 3, 4, 5, 6, 8, 10].map(n => `<option ${ROT.cycles == n ? "selected" : ""}>${n}</option>`).join("")}</select></label>
+    <label class="chk" title="While the longest cooldown is not back, cast the other skills again if they fit before it returns"><input type="checkbox" id="rfill" ${ROT.fill ? "checked" : ""}> Fill cooldown gaps</label>
   </div>`;
   if (!list.length){ out.innerHTML = `<section class="card">${controls}<div class="sim-empty">Add up to 3 skills and 2 ougi from the list. Skills up to rank V can be added 3 times, ougi up to rank VI twice, Sublime once.</div></section>`; bindRot(list); return; }
   const c = rotCalc(list, ROT.mode, cdMul), best = rotBest(list, ROT.mode, cdMul, ROT.edgeCd), maxCd = Math.max(...list.map(s => rotOf(s).cd));
   const edgeOk = list.length < 2 || rotOf(list[0]).cd == maxCd || rotOf(list[list.length - 1]).cd == maxCd;
   const passRows = k => k ? c.loop.rows : c.rows, lastK = ROT.cycles - 1, score = rotAvg(c, Math.max(2, ROT.cycles)), gain = best ? best.score / score - 1 : 0, showBest = best && (gain > 1e-6 || (ROT.edgeCd && !edgeOk));
-  const span = Math.max(rotOffset(c, ROT.cycles), ...passRows(lastK).map(x => rotOffset(c, lastK) + x.ready)), pc = v => (v / span * 100).toFixed(3) + "%";
+  const F = ROT.fill ? rotFill(list, ROT.mode, cdMul, ROT.cycles) : null;
+  let fSus = 0, nFill = 0;
+  if (F){ const a = rotFill(list, ROT.mode, cdMul, 1), b = rotFill(list, ROT.mode, cdMul, 21); fSus = (b.dmg - a.dmg) / Math.max(1e-9, b.L - a.L); nFill = F.casts.filter(x => x.fill).length; }
+  const totT = F ? F.L : rotOffset(c, ROT.cycles), totD = F ? F.dmg : c.dmg + (ROT.cycles - 1) * c.loop.dmg;
+  const noFill = rotOffset(c, ROT.cycles) ? (c.dmg + (ROT.cycles - 1) * c.loop.dmg) / rotOffset(c, ROT.cycles) : 0;
+  const span = F ? Math.max(F.L, ...F.casts.map(x => x.ready)) : Math.max(rotOffset(c, ROT.cycles), ...passRows(lastK).map(x => rotOffset(c, lastK) + x.ready)), pc = v => (v / span * 100).toFixed(3) + "%";
   const ticks = Array.from({length: 6}, (_, i) => `<span style="left:${i * 20}%">${(span * i / 5).toFixed(1)}s</span>`).join("");
+  const bar = (o, x) => `<i class="tb cd" style="left:${pc(o + x.cdStart)};width:${pc(x.rCD)}" title="Cooldown ${n2(o + x.cdStart)} → ${n2(o + x.ready)}"></i>`
+        + (x.T > x.RT ? `<i class="tb tail" style="left:${pc(o + x.start + x.RT)};width:${pc(x.T - x.RT)}" title="Last hit lands at ${n2(o + x.start + x.T)} (after you can cancel)"></i>` : "")
+        + `<i class="tb cast ${x.fill ? "fill" : ""}" style="left:${pc(o + x.start)};width:${pc(x.RT)}" title="${x.fill ? "Extra cast (gap fill) · " : ""}${esc(x.sk.n)}: ${n2(o + x.start)} → ${n2(o + x.start + x.RT)}"></i>`
+        + (x.CBT ? `<i class="tb cbt" style="left:${pc(o + x.cdStart)}" title="CBT: cooldown starts at ${n2(o + x.cdStart)}"></i>` : "");
   const lanes = c.rows.map((row, idx) => { let bars = ""; const x0 = row;
-    for (let k = 0; k < ROT.cycles; k++){ const o = rotOffset(c, k), x = passRows(k)[idx];
+    if (F) bars = F.casts.filter(x => x.i == idx).map(x => bar(0, x)).join("");
+    else for (let k = 0; k < ROT.cycles; k++){ const o = rotOffset(c, k), x = passRows(k)[idx];
       bars += `<i class="tb cd" style="left:${pc(o + x.cdStart)};width:${pc(x.rCD)}" title="Cooldown ${n2(o + x.cdStart)} → ${n2(o + x.ready)}"></i>`
         + (x.T > x.RT ? `<i class="tb tail" style="left:${pc(o + x.start + x.RT)};width:${pc(x.T - x.RT)}" title="Last hit lands at ${n2(o + x.start + x.T)} (after you can cancel)"></i>` : "")
         + `<i class="tb cast" style="left:${pc(o + x.start)};width:${pc(x.RT)}" title="${esc(x.sk.n)}: ${n2(o + x.start)} → ${n2(o + x.start + x.RT)}"></i>`
         + (x.CBT ? `<i class="tb cbt" style="left:${pc(o + x.cdStart)}" title="CBT: cooldown starts at ${n2(o + x.cdStart)}"></i>` : ""); }
     return `<div class="tl-row" style="--c:${ROT_COLORS[x0.i]}"><span>${x0.i + 1}. ${esc(x0.sk.n.replace(/^Ougi:? /, ""))}</span><div class="tl-track">${bars}</div></div>`; }).join("");
-  const marks = Array.from({length: ROT.cycles + 1}, (_, k) => `<i style="left:${pc(rotOffset(c, k))}"></i>`).join("");
+  const marks = F ? [0, ...F.casts.filter(x => x.i == F.lim).slice(1).map(x => x.start), F.L].map(v => `<i style="left:${pc(v)}"></i>`).join("")
+    : Array.from({length: ROT.cycles + 1}, (_, k) => `<i style="left:${pc(rotOffset(c, k))}"></i>`).join("");
   const nEst = list.filter(s => rotOf(s).est).length; const nScript = list.filter(s => rotOf(s).est == "script").length;
   out.innerHTML = `<section class="card">${controls}
     ${nEst ? `<div class="covnote"><b>Estimate.</b> ${nEst} of these skills ha${nEst > 1 ? "ve" : "s"} no RT or CBT in the sheet, so ${nScript ? "the unverified script RT is" : "T is"} used. Measure in game for a real value.
@@ -125,11 +166,12 @@ function drawRot(){
     <div class="rot-slots">${c.rows.map(x => `<div class="rs" style="--c:${ROT_COLORS[x.i]}"><div class="rs-t"><b>${x.i + 1}</b><span>${esc(x.sk.n.replace(/^Ougi:? /, ""))}</span>${x.sk.o ? "<em>OUGI</em>" : ""}</div>
       <div class="rs-b"><button data-mv="${x.i}|-1" ${x.i ? "" : "disabled"} aria-label="Move earlier">←</button><button data-mv="${x.i}|1" ${x.i < c.rows.length - 1 ? "" : "disabled"} aria-label="Move later">→</button><button data-rm="${x.i}" aria-label="Remove">✕</button></div></div>`).join("")}</div>
     <div class="sim-kpis">
-      <div class="sim-kpi main"><span title="DPS from rotation 2 onward">Sustained DPS</span><b>${c.loop.dps.toFixed(2)}M</b></div>
+      <div class="sim-kpi main"><span title="DPS from rotation 2 onward">Sustained DPS</span><b>${(F ? fSus : c.loop.dps).toFixed(2)}M</b>${F ? `<small class="${fSus > c.loop.dps + 1e-6 ? "ok" : "mute"}">${fSus > c.loop.dps + 1e-6 ? "+" + ((fSus / c.loop.dps - 1) * 100).toFixed(1) + "% vs no fill" : "no gain from filling"}</small>` : ""}</div>
+      <div class="sim-kpi"><span title="All ${ROT.cycles} cycles${F ? ", extra casts included" : ""}">Total, ${ROT.cycles} cycle${ROT.cycles > 1 ? "s" : ""}</span><b>${totD.toFixed(2)}M</b><small class="mute">in ${n2(totT)} · ${(totT ? totD / totT : 0).toFixed(2)}M/s${F && nFill ? ` · ${nFill} extra cast${nFill > 1 ? "s" : ""}` : ""}</small></div>
       <div class="sim-kpi"><span>1st rotation</span><b>${c.dps.toFixed(2)}M</b></div>
       <div class="sim-kpi"><span>Rotation time</span><b>${n2(c.loop.L)}</b></div>
       <div class="sim-kpi"><span>Damage per rotation</span><b>${c.dmg.toFixed(2)}M</b></div>
-      <div class="sim-kpi ${c.loop.idle > 0.01 ? "warn" : ""}"><span>Waiting on cooldown</span><b>${n2(c.loop.idle)}</b></div>
+      ${F ? "" : `<div class="sim-kpi ${c.loop.idle > 0.01 ? "warn" : ""}"><span>Waiting on cooldown</span><b>${n2(c.loop.idle)}</b>${c.loop.idle > 0.3 ? `<small class="mute">try “Fill cooldown gaps”</small>` : ""}</div>`}
     </div>
     <div class="rot-note">${c.loop.limiter ? `Limited by <b>${esc(c.loop.limiter.sk.n)}</b>: its cooldown needs ${n2(c.loop.limiter.need)}, the casts take ${n2(c.loop.sumRT)}.` : `Limited by the casts: all cooldowns are back before the rotation ends (${n2(c.loop.sumRT)}).`}
       ${!ROT.edgeCd || edgeOk ? "" : ` <span class="bad">The longest-cooldown skill is not first or last.</span>`}
@@ -141,7 +183,7 @@ function drawRot(){
   <section class="card"><div class="wrap"><table class="tbl"><thead><tr><th>#</th><th>Skill</th><th class="r">Damage</th><th class="r">T</th><th class="r">CBT</th><th class="r">RT</th><th class="r">rCD</th><th class="r">Starts</th><th class="r">Ready at</th><th class="r"><span class="tip" title="Cooldown-affected DPS if you spammed only this skill (computed with ikzki's formula)">Weighted</span></th></tr></thead><tbody>
     ${c.rows.map(x => `<tr><td>${x.i + 1}${x.i ? "" : ` <span class="mute" style="white-space:nowrap" title="No skill chain on the first rotation only; from rotation 2 it is halved too">full</span>`}</td><td class="name"><a href="#/skill/${x.sk.id}">${esc(x.sk.n)}</a></td><td class="r num">${x.D.toFixed(2)}M</td><td class="r num">${n2(x.T)}</td><td class="r num">${x.CBT ? n2(x.CBT) : "—"}</td><td class="r num">${rotOf(x.sk).est ? `<span title="${rotOf(x.sk).est == "script" ? "No RT in the sheet: unverified script estimate" : "No RT in the sheet: using T"}">≈</span>` : ""}${n2(x.RT)}</td><td class="r num">${n2(x.rCD)}</td><td class="r num">${n2(x.start)}</td><td class="r num">${n2(x.ready)}</td><td class="r num">${rotWeighted(rotOf(x.sk), ROT.mode, cdMul).toFixed(2)}M</td></tr>`).join("")}
   </tbody></table></div>
-  ${sheetCredit()}<details class="note sim-how"><summary>How it is calculated</summary>The table shows the first rotation. Skill 1 keeps its full T, CBT and RT only there; from rotation 2 on it follows the last skill, so all skills are halved by the skill chain. Each skill starts at the previous skill's RT. rCD = cooldown × (1 − cooldown cut), starting at the skill start or at CBT for combo skills. Rotation time = max(sum of RT, longest CBT + rCD). Rotation DPS = total damage ÷ rotation time. Weighted: W = (T ÷ (CBT + rCD))^0.8; if rCD is below RT it uses D ÷ T. Copies of a skill have separate cooldowns, except skills the game flags as shared cooldown, which can only be added once. Damage, T, CBT, RT and cooldown come unchanged from ikzki's Onigiri Skill Database. The rotation rules and the Weighted DPS formula were proposed by ikzki.</details></section>`;
+  ${sheetCredit()}<details class="note sim-how"><summary>How it is calculated</summary>The table shows the first rotation. Skill 1 keeps its full T, CBT and RT only there; from rotation 2 on it follows the last skill, so all skills are halved by the skill chain. Each skill starts at the previous skill's RT. rCD = cooldown × (1 − cooldown cut), starting at the skill start or at CBT for combo skills. Rotation time = max(sum of RT, longest CBT + rCD). Rotation DPS = total damage ÷ rotation time. Fill cooldown gaps: cast by cast instead of fixed rotations. The skill with the longest CBT + rCD is cast as soon as it is ready; while it is on cooldown the other skills are cast again in rotation order when they are ready and their RT ends before it comes back. The run ends when it has been cast once per cycle and is ready again; sustained DPS with fill is measured between cycle 1 and cycle 21. Weighted: W = (T ÷ (CBT + rCD))^0.8; if rCD is below RT it uses D ÷ T. Copies of a skill have separate cooldowns, except skills the game flags as shared cooldown, which can only be added once. Damage, T, CBT, RT and cooldown come unchanged from ikzki's Onigiri Skill Database. The rotation rules and the Weighted DPS formula were proposed by ikzki.</details></section>`;
   bindRot(list, best);
 }
 function bindRot(list, best){
@@ -149,6 +191,7 @@ function bindRot(list, best){
   $$("#rmode button").forEach(b => b.onclick = () => { ROT.mode = +b.dataset.m; re(); });
   $("#rcut").onchange = e => { ROT.cut = Math.max(0, Math.min(95, +e.target.value || 0)); re(); };
   $("#rcyc").onchange = e => { ROT.cycles = +e.target.value; re(); };
+  $("#rfill").onchange = e => { ROT.fill = e.target.checked; re(); };
   if ($("#ruse")) $("#ruse").onchange = e => { ROT.useScript = e.target.checked; re(); };
   if ($("#redge")) $("#redge").onchange = e => { ROT.edgeCd = e.target.checked; re(); };
   if ($("#rbest")) $("#rbest").onclick = () => { ROT.ids[ROT.cat] = best.p.map(s => s.id); re(); };
