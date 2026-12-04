@@ -141,9 +141,12 @@ function drawRot(){
   const c = rotCalc(list, ROT.mode, cdMul), best = rotBest(list, ROT.mode, cdMul, ROT.edgeCd), maxCd = Math.max(...list.map(s => rotOf(s).cd));
   const edgeOk = list.length < 2 || rotOf(list[0]).cd == maxCd || rotOf(list[list.length - 1]).cd == maxCd;
   const passRows = k => k ? c.loop.rows : c.rows, lastK = ROT.cycles - 1, score = rotAvg(c, Math.max(2, ROT.cycles)), gain = best ? best.score / score - 1 : 0, showBest = best && (gain > 1e-6 || (ROT.edgeCd && !edgeOk));
-  const F = ROT.fill ? rotFill(list, ROT.mode, cdMul, ROT.cycles) : null;
+  let F = ROT.fill ? rotFill(list, ROT.mode, cdMul, ROT.cycles) : null;
   let fSus = 0, nFill = 0;
   if (F){ const a = rotFill(list, ROT.mode, cdMul, 1), b = rotFill(list, ROT.mode, cdMul, 21); fSus = (b.dmg - a.dmg) / Math.max(1e-9, b.L - a.L); nFill = F.casts.filter(x => x.fill).length; }
+  // filling must never lose DPS: when the plain loop is already better, keep the plain rotation
+  const fillNoGain = !!F && fSus <= c.loop.dps + 1e-6;
+  if (fillNoGain){ F = null; fSus = 0; nFill = 0; }
   const totT = F ? F.L : rotOffset(c, ROT.cycles), totD = F ? F.dmg : c.dmg + (ROT.cycles - 1) * c.loop.dmg;
   const noFill = rotOffset(c, ROT.cycles) ? (c.dmg + (ROT.cycles - 1) * c.loop.dmg) / rotOffset(c, ROT.cycles) : 0;
   const span = F ? Math.max(F.L, ...F.casts.map(x => x.ready)) : Math.max(rotOffset(c, ROT.cycles), ...passRows(lastK).map(x => rotOffset(c, lastK) + x.ready)), pc = v => (v / span * 100).toFixed(3) + "%";
@@ -169,7 +172,7 @@ function drawRot(){
     <div class="rot-slots">${c.rows.map(x => `<div class="rs" style="--c:${ROT_COLORS[x.i]}"><div class="rs-t"><b>${x.i + 1}</b><span>${esc(x.sk.n.replace(/^Ougi:? /, ""))}</span>${x.sk.o ? "<em>OUGI</em>" : ""}</div>
       <div class="rs-b"><button data-mv="${x.i}|-1" ${x.i ? "" : "disabled"} aria-label="Move earlier">←</button><button data-mv="${x.i}|1" ${x.i < c.rows.length - 1 ? "" : "disabled"} aria-label="Move later">→</button><button data-rm="${x.i}" aria-label="Remove">✕</button></div></div>`).join("")}</div>
     <div class="sim-kpis">
-      <div class="sim-kpi main"><span title="DPS from rotation 2 onward">Sustained DPS</span><b>${(F ? fSus : c.loop.dps).toFixed(2)}M</b>${F ? `<small class="${fSus > c.loop.dps + 1e-6 ? "ok" : "mute"}">${fSus > c.loop.dps + 1e-6 ? "+" + ((fSus / c.loop.dps - 1) * 100).toFixed(1) + "% vs no fill" : "no gain from filling"}</small>` : ""}</div>
+      <div class="sim-kpi main"><span title="DPS from rotation 2 onward">Sustained DPS</span><b>${(F ? fSus : c.loop.dps).toFixed(2)}M</b>${fillNoGain ? `<small class="mute">no gain from filling, plain loop kept</small>` : ""}${F ? `<small class="${fSus > c.loop.dps + 1e-6 ? "ok" : "mute"}">${fSus > c.loop.dps + 1e-6 ? "+" + ((fSus / c.loop.dps - 1) * 100).toFixed(1) + "% vs no fill" : "no gain from filling"}</small>` : ""}</div>
       <div class="sim-kpi"><span title="All ${ROT.cycles} cycles${F ? ", extra casts included" : ""}">Total, ${ROT.cycles} cycle${ROT.cycles > 1 ? "s" : ""}</span><b>${totD.toFixed(2)}M</b><small class="mute">in ${n2(totT)} · ${(totT ? totD / totT : 0).toFixed(2)}M/s${F && nFill ? ` · ${nFill} extra cast${nFill > 1 ? "s" : ""}` : ""}</small></div>
       <div class="sim-kpi"><span>1st rotation</span><b>${c.dps.toFixed(2)}M</b></div>
       <div class="sim-kpi"><span>Rotation time</span><b>${n2(c.loop.L)}</b></div>
