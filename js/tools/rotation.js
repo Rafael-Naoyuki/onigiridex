@@ -19,11 +19,12 @@ const rotDmg = (r, mode) => r.d[mode] ?? r.d[0];
 
 // the friend's "Weighted DPS" (cooldown-affected, spamming one skill); AB-AE are empty in the sheet, so it is computed
 function rotWeighted(r, mode, cdMul){
-  // sheet "Welcome!" tab: Time = activation to last hit or end of recovery; CDm = (Time / rCD)^0.8; Weighted = D / Time x CDm
-  // CDm is capped at 1: when the cooldown is back before the skill ends there is nothing to wait for
-  const D = rotDmg(r, mode), Time = Math.max(r.t, r.rt || 0), rCD = r.fc ? r.cd : r.cd * cdMul;
-  const CDm = rCD > Time ? Math.pow(Time / rCD, 0.8) : 1;
-  return Time ? D / Time * CDm : 0;
+  // Onigiri Skill Database Guide, section 8:
+  // rCD >= RT: WDPS = 2D/(T+RT) * ((T + RT + (T-RT)*RT/T) / (T + CBT + rCD))^0.8 ; otherwise D/T
+  const D = rotDmg(r, mode), T = r.t, RT = r.rt || T, CBT = r.cbt || 0, rCD = r.fc ? r.cd : r.cd * cdMul;
+  if (!T) return 0;
+  if (rCD < RT) return D / T;
+  return 2 * D / (T + RT) * Math.pow((T + RT + (T - RT) * RT / T) / (T + CBT + rCD), 0.8);
 }
 function rotPass(list, mode, cdMul, chainFirst){
   let at = 0, dmg = 0;
@@ -185,7 +186,7 @@ function drawRot(){
   <section class="card"><div class="wrap"><table class="tbl"><thead><tr><th>#</th><th>Skill</th><th class="r">Damage</th><th class="r">T</th><th class="r">CBT</th><th class="r">RT</th><th class="r">rCD</th><th class="r">Starts</th><th class="r">Ready at</th><th class="r"><span class="tip" title="Cooldown-affected DPS if you spammed only this skill (computed with ikzki's formula)">Weighted</span></th></tr></thead><tbody>
     ${c.rows.map(x => `<tr><td>${x.i + 1}${x.i ? "" : ` <span class="mute" style="white-space:nowrap" title="No skill chain on the first rotation only; from rotation 2 it is halved too">full</span>`}</td><td class="name"><a href="#/skill/${x.sk.id}">${esc(x.sk.n)}</a></td><td class="r num">${x.D.toFixed(2)}M</td><td class="r num">${n2(x.T)}</td><td class="r num">${x.CBT ? n2(x.CBT) : "—"}</td><td class="r num">${rotOf(x.sk).est ? `<span title="${rotOf(x.sk).est == "script" ? "No RT in the sheet: unverified script estimate" : "No RT in the sheet: using T"}">≈</span>` : ""}${n2(x.RT)}</td><td class="r num">${n2(x.rCD)}</td><td class="r num">${n2(x.start)}</td><td class="r num">${n2(x.ready)}</td><td class="r num">${rotWeighted(rotOf(x.sk), ROT.mode, cdMul).toFixed(2)}M</td></tr>`).join("")}
   </tbody></table></div>
-  ${sheetCredit()}<details class="note sim-how"><summary>How it is calculated</summary>The table shows the first rotation. Skill 1 keeps its full T, CBT and RT only there; from rotation 2 on it follows the last skill, so all skills are halved by the skill chain. Each skill starts at the previous skill's RT. rCD = cooldown × (1 − cooldown cut), starting at the skill start or at CBT for combo skills. Rotation time = max(sum of RT, longest CBT + rCD). Rotation DPS = total damage ÷ rotation time. Fill cooldown gaps: cast by cast instead of fixed rotations. The skill with the longest CBT + rCD is cast as soon as it is ready; while it is on cooldown the other skills are cast again in rotation order when they are ready and their RT ends before it comes back. The run ends when it has been cast once per cycle and is ready again; sustained DPS with fill is measured between cycle 1 and cycle 21. Weighted: Time = from activation to the last hit or the end of recovery, whichever is later; CDm = (Time ÷ rCD)^0.8 (1 when rCD is shorter than Time); Weighted = Damage ÷ Time × CDm. Copies of a skill have separate cooldowns, except skills the game flags as shared cooldown, which can only be added once. Damage, T, CBT, RT and cooldown come unchanged from ikzki's Onigiri Skill Database. The rotation rules and the Weighted DPS formula were proposed by ikzki.</details></section>`;
+  ${sheetCredit()}<details class="note sim-how"><summary>How it is calculated</summary>The table shows the first rotation. Skill 1 keeps its full T, CBT and RT only there; from rotation 2 on it follows the last skill, so all skills are halved by the skill chain. Each skill starts at the previous skill's RT. rCD = cooldown × (1 − cooldown cut), starting at the skill start or at CBT for combo skills. Rotation time = max(sum of RT, longest CBT + rCD). Rotation DPS = total damage ÷ rotation time. Fill cooldown gaps: cast by cast instead of fixed rotations. The skill with the longest CBT + rCD is cast as soon as it is ready; while it is on cooldown the other skills are cast again in rotation order when they are ready and their RT ends before it comes back. The run ends when it has been cast once per cycle and is ready again; sustained DPS with fill is measured between cycle 1 and cycle 21. Weighted (guide section 8): if rCD ≥ RT, WDPS = 2D ÷ (T + RT) × ((T + RT + (T − RT) × RT ÷ T) ÷ (T + CBT + rCD))^0.8; if rCD is below RT it is D ÷ T. Copies of a skill have separate cooldowns, except skills the game flags as shared cooldown, which can only be added once. Damage, T, CBT, RT and cooldown come unchanged from ikzki's Onigiri Skill Database. The rotation rules and the Weighted DPS formula were proposed by ikzki.</details></section>`;
   bindRot(list, best);
 }
 function bindRot(list, best){
