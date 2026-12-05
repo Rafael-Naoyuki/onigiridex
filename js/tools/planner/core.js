@@ -165,8 +165,8 @@ const SE_TEXT = {
   SimpleStateOver: o => `Special state #${o.key}`,
   // the game turns each of these into a timed buff on every Just Guard; guarding again resets the timer (no stacking)
   JustGuardSuccess: o => o.opts?.length
-    ? `<span class="tip" title="Each Just Guard gives this buff for ${secs(o.errorTime)}. Guarding again resets the timer; it doesn't stack.">On Just Guard (${secs(o.errorTime)})</span>: ${o.opts.map(x => optText(x)).join(" · ")}`
-    : `On Just Guard: a buff for ${secs(o.errorTime)}`,
+    ? `<span class="tip" title="Each Perfect Block (Just Guard) gives this buff for ${secs(o.errorTime)}. Guarding again resets the timer; it doesn't stack.">On Perfect Block (${secs(o.errorTime)})</span>: ${o.opts.map(x => optText(x)).join(" · ")}`
+    : `On Perfect Block: a buff for ${secs(o.errorTime)}`,
   CPBoost: o => `Vanguard gauge +${o.value}%`,
   SecondaryStatusFixed: o => `${SEC_NAMES[o.statusType] || "stat"} fixed at ${fmt(o.fixedValue)}`,
   BaseStatusFixed: o => `${STATS[o.statusType] || "stat"} fixed at ${fmt(o.fixedValue)}`,
