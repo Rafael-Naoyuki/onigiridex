@@ -147,7 +147,8 @@ const SE_TEXT = {
   ProbabilityDamage: o => `${o.rate}% chance to deal ${fmt(o.damage)} fixed damage`,
   IncreaseDamageToEnemy: o => `Damage against ${cardRef(o.monsterCardID)} +${o.increaseRate}%`,
   EnemyDamageReduction: o => `Damage taken from ${cardRef(o.monsterCardId)} −${o.reductionRate}%`,
-  ConsumeTolerance: o => o.toleranceRate >= 0 ? `Weapon durability loss −${o.toleranceRate}%` : `Weapon durability loss +${-o.toleranceRate}%`,
+  // game: positive = "N% more susceptible" (loses durability faster), negative = "N% more resistant"
+  ConsumeTolerance: o => o.toleranceRate >= 0 ? `Weapon durability loss +${o.toleranceRate}% (more susceptible)` : `Weapon durability loss −${-o.toleranceRate}% (more resistant)`,
   ChanceToAvoid: o => `${o.avoidRate}% chance to dodge physical attacks`,
   ChanceToMiss: o => `${o.missRate ?? o.rate}% chance to miss physical attacks`,
   AvoidOnCriticalDamage: o => `${o.avoidRate}% chance to dodge critical damage`,
@@ -193,7 +194,7 @@ const SE_SUM = {
   SpHealUpItem: ["upRate", "%", "Special", () => "SP recovery items"],
   CPBoost: ["value", "%", "Special", () => "Vanguard gauge"],
   IncreaseEffectiveArea: ["increaseRange", "m", "Special", () => "Gather distance"],
-  ConsumeTolerance: ["toleranceRate", "%", "Special", () => "Weapon durability resistance"],
+  ConsumeTolerance: ["toleranceRate", "%", "Special", () => "Weapon durability loss"],
 };
 function optText(o){
   let t;

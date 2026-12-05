@@ -77,6 +77,8 @@ function parseTooltip(text){
   const d = {kind:null, cands:[], grade:100, enh:0, bonus:null, skills:[], ougi:[], orn:[], extra:[], raw:text};
   const lvM = all.match(/Req\.?\s*L\s*v\.?\s*(\d{2,3})/i), reqLv = lvM ? +lvM[1] : null;
   const gM = all.match(/Grade\s*(\d{1,3})/i); if (gM) d.grade = Math.min(100, +gM[1]);
+  const pdM = all.match(/P\.?\s*Def\s+([\d,]{3,})/i), mdM = all.match(/M\.?\s*Def\s+([\d,]{3,})/i);
+  if (pdM) d.tpd = +pdM[1].replace(/,/g, ""); if (mdM) d.tmd = +mdM[1].replace(/,/g, "");
   const catM = all.match(/Category\s+([A-Za-z ]+)/i), cat = catM ? catOfWord(catM[1]) : null;
   const isW = cat != null || /Attack\s+[\d,]+\s*\(/i.test(all);
   d.kind = isW ? "w" : "c";
@@ -130,6 +132,29 @@ function solveSmelt(x, enh, bonus){
   const max = maxOf(smelt), slv = Math.max(0, Math.min(max, lv));
   return {enh, smelt, slv: slv >= max ? null : slv};
 }
+// the magatama tooltip's first <...> block lists the ornaments' lines, ornament by ornament: give each ornament its lines and rolled values
+function fitOrnaments(ornIds, opts){
+  const out = [], rest = opts.slice();
+  for (const id of ornIds){
+    const O = OBY[id]; if (!O){ continue; }
+    const n = O.pick || O.L.length, chunk = rest.splice(0, n), on = O.L.map(() => false), val = O.L.map(() => null);
+    for (const o of chunk){
+      const txt = o.t == "x" ? nrmName(o.c) : "", num = +(txt.match(/(\d+)/) || [])[1];
+      const j = O.L.findIndex((ln, j) => !on[j] && (o.t == "x"
+        ? (/durability/.test(txt) && ln.o.p == "ConsumeTolerance") || (/immunity/.test(txt) && ln.o.p == "Protection")
+        : ln.o.t == o.t && ln.o.s == o.s && (ln.o.g || 0) == (o.g || 0) && (ln.o.w ?? null) == (o.w ?? null)));
+      if (j < 0) continue;
+      on[j] = true;
+      let v = O.L[j].k == "toleranceRate" && num ? (/susceptible/.test(txt) ? num : -num) : O.L[j].k == "v" ? o.v : null;
+      const lo = O.L[j].lo, hi = O.L[j].hi;
+      if (v != null && lo != null){ if ((v < lo || v > hi) && Math.abs(v) > 99) v = Math.trunc(v / 10);   // OCR adds a digit ("129%" for "12%")
+        v = Math.max(lo, Math.min(hi, v)); }
+      if (v != null) val[j] = v;
+    }
+    out.push({id, on: on.some(Boolean) ? on : undefined, val: val.some(v => v != null) ? val : undefined});
+  }
+  return {orn: out, rest};
+}
 // draft -> stored gear entry
 function draftToGear(d){
   if (d.kind == "w"){
@@ -140,7 +165,10 @@ function draftToGear(d){
     return g;
   }
   const [id, k] = String(d.pick).split(":").map(Number), set = CBY[k + ":" + id]; if (!set) return null;
-  return {t:"c", k, id, grade:d.grade, extra:d.extra.slice(), cost:0, orn:d.orn.slice(0, set.sl || 0).map(o => ({id:o}))};
+  const fit = fitOrnaments(d.orn.slice(0, set.sl || 0), d.extra);
+  const g = {t:"c", k, id, grade:d.grade, extra:fit.rest, cost:0, orn:fit.orn};
+  if (d.tpd) g.tpd = d.tpd; if (d.tmd) g.tmd = d.tmd;
+  return g;
 }
 const gearName = g => g.t == "w" ? WBY[g.id]?.n : CBY[g.k + ":" + g.id]?.n;
 
@@ -164,7 +192,7 @@ function gearSummary(g, lists = true){
   }
   const set = CBY[g.k + ":" + g.id]; if (!set) return "";
   const orn = (g.orn || []).map(o => OBY[o.id]?.n).filter(Boolean);
-  return `<span class="chip">Q${g.grade}</span><span class="chip">cost ${set.cost}</span>${g.extra.length ? `<span class="chip">${g.extra.length} rolled lines</span>` : ""}
+  return `<span class="chip">Q${g.grade}</span><span class="chip">cost ${set.cost}</span>${g.tpd ? `<span class="chip">DEF ${fmt(g.tpd)} / ${fmt(g.tmd || 0)}</span>` : ""}${g.extra.length ? `<span class="chip">${g.extra.length} rolled lines</span>` : ""}
     ${lists && orn.length ? `<div class="mg-sk">${orn.map(n => `<span class="skc">${esc(n)}</span>`).join("")}</div>` : ""}`;
 }
 function myGearModal(){
@@ -189,7 +217,8 @@ function myGearModal(){
         ${g ? `<div class="mg-res">${gearSummary(g, false)}</div>` : ""}
         ${isW ? `<h4 class="dr-h">Skills found</h4>${[...d.skills, ...d.ougi].length ? `<div class="mg-sk">${[...d.skills.map(id => [id, "skills"]), ...d.ougi.map(id => [id, "ougi"])].map(([id, k], j) => `<span class="skc">${esc(SKBY[id].n)} <a data-mgrm="${k}|${id}" title="Remove">✕</a></span>`).join("")}</div>` : `<div class="mute">None found: you can pick them later in the editor.</div>`}`
           : `<h4 class="dr-h">Ornaments found</h4>${d.orn.length ? `<div class="mg-sk">${d.orn.map((id, j) => `<span class="skc">${esc(OBY[id].n)} <a data-mgro="${j}" title="Remove">✕</a></span>`).join("")}</div>` : `<div class="mute">None found.</div>`}
-          <h4 class="dr-h">Rolled lines (${d.extra.length})</h4>${d.extra.length ? `<ul class="optl">${d.extra.map((o, j) => `<li class="${optClass(o)}">${optText(o)}${o.t == "x" ? ` <span class="mute">(text only)</span>` : ""} <a class="mute" data-mgrx="${j}" title="Remove">✕</a></li>`).join("")}</ul>` : `<div class="mute">None found.</div>`}`}
+          ${g && g.orn.some(o => o.on) ? `<h4 class="dr-h">Ornament lines matched</h4>${g.orn.map(os => { const O = OBY[os.id]; if (!O || !os.on) return ""; return `<div class="mg-orn"><b>${esc(O.n)}</b><ul class="optl">${O.L.map((ln, j) => os.on[j] ? `<li class="${optClass(ln.o)}">${optText(Object.assign({}, ln.o, ln.k && os.val?.[j] != null ? {[ln.k]: os.val[j]} : {}))}</li>` : "").join("")}</ul></div>`; }).join("")}` : ""}
+          <h4 class="dr-h">Lines read from the tooltip (${d.extra.length}) <span class="mute">· the ones that fit an ornament go to it, the rest stay as rolled lines</span></h4>${d.extra.length ? `<ul class="optl">${d.extra.map((o, j) => `<li class="${optClass(o)}">${optText(o)}${o.t == "x" ? ` <span class="mute">(text only)</span>` : ""} <a class="mute" data-mgrx="${j}" title="Remove">✕</a></li>`).join("")}</ul>` : `<div class="mute">None found.</div>`}`}
         <details class="grp"><summary>Text read from the screenshot</summary><pre class="mg-raw">${esc(d.raw)}</pre></details>
         <div class="mg-act"><button class="btn" id="mgsave" ${g ? "" : "disabled"}>Save to My gear</button>
           <select id="mgslot" aria-label="Slot">${slotOptions(d.kind, d.kind == "c" ? +String(d.pick).split(":")[1] : 0)}</select><button class="btn pri" id="mgequip" ${g ? "" : "disabled"}>Save &amp; equip</button></div>

@@ -149,6 +149,8 @@ function drawerHtml(r){
       <div class="dr-row">
         <label>Quality<input type="number" min="0" max="100" value="${c.grade ?? 100}" data-cg="${i}"></label>
         <label title="Any other extra cost">Extra cost<input type="number" min="0" max="99" value="${c.cost || 0}" data-cc="${i}"></label>
+        <label title="P. Def shown on YOUR magatama's tooltip in the game. Leave empty to calculate it. Ornaments you removed leave DEF behind, so your magatama can have more than a fresh one.">Tooltip P.Def<input type="number" min="0" placeholder="auto" value="${c.tpd || ""}" data-ctp="${i}|tpd"></label>
+        <label title="M. Def shown on YOUR magatama's tooltip in the game. Leave empty to calculate it.">Tooltip M.Def<input type="number" min="0" placeholder="auto" value="${c.tmd || ""}" data-ctp="${i}|tmd"></label>
       </div>
       <h4 class="dr-h">Effects</h4>
       ${optListShort(set.o, !off, 10)}
@@ -416,6 +418,7 @@ function bindBuild(r){
   // magatama / accessories (drawer)
   $$("[data-clear]").forEach(b => b.onclick = () => { BUILD.crys[+b.dataset.clear] = null; UI.drawer = null; re(); });
   $$("[data-cg]").forEach(inp => inp.oninput = () => { BUILD.crys[+inp.dataset.cg].grade = Math.max(0, Math.min(100, +inp.value)); later(); });
+  $$("[data-ctp]").forEach(inp => inp.onchange = () => { const [i, k] = inp.dataset.ctp.split("|"); const v = Math.max(0, +inp.value || 0); if (v) BUILD.crys[+i][k] = v; else delete BUILD.crys[+i][k]; re(); });
   $$("[data-cc]").forEach(inp => inp.oninput = () => { BUILD.crys[+inp.dataset.cc].cost = Math.max(0, +inp.value || 0); later(); });
   $$("[data-orn]").forEach(sel => sel.onchange = () => { const [i, k] = sel.dataset.orn.split("|").map(Number); const c = BUILD.crys[i]; c.orn ||= []; c.orn[k] = sel.value ? {id:+sel.value} : null; re(); });
   $$("[data-oon]").forEach(cb => cb.onclick = () => { const [i, k, j] = cb.dataset.oon.split("|").map(Number); const os = BUILD.crys[i].orn[k]; const O = OBY[os.id];

@@ -166,7 +166,7 @@ function compute(build, DB){
         ornOpts.push(o); });
       orns.push(O);
     }
-    return {slot:i, set, grade: c.grade == null ? 100 : c.grade, cost: set.cost + ornCost + (c.cost|0), ornCost, xpd, xmd, orns,
+    return {slot:i, set, grade: c.grade == null ? 100 : c.grade, tpd: c.tpd > 0 ? c.tpd : null, tmd: c.tmd > 0 ? c.tmd : null, cost: set.cost + ornCost + (c.cost|0), ornCost, xpd, xmd, orns,
             opts: [...set.o, ...ornOpts, ...(c.extra || [])]};
   }).filter(Boolean);
   // CrystalCollection: sorted by cost (desc, stable), cumulative cost must fit the capacity
@@ -216,7 +216,9 @@ function compute(build, DB){
   sec[SS.P_DEF] += resDef; sec[SS.M_DEF] += resDef; sec[SS.DROPMONEY_BOOST] += resonanceRyou(res);
   // crystal defence + VIT bonus
   let pdefC = 0, mdefC = 0;
-  for (const c of active){ const r = F(F(0.7) + F(F(c.grade / 100) * F(0.6))); pdefC += T(F(c.set.pd * r)) + (c.xpd|0); mdefC += T(F(c.set.md * r)) + (c.xmd|0); }
+  // tpd/tmd: the DEF shown on the player's own magatama tooltip (removed ornaments leave their DEF behind in the game)
+  for (const c of active){ const r = F(F(0.7) + F(F(c.grade / 100) * F(0.6)));
+    pdefC += c.tpd != null ? c.tpd : T(F(c.set.pd * r)) + (c.xpd|0); mdefC += c.tmd != null ? c.tmd : T(F(c.set.md * r)) + (c.xmd|0); }
   if (wsel || active.length){ sec[SS.P_DEF] += pdefC + defBonus(vit); sec[SS.M_DEF] += mdefC; }
   let addAtk = sec[SS.ATK], sumAtk = bonus[SS.ATK];
   for (let i = 0; i < N_SS; i++) sec[i] = T(F(sec[i] * F(F(bonus[i] * F(0.01)) + 1.0)));
