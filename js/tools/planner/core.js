@@ -20,7 +20,9 @@ const NIGI_MAX = 8, QUEST_PTS_MAX = 260;
 const STAT_CAP = 100;   // personality base + allocated points (PersonalitySetting.request has 101 rows)
 const WEAPON_SLOTS = 4, SKILL_SLOTS = 3, OUGI_SLOTS = 2;
 // ornaments most players use, shown first (name prefixes, every tier)
-const POPULAR_ORN = ["surrounding water", "returning heavens forge", "lion skull", "root of golden alchemy", "confining terror", "fated contractor"];
+// names compared without punctuation ("heroes wander" finds "Heroes' Wander")
+const nrmName = s => String(s || "").toLowerCase().replace(/['’`\-.,:]/g, "").replace(/\s+/g, " ").trim();
+const POPULAR_ORN = ["heroes wander", "surrounding water", "returning heavens forge", "lion skull", "root of golden alchemy", "confining terror", "fated contractor"];
 
 const emptyWeapon = () => null;
 const DEFAULT_BUILD = () => ({name:"My build", lv: Math.min(BDB?.cap||140, 100), pers: BDB?.pers[0]?.id ?? 0, alloc:[0,0,0,0,0], extra:[0,0,0,0,0],
@@ -219,9 +221,9 @@ function itemPicker(id, placeholder, list, onPick, render){
       const inp = $("#" + id), box = $("#" + id + "-s");
       if (!inp) return;
       inp.oninput = () => {
-        const q = inp.value.trim().toLowerCase();
+        const q = nrmName(inp.value);
         if (q.length < 2){ box.classList.remove("show"); return; }
-        const res = list().filter(x => (x.n + " " + x.j).toLowerCase().includes(q)).slice(0, 25);
+        const res = list().filter(x => nrmName(x.n + " " + x.j).includes(q)).slice(0, 25);
         box.innerHTML = res.map((x, k) => `<a data-i="${k}">${render(x)}</a>`).join("") || `<div class="empty" style="padding:12px">Nothing found</div>`;
         box.classList.add("show");
         box.querySelectorAll("[data-i]").forEach(a => a.onclick = () => { box.classList.remove("show"); onPick(res[+a.dataset.i]); });
@@ -354,7 +356,7 @@ function ornamentBlock(i, c, set){
   const n = set.sl || 0;
   if (!n) return "";
   const list = BuildCalc.ornamentsFor(set, BDB).sort((a, b) => b.lv - a.lv || a.n.localeCompare(b.n));
-  const popular = POPULAR_ORN.flatMap(name => list.filter(o => o.n.toLowerCase().startsWith(name)).sort((a, b) => b.lv - a.lv));
+  const popular = POPULAR_ORN.flatMap(name => list.filter(o => nrmName(o.n).startsWith(name)).sort((a, b) => b.lv - a.lv));
   const optOf = (o, O) => `<option value="${o.id}" ${O && o.id == O.id ? "selected" : ""}>${esc(o.n)} · cost ${o.cost}</option>`;
   const rows = [];
   for (let k = 0; k < n; k++){

@@ -232,7 +232,8 @@ function compute(build, DB){
   let minAtk = 0, maxAtk = 0, watk = null;
   if (wsel){
     watk = weaponAttack(wsel, build.weapon.grade, build.weapon.enh, build.weapon.smelt, DB.smelt);
-    const center = T((watk.min + watk.max) / 2);
+    // the user wants the top of the weapon range (engine uses the centre: T((min + max) / 2))
+    const center = watk.max;
     const power = wp[cat];
     const rate = F(1.0 + F(sumAtk * F(0.01)));
     sec[SS.ATK] = Math.max(1, T(F(F(center + power) * rate)));

@@ -26,13 +26,13 @@ const wAtkMax = x => BuildCalc.weaponAttack(x, 100, x.enh ? BuildCalc.enhanceCap
 function drawPickList(){
   const P = UI.pick, box = $("#pklist"); if (!P || !box) return;
   const isW = P.t == "w", kind = !isW && P.i >= 4 ? 26 : 9;
-  const q = (P.q || "").toLowerCase();
-  const txt = x => (x.n + " " + x.j + " " + (q.length > 2 ? x.o.map(o => optText(o).replace(/<[^>]+>/g, "")).join(" ") : "")).toLowerCase();
+  const q = nrmName(P.q);
+  const txt = x => nrmName(x.n + " " + x.j + " " + (q.length > 2 ? x.o.map(o => optText(o).replace(/<[^>]+>/g, "")).join(" ") : ""));
   let list = isW ? BDB.weapons.filter(x => P.cat < 0 || x.c == P.cat) : BDB.crys.filter(x => x.k == kind);
   if (UI.lvOk) list = list.filter(x => x.lv <= BUILD.lv);
   if (q) list = list.filter(x => txt(x).includes(q));
   if (P.el >= 0) list = list.filter(x => itemElems(x).includes(P.el));
-  const pop = n => POPULAR_ORN.some(p => n.toLowerCase().startsWith(p));
+  const pop = n => POPULAR_ORN.some(p => nrmName(n).startsWith(p));
   const sorters = {lv: (a, b) => b.lv - a.lv || a.n.localeCompare(b.n), name: (a, b) => a.n.localeCompare(b.n),
     atk: (a, b) => wAtkMax(b).max - wAtkMax(a).max, cost: (a, b) => b.cost - a.cost};
   list.sort(sorters[P.sort] || sorters.lv);
@@ -84,7 +84,7 @@ function weaponCard(wi){
       <span class="eqc-ico">${iconOf(x.ic)}</span>
       <div class="eqc-nm"><b class="rk-${x.r}" title="${esc(x.n)}">${esc(x.n)}</b><small>${elemBadge(x)}${esc(CATS[x.c])} · Lv ${x.lv}${x.enh ? ` · +${W.enh || 0}` : ""}${W.smelt ? ` · S${W.smelt}` : ""}</small></div>
       <div class="eqc-sk">${sk.length || og.length ? sk.map(id => skChip(id, false)).join("") + og.map(id => skChip(id, true)).join("") : `<span class="mute">No skills chosen</span>`}</div>
-      <div class="eqc-val"><b>${fmt(Math.round((a.min + a.max) / 2))}</b><small>ATK</small></div>
+      <div class="eqc-val"><b>${fmt(a.max)}</b><small>max ATK</small></div>
     </div>
   </div>`;
 }
@@ -458,7 +458,7 @@ function bindBuild(r){
 // copy the computed build into the simulator settings (stats + the active weapon's skills as the rotation)
 function applyBuildToSim(r){
   SIM.cat = r.cat;
-  SIM.atk = Math.round((r.minAtk + r.maxAtk) / 2);
+  SIM.atk = r.maxAtk;
   SIM.cri = r.sec[12]; SIM.crd = r.sec[13]; SIM.cdc = r.sec[18];
   SIM.el = ATTR_SEC.map(i => r.sec[i] || 0);
   SIM.fromBuild = {name: BUILD.name, cat: r.cat, sfRank: r.skillPow[r.cat], dexCrit: r.dexCrit, extraCap: r.extraDmgLimit,
