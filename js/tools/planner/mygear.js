@@ -116,6 +116,7 @@ function parseTooltip(text){
     if (blocks.length >= 2){
       const opts = [...blocks[0].matchAll(/<?([^<>]{3,}?)>/g)].map(m => m[1].trim()).filter(Boolean);
       d.extra = opts.map(parseOptText).filter(Boolean);
+      d.ornText = blocks[0];
     }
   }
   d.pick = d.cands[0] ?? null;
@@ -132,27 +133,55 @@ function solveSmelt(x, enh, bonus){
   const max = maxOf(smelt), slv = Math.max(0, Math.min(max, lv));
   return {enh, smelt, slv: slv >= max ? null : slv};
 }
-// the magatama tooltip's first <...> block lists the ornaments' lines, ornament by ornament: give each ornament its lines and rolled values
-function fitOrnaments(ornIds, opts){
-  const out = [], rest = opts.slice();
+// the magatama tooltip's first <...> block lists the ornaments' lines, ornament after ornament.
+// We know each ornament's possible lines from its name, so we look for those lines in the text (in order),
+// instead of trusting the "<...>" splits (the reader sometimes merges two lines or drops a bracket).
+const ORN_SEC_RE = {0:"max ?hp", 1:"max ?sp", 2:"attack(?! ?spd)", 3:"p\\.? ?def", 7:"m\\.? ?def", 4:"p\\.? ?atk ?spd", 8:"cast ?spd", 12:"critical(?! ?force)", 13:"critical ?force",
+  18:"cooldown ?cut", 19:"sp ?cost", 20:"movement ?spd", 16:"hp ?recovery", 17:"sp ?recovery", 15:"rear ?attack", 34:"experience"};
+Object.entries(ELEM_SEC).forEach(([w, s]) => { ORN_SEC_RE[s] = (ORN_SEC_RE[s] && ORN_SEC_RE[s].includes("element") ? ORN_SEC_RE[s].replace("(", "(" + w + "|") : `(${w}) ?element`); });
+function ornLineRe(o){
+  const N = "\\s*\\+?\\s*(\\d+)";
+  if (o.t == "s" && ORN_SEC_RE[o.s]) return ORN_SEC_RE[o.s] + N;
+  if (o.t == "b") return STATS[o.s].toLowerCase() + N;
+  if (o.t == "k") return "rank\\s*\\d+\\s*\\+?\\s*(?:[a-z]+\\s*){0,2}skill ?force" + N;
+  if (o.t == "w") return "affinity" + N;
+  if (o.t == "e" && o.p == "ConsumeTolerance") return "durability\\s*loss\\s*(\\d+)[^a-z<>]*more\\s*(resistant|susceptible)";
+  if (o.t == "e" && o.p == "Protection") return "immunity\\s*for\\s*(\\d+)";
+  return null;
+}
+// the reader turns "%" into "6"/"96" ("7%" -> "796"): try dropping trailing digits until the value fits the line's range
+function fitVal(v, lo, hi){
+  if (v == null || lo == null) return v;
+  for (const c of [v, Math.trunc(v / 10), Math.trunc(v / 100)]) if (c >= lo && c <= hi) return c;
+  return Math.max(lo, Math.min(hi, v));
+}
+function fitOrnaments(ornIds, block){
+  const text = String(block || "").toLowerCase(), spans = [], out = [];
+  let cur = 0;
   for (const id of ornIds){
-    const O = OBY[id]; if (!O){ continue; }
-    const n = O.pick || O.L.length, chunk = rest.splice(0, n), on = O.L.map(() => false), val = O.L.map(() => null);
-    for (const o of chunk){
-      const txt = o.t == "x" ? nrmName(o.c) : "", num = +(txt.match(/(\d+)/) || [])[1];
-      const j = O.L.findIndex((ln, j) => !on[j] && (o.t == "x"
-        ? (/durability/.test(txt) && ln.o.p == "ConsumeTolerance") || (/immunity/.test(txt) && ln.o.p == "Protection")
-        : ln.o.t == o.t && ln.o.s == o.s && (ln.o.g || 0) == (o.g || 0) && (ln.o.w ?? null) == (o.w ?? null)));
-      if (j < 0) continue;
-      on[j] = true;
-      let v = O.L[j].k == "toleranceRate" && num ? (/susceptible/.test(txt) ? num : -num) : O.L[j].k == "v" ? o.v : null;
-      const lo = O.L[j].lo, hi = O.L[j].hi;
-      if (v != null && lo != null){ if ((v < lo || v > hi) && Math.abs(v) > 99) v = Math.trunc(v / 10);   // OCR adds a digit ("129%" for "12%")
-        v = Math.max(lo, Math.min(hi, v)); }
-      if (v != null) val[j] = v;
+    const O = OBY[id]; if (!O) continue;
+    const max = O.pick || O.L.length, on = O.L.map(() => false), val = O.L.map(() => null);
+    const res = O.L.map(ln => { const r = ornLineRe(ln.o); return r ? new RegExp(r, "g") : null; });
+    const next = (j, from) => { const re = res[j]; if (!re) return null; re.lastIndex = from; return re.exec(text); };
+    let n = 0;
+    while (n < max){
+      let best = null, bj = -1, usedFirst = Infinity;
+      O.L.forEach((ln, j) => { const m = next(j, cur); if (!m) return;
+        if (on[j]) usedFirst = Math.min(usedFirst, m.index); else if (!best || m.index < best.index){ best = m; bj = j; } });
+      if (!best || best.index > usedFirst) break;   // the next match belongs to the next ornament
+      on[bj] = true; n++; spans.push([best.index, best.index + best[0].length]); cur = best.index + best[0].length;
+      const ln = O.L[bj], num = +best[1];
+      let v = ln.k == "toleranceRate" ? (best[2] == "susceptible" ? num : -num) : ln.k == "v" ? num : null;
+      if (ln.k == "toleranceRate" && ln.lo != null) v = (best[2] == "susceptible" ? 1 : -1) * fitVal(num, Math.min(Math.abs(ln.lo), Math.abs(ln.hi)), Math.max(Math.abs(ln.lo), Math.abs(ln.hi)));
+      else if (v != null) v = fitVal(v, ln.lo, ln.hi);
+      if (v != null && ln.lo != null) val[bj] = v;
     }
     out.push({id, on: on.some(Boolean) ? on : undefined, val: val.some(v => v != null) ? val : undefined});
   }
+  // what no ornament claimed stays as rolled lines
+  let left = String(block || "");
+  for (const [a, b] of spans) left = left.slice(0, a) + " ".repeat(b - a) + left.slice(b);
+  const rest = left.split(/[<>]/).map(t => t.trim()).filter(t => /[a-z]{3}/i.test(t) && /\d/.test(t)).map(parseOptText).filter(Boolean);
   return {orn: out, rest};
 }
 // draft -> stored gear entry
@@ -165,8 +194,9 @@ function draftToGear(d){
     return g;
   }
   const [id, k] = String(d.pick).split(":").map(Number), set = CBY[k + ":" + id]; if (!set) return null;
-  const fit = fitOrnaments(d.orn.slice(0, set.sl || 0), d.extra);
-  const g = {t:"c", k, id, grade:d.grade, extra:fit.rest, cost:0, orn:fit.orn};
+  const fit = d.orn.length ? fitOrnaments(d.orn.slice(0, set.sl || 0), d.ornText) : {orn: [], rest: d.extra.slice()};
+  d._rest = fit.rest;
+  const g = {t:"c", k, id, grade:d.grade, extra:fit.rest.filter((_, j) => !(d.skip || []).includes(j)), cost:0, orn:fit.orn};
   if (d.tpd) g.tpd = d.tpd; if (d.tmd) g.tmd = d.tmd;
   return g;
 }
@@ -218,7 +248,7 @@ function myGearModal(){
         ${isW ? `<h4 class="dr-h">Skills found</h4>${[...d.skills, ...d.ougi].length ? `<div class="mg-sk">${[...d.skills.map(id => [id, "skills"]), ...d.ougi.map(id => [id, "ougi"])].map(([id, k], j) => `<span class="skc">${esc(SKBY[id].n)} <a data-mgrm="${k}|${id}" title="Remove">✕</a></span>`).join("")}</div>` : `<div class="mute">None found: you can pick them later in the editor.</div>`}`
           : `<h4 class="dr-h">Ornaments found</h4>${d.orn.length ? `<div class="mg-sk">${d.orn.map((id, j) => `<span class="skc">${esc(OBY[id].n)} <a data-mgro="${j}" title="Remove">✕</a></span>`).join("")}</div>` : `<div class="mute">None found.</div>`}
           ${g && g.orn.some(o => o.on) ? `<h4 class="dr-h">Ornament lines matched</h4>${g.orn.map(os => { const O = OBY[os.id]; if (!O || !os.on) return ""; return `<div class="mg-orn"><b>${esc(O.n)}</b><ul class="optl">${O.L.map((ln, j) => os.on[j] ? `<li class="${optClass(ln.o)}">${optText(Object.assign({}, ln.o, ln.k && os.val?.[j] != null ? {[ln.k]: os.val[j]} : {}))}</li>` : "").join("")}</ul></div>`; }).join("")}` : ""}
-          <h4 class="dr-h">Lines read from the tooltip (${d.extra.length}) <span class="mute">· the ones that fit an ornament go to it, the rest stay as rolled lines</span></h4>${d.extra.length ? `<ul class="optl">${d.extra.map((o, j) => `<li class="${optClass(o)}">${optText(o)}${o.t == "x" ? ` <span class="mute">(text only)</span>` : ""} <a class="mute" data-mgrx="${j}" title="Remove">✕</a></li>`).join("")}</ul>` : `<div class="mute">None found.</div>`}`}
+          <h4 class="dr-h">Rolled lines (${(d._rest || []).filter((_, j) => !(d.skip || []).includes(j)).length}) <span class="mute">· lines no ornament claimed</span></h4>${(d._rest || []).length ? `<ul class="optl">${d._rest.map((o, j) => (d.skip || []).includes(j) ? "" : `<li class="${optClass(o)}">${optText(o)}${o.t == "x" ? ` <span class="mute">(text only)</span>` : ""} <a class="mute" data-mgrx="${j}" title="Remove">✕</a></li>`).join("")}</ul>` : `<div class="mute">None.</div>`}`}
         <details class="grp"><summary>Text read from the screenshot</summary><pre class="mg-raw">${esc(d.raw)}</pre></details>
         <div class="mg-act"><button class="btn" id="mgsave" ${g ? "" : "disabled"}>Save to My gear</button>
           <select id="mgslot" aria-label="Slot">${slotOptions(d.kind, d.kind == "c" ? +String(d.pick).split(":")[1] : 0)}</select><button class="btn pri" id="mgequip" ${g ? "" : "disabled"}>Save &amp; equip</button></div>
@@ -275,7 +305,7 @@ function bindMyGear(){
     $("#mgbonus") && ($("#mgbonus").onchange = e => { d.bonus = e.target.value === "" ? null : +e.target.value; upd(); });
     $$("[data-mgrm]").forEach(a => a.onclick = () => { const [k, id] = a.dataset.mgrm.split("|"); d[k] = d[k].filter(x => x != +id); upd(); });
     $$("[data-mgro]").forEach(a => a.onclick = () => { d.orn.splice(+a.dataset.mgro, 1); upd(); });
-    $$("[data-mgrx]").forEach(a => a.onclick = () => { d.extra.splice(+a.dataset.mgrx, 1); upd(); });
+    $$("[data-mgrx]").forEach(a => a.onclick = () => { (d.skip ||= []).push(+a.dataset.mgrx); upd(); });
     $("#mgsave").onclick = () => { const g = draftToGear(d); if (!g) return; MYGEAR.push(g); saveMyGear(); MGUI.mg = {view:"list"}; viewBuild(); };
     $("#mgequip").onclick = () => { const g = draftToGear(d); if (!g) return; MYGEAR.push(g); saveMyGear(); equipGear(g, +$("#mgslot").value); MGUI.mg = null; rerender(); };
   } else if (M.view == "list"){
