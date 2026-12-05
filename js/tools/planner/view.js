@@ -261,7 +261,7 @@ function viewBuild(){
 
   <div class="sum8">
     ${sum("Attack", r.weapon ? `${fmt(r.minAtk)} – ${fmt(r.maxAtk)}` : "0", r.weapon ? `status screen shows ${fmt(r.maxAtk)}` : "no active weapon", "big atk", "Each hit rolls an attack between min and max (this is what the multi-hit cut uses). The in-game status screen shows the max.")}
-    ${sum("Max HP", fmt(sec[0]))}${sum("P. Def", fmt(sec[3]))}${sum("M. Def", fmt(sec[7]))}
+    ${sum("Max HP", fmt(sec[0]))}${sum("Max SP", fmt(sec[1]))}${sum("P. Def", fmt(sec[3]))}${sum("M. Def", fmt(sec[7]))}
     ${sum("Critical", sec[12] + "%")}${sum("Crit dmg", sec[13] + "%")}${sum("CT cut", sec[18] + "%")}
     ${sum("Damage cap", dmgCap < 1e8 ? fmt(dmgCap) : fmtM(dmgCap), capSum ? `incl. +${fmtM(capSum)} from ${caps.length} ougi` : "no cap ougi equipped", "cap",
         `${fmtM(MAX_DMG)} base + ${fmtM(r.extraDmgLimit)} gear${caps.map(id => ` + ${fmtM(SKBY[id].dl[0])} ${SKBY[id].n}`).join("")}`)}
