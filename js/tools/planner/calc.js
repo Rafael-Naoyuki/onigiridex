@@ -239,6 +239,7 @@ function compute(build, DB){
     sec[SS.ATK] = Math.max(1, T(F(F(center + power) * rate)));
     minAtk = clamp(Math.max(1, T(F(F(watk.min + addAtk + power) * rate))), 0, 200000);
     maxAtk = clamp(Math.max(1, T(F(F(watk.max + addAtk + power) * rate))), 0, 200000);
+    sec[SS.ATK] = maxAtk;   // the status screen shows the top of the range (114,009 in-game = our maxAtk)
   } else sec[SS.ATK] = 0;
   if (sec[SS.HP] < 1) sec[SS.HP] = 1;
   if (sec[SS.SP] < 0) sec[SS.SP] = 0;
