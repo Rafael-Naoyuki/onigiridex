@@ -91,7 +91,8 @@ function checkOne(c, ctx){
 function hasHPSP(c){ return !!c && (c.k == "hp" || c.k == "sp" || hasHPSP(c.and) || hasHPSP(c.or)); }
 
 // ---------------------------------------------------------------- weapon attack (WeaponItemData._setupWeaponPower / _calcEnhancedAttackPower)
-function weaponAttack(w, grade, enh, smeltN, smelt){
+// slv: refine levels the smelts really rolled (each smelt rolls b[0]..b[1]); null = every smelt at its max
+function weaponAttack(w, grade, enh, smeltN, smelt, slv){
   const fGrade = (grade == null ? 100 : grade) / 100;
   const baseAtk = F(w.cap * F(F(0.9) + F(F(fGrade) * F(0.2))));
   const disp = F(w.tend / 100);
@@ -99,6 +100,7 @@ function weaponAttack(w, grade, enh, smeltN, smelt){
   const minBase = Math.max(1, T(F(maxBase - F(F(F(maxBase * disp) * w.tr) * F(0.01)))));
   let smeltLv = 0;
   for (let i = 0; i < (smeltN||0) && smelt && i < smelt.length; i++) smeltLv += smelt[i].b[1];
+  if (slv != null && slv >= 0) smeltLv = Math.min(smeltLv, slv);
   const rate = w.er || 1;
   const lvBonus = w.enh ? T(F(F(rate) * (enh||0))) : 0, smBonus = T(F(F(rate) * smeltLv));
   return {min: minBase + lvBonus + smBonus, max: maxBase + lvBonus + smBonus, minBase, maxBase};
@@ -231,7 +233,7 @@ function compute(build, DB){
   // ---- attack (FinalPlayerCharaStatus._calcAttackPower)
   let minAtk = 0, maxAtk = 0, watk = null;
   if (wsel){
-    watk = weaponAttack(wsel, build.weapon.grade, build.weapon.enh, build.weapon.smelt, DB.smelt);
+    watk = weaponAttack(wsel, build.weapon.grade, build.weapon.enh, build.weapon.smelt, DB.smelt, build.weapon.slv);
     // the user wants the top of the weapon range (engine uses the centre: T((min + max) / 2))
     const center = watk.max;
     const power = wp[cat];

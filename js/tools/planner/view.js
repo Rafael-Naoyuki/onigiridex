@@ -75,7 +75,7 @@ function weaponCard(wi){
   const W = BUILD.weapons[wi], x = W ? WBY[W.id] : null;
   if (!x) return `<button class="eqc empty wrow" data-pk="w|${wi}"><span class="plus">+</span><span>Add weapon ${wi + 1}</span></button>`;
   const act = wi == BUILD.active, open = UI.drawer?.t == "w" && UI.drawer.i == wi;
-  const a = BuildCalc.weaponAttack(x, W.grade, W.enh, W.smelt, BDB.smelt);
+  const a = BuildCalc.weaponAttack(x, W.grade, W.enh, W.smelt, BDB.smelt, W.slv);
   const sk = (W.skills || []).filter(id => SKBY[id]), og = (W.ougi || []).filter(id => SKBY[id]);
   const skChip = (id, o) => `<span class="skc ${o ? "o" : ""} ${SKBY[id].dl ? "cap" : ""}" title="${esc(SKBY[id].n)}">${esc(SKBY[id].n.replace(/^Ougi:? /, ""))}</span>`;
   return `<div class="eqc w ${act ? "act" : ""} ${open ? "open" : ""}" data-open="w|${wi}" title="Click to edit · double-click to make it the active weapon">
@@ -112,7 +112,8 @@ function drawerHtml(r){
   if (D.t == "w"){
     const wi = D.i, eW = BUILD.weapons[wi], ew = eW && WBY[eW.id]; if (!ew) return "";
     const smeltMax = BDB.smelt.length, enhCap = BuildCalc.enhanceCap(ew, eW.smelt);
-    const a = BuildCalc.weaponAttack(ew, eW.grade, eW.enh, eW.smelt, BDB.smelt);
+    const a = BuildCalc.weaponAttack(ew, eW.grade, eW.enh, eW.smelt, BDB.smelt, eW.slv);
+    const bonusNow = a.min - a.minBase, slvMax = BDB.smelt.slice(0, eW.smelt || 0).reduce((t, x) => t + x.b[1], 0);
     title = `Weapon ${wi + 1}`;
     body = `
       <div class="dr-id">${iconOf(ew.ic)}<div><b class="rk-${ew.r}">${elemBadge(ew)}${esc(ew.n)}</b><div class="jp">${esc(ew.j)}</div>
@@ -124,8 +125,10 @@ function drawerHtml(r){
         <label>Quality<input type="number" min="0" max="100" id="wgrade" value="${eW.grade ?? 100}"></label>
         ${ew.enh ? `<label>Refine<input type="number" min="0" max="${enhCap}" id="wenh" value="${eW.enh || 0}"></label>
         <label title="Over-refining: raises the refine cap and adds bonuses">Smelt<input type="number" min="0" max="${smeltMax}" id="wsmelt" value="${eW.smelt || 0}"></label>
-        ${eW.smelt < smeltMax || eW.enh < enhCap ? `<button class="btn sm" id="wmax">Max</button>` : `<span class="chip ok">maxed</span>`}` : `<span class="mute">This weapon can't be refined.</span>`}
+        ${eW.smelt ? `<label title="The number in brackets after Attack in the game tooltip, e.g. 12738(+14525). Each smelt rolls a random refine bonus; this finds what yours rolled.">In-game bonus (+)<input type="number" min="0" id="wbonus" value="${bonusNow}"></label>` : ""}
+        ${eW.smelt < smeltMax || eW.enh < enhCap || eW.slv != null ? `<button class="btn sm" id="wmax">Max</button>` : `<span class="chip ok">maxed</span>`}` : `<span class="mute">This weapon can't be refined.</span>`}
       </div>
+      ${ew.enh && eW.smelt ? `<div class="mute dr-note">Smelt rolls: <b>${eW.slv != null ? Math.min(eW.slv, slvMax) : slvMax}</b> of ${slvMax} refine levels ${eW.slv != null && eW.slv < slvMax ? "(from your in-game bonus)" : "(best possible rolls)"}</div>` : ""}
       <h4 class="dr-h">Skills</h4>
       <div class="skgrid">${[0,1,2].map(k => skillSlotBtn(wi, "skill", k, (eW.skills || [])[k])).join("")}</div>
       <h4 class="dr-h">Ougi</h4>
@@ -257,7 +260,7 @@ function viewBuild(){
   </div>
 
   <div class="sum8">
-    ${sum("Attack", fmt(sec[2]), r.weapon ? `${fmt(r.minAtk)} – ${fmt(r.maxAtk)}` : "no active weapon", "big")}
+    ${sum("Attack", r.weapon ? `${fmt(r.minAtk)} – ${fmt(r.maxAtk)}` : "0", r.weapon ? `status screen shows ${fmt(r.maxAtk)}` : "no active weapon", "big atk", "Each hit rolls an attack between min and max (this is what the multi-hit cut uses). The in-game status screen shows the max.")}
     ${sum("Max HP", fmt(sec[0]))}${sum("P. Def", fmt(sec[3]))}${sum("M. Def", fmt(sec[7]))}
     ${sum("Critical", sec[12] + "%")}${sum("Crit dmg", sec[13] + "%")}${sum("CT cut", sec[18] + "%")}
     ${sum("Damage cap", dmgCap < 1e8 ? fmt(dmgCap) : fmtM(dmgCap), capSum ? `incl. +${fmtM(capSum)} from ${caps.length} ougi` : "no cap ougi equipped", "cap",
@@ -387,8 +390,10 @@ function bindBuild(r){
   if (eW){
     on("#wgrade", "oninput", e => { eW.grade = Math.max(0, Math.min(100, +e.target.value)); later(); });
     on("#wenh", "oninput", e => { eW.enh = Math.max(0, +e.target.value); later(); });
-    on("#wsmelt", "oninput", e => { eW.smelt = Math.max(0, Math.min(BDB.smelt.length, +e.target.value)); eW.enh = Math.min(eW.enh, BuildCalc.enhanceCap(WBY[eW.id], eW.smelt)); later(); });
-    on("#wmax", "onclick", () => { maxWeapon(eW); re(); });
+    on("#wbonus", "onchange", e => { const x = WBY[eW.id], max = BDB.smelt.slice(0, eW.smelt || 0).reduce((t, s) => t + s.b[1], 0);
+      const lv = Math.round(Math.max(0, +e.target.value) / (x.er || 1)) - (eW.enh || 0); eW.slv = Math.max(0, Math.min(max, lv)); if (eW.slv >= max) delete eW.slv; re(); });
+    on("#wsmelt", "oninput", e => { delete eW.slv; eW.smelt = Math.max(0, Math.min(BDB.smelt.length, +e.target.value)); eW.enh = Math.min(eW.enh, BuildCalc.enhanceCap(WBY[eW.id], eW.smelt)); later(); });
+    on("#wmax", "onclick", () => { delete eW.slv; maxWeapon(eW); re(); });
   }
   $$("[data-skp]").forEach(b => b.onclick = () => { const [w, kind, k] = b.dataset.skp.split("|");
     const same = UI.skp && UI.skp.w == +w && UI.skp.kind == kind && UI.skp.k == +k;
