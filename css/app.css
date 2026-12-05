@@ -1036,7 +1036,7 @@ main:has(.bp8-page){padding-top:14px;padding-bottom:14px}
 .st8 input::-webkit-outer-spin-button,.st8 input::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
 
 /* crafting recipes */
-.rcp-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(380px,1fr));gap:12px;margin-bottom:18px}
+.rcp-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(380px,100%),1fr));gap:12px;margin-bottom:18px}
 .rcp{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:12px 14px}
 .rcp-h{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
 .rcp-meta{display:flex;gap:5px}
