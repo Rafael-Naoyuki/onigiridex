@@ -1263,3 +1263,13 @@ main:has(.bp8-page){padding-top:14px;padding-bottom:14px}
 @media (max-width:700px){.mg-rev{grid-template-columns:1fr}.mg-shot{max-height:240px;object-fit:contain}.mg-row{grid-template-columns:30px minmax(0,1fr)}.mg-ra{grid-column:1/-1}.mg-btns{margin:0}}
 .mg-sk .skc{max-width:none;white-space:normal}
 .mg-orn{margin:4px 0 8px}.mg-orn b{font-size:12.5px}
+/* UX pass 2026-12-05: compact empty slots, equipment first on phones */
+.eq8-add{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 4px}
+.eqc-add{display:inline-flex;align-items:center;gap:6px;padding:6px 12px;border:1px dashed var(--line);border-radius:999px;background:transparent;color:var(--mute);font-weight:600;font-size:12.5px;cursor:pointer}
+.eqc-add .plus{color:var(--accent2);font-size:15px;line-height:1}
+.eqc-add:hover{color:var(--ink);border-color:var(--accent2)}
+.eqc-add:focus-visible{outline:2px solid var(--accent2);outline-offset:2px}
+@media (max-width:900px){.bp8 .bp8-col.main{order:-1}}
+@media (max-width:600px){.bp8-page .sum8{grid-template-columns:repeat(3,minmax(0,1fr))}.bp8-page .sm8.atk{grid-column:1/-1}}
+.eqc-orn{display:flex;flex-wrap:wrap;gap:4px;margin-top:5px}.eqc-orn .skc{max-width:100%}
+@media (max-width:600px){.eqc .skc{max-width:100%;white-space:normal}}

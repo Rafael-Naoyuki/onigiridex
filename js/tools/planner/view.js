@@ -88,18 +88,25 @@ function weaponCard(wi){
     </div>
   </div>`;
 }
+function slotGroup(idx, filled, card, empty){
+  const full = idx.filter(filled), free = idx.filter(i => !filled(i));
+  return `${full.length ? `<div class="eq8-w">${full.map(card).join("")}</div>` : ""}
+    ${free.length ? `<div class="eq8-add">${free.map(i => { const [pk, n] = empty(i); return `<button class="eqc-add" data-pk="${pk}"><span class="plus">+</span>${esc(n)}</button>`; }).join("")}</div>` : ""}`;
+}
 function crysCard(i, r){
   const c = BUILD.crys[i], kind = i >= 4 ? 26 : 9, set = c ? CBY[kind + ":" + c.id] : null;
   const label = kind == 9 ? `Magatama ${i + 1}` : `Accessory ${i - 3}`;
   if (!set) return `<button class="eqc empty sm wrow" data-pk="c|${i}"><span class="plus">+</span><span>${label}</span></button>`;
   const st = r.slots.find(s => s.slot == i), off = st && !st.active, open = UI.drawer?.t == "c" && UI.drawer.i == i;
   const orn = (c.orn || []).filter(os => os && OBY[os.id]).length;
-  const prev = set.o.slice(0, 3).map(o => `<span class="${optClass(o)}">${optText(Object.assign({}, o, {if: null}))}</span>`).join("");
+  const ornN = (c.orn || []).filter(os => os && OBY[os.id]).map(os => OBY[os.id].n);
+  const ornCnt = ornN.reduce((m, n) => m.set(n, (m.get(n) || 0) + 1), new Map());
+  const prev = [...[...ornCnt].map(([n, k]) => `<span class="skc" title="${esc(n)}">${k > 1 ? k + "× " : ""}${esc(n)}</span>`), (c.extra || []).length ? `<span class="skc">${c.extra.length} rolled line${c.extra.length > 1 ? "s" : ""}</span>` : "", c.tpd ? `<span class="skc" title="DEF from your tooltip">DEF ${fmt(c.tpd)}</span>` : ""].join("");
   return `<div class="eqc c ${off ? "off" : ""} ${open ? "open" : ""}" data-open="c|${i}" title="Click to edit">
     <div class="eqc-top row">
       <span class="eqc-ico">${iconOf(set.ic)}</span>
-      <div class="eqc-nm"><b class="rk-${set.r}" title="${esc(set.n)}">${esc(set.n)}</b><small>${elemBadge(set)}Lv ${set.lv}${set.sl ? ` · ${"◆".repeat(orn)}${"◇".repeat(Math.max(0, set.sl - orn))}` : ""}${off ? ` · <span class="bad">no capacity</span>` : ""}</small></div>
-      <div class="eqc-prev">${prev}${set.o.length > 3 ? `<span class="pmore">+${set.o.length - 3} more</span>` : ""}</div>
+      <div class="eqc-nm"><b class="rk-${set.r}" title="${esc(set.n)}">${esc(set.n)}</b><small>${elemBadge(set)}Lv ${set.lv}${set.sl ? ` · ${"◆".repeat(orn)}${"◇".repeat(Math.max(0, set.sl - orn))}` : ""}${off ? ` · <span class="bad">no capacity</span>` : ""}</small>${prev ? `<div class="eqc-orn">${prev}</div>` : ""}</div>
+
       <div class="eqc-val"><b>${st ? st.cost : set.cost}</b><small>cost</small></div>
     </div>
   </div>`;
@@ -314,11 +321,11 @@ function viewBuild(){
               <button id="setcopy">Copy this set</button><button id="setpaste" ${SET_CLIP ? "" : "disabled"}>Paste set here</button><button id="setclear" class="bad">Unequip everything</button></div></details></div>
         </div>
         <div class="eq8-lbl">Weapons <span class="mute">★ = active weapon (its stats count; all 4 count for "N+ equipped")</span></div>
-        <div class="eq8-w">${[0,1,2,3].map(weaponCard).join("")}</div>
+        ${slotGroup([0,1,2,3], i => !!BUILD.weapons[i], weaponCard, i => ["w|" + i, `Weapon ${i + 1}`])}
         <div class="eq8-lbl">Magatama <span class="${r.used > r.capacity ? "bad" : "ok"}">${r.used} / ${r.capacity} capacity</span></div>
-        <div class="eq8-w">${[0,1,2,3].map(i => crysCard(i, r)).join("")}</div>
+        ${slotGroup([0,1,2,3], i => !!BUILD.crys[i], i => crysCard(i, r), i => ["c|" + i, `Magatama ${i + 1}`])}
         <div class="eq8-lbl">Accessories</div>
-        <div class="eq8-w">${[4,5].map(i => crysCard(i, r)).join("")}</div>
+        ${slotGroup([4,5], i => !!BUILD.crys[i], i => crysCard(i, r), i => ["c|" + i, `Accessory ${i - 3}`])}
       </section>
     </div>
 
