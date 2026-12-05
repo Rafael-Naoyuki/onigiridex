@@ -306,7 +306,7 @@ function viewBuild(){
     <!-- equipment -->
     <div class="bp8-col main">
       <section class="pnl">
-        <div class="kv eq8-h"><h3 class="sect">Equipment</h3>
+        <div class="kv eq8-h"><h3 class="sect">Equipment</h3><div class="mg-btns">${myGearBtns()}</div>
           <div class="sets8"><span class="mute">Set</span>${Array.from({length: SET_N}, (_, n) => `<button data-set="${n}" class="${n == (BUILD.set | 0) ? "on" : ""} ${n != (BUILD.set | 0) && setFilled(sets[n]) ? "has" : ""}" aria-label="Equipment set ${n + 1}">${n + 1}</button>`).join("")}
             <details class="menu"><summary class="btn sm" aria-label="Set actions">⋯</summary><div class="menu-list">
               <button id="setcopy">Copy this set</button><button id="setpaste" ${SET_CLIP ? "" : "disabled"}>Paste set here</button><button id="setclear" class="bad">Unequip everything</button></div></details></div>
@@ -324,8 +324,10 @@ function viewBuild(){
     <div class="bp8-col side">${detailsPanel(r)}</div>
   </div></div>
   ${drawerHtml(r)}
-  ${pickerModal()}`;
+  ${pickerModal()}
+  ${myGearModal()}`;
   bindBuild(r);
+  bindMyGear();
 }
 
 // ---------------------------------------------------------------- events

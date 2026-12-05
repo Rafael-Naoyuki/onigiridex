@@ -1238,3 +1238,27 @@ main:has(.bp8-page){padding-top:14px;padding-bottom:14px}
 .bp8-page .sm8.atk b{white-space:normal}
 @media (max-width:600px){.bp8-page .sm8.atk b{font-size:17px}}
 .dr-note{font-size:12px;margin:6px 0 0}
+/* My gear + screenshot import */
+.mg-btns{display:flex;gap:6px;margin-left:auto;margin-right:10px;flex-wrap:wrap}
+.mg-modal{max-width:880px;width:calc(100vw - 32px)}
+.mg-body{padding:14px 16px;overflow:auto;max-height:calc(100vh - 140px)}
+.mg-top{display:flex;gap:12px;align-items:center;justify-content:space-between;margin-bottom:12px;flex-wrap:wrap;font-size:13px}
+.mg-list{display:flex;flex-direction:column;gap:8px}
+.mg-row{display:grid;grid-template-columns:36px minmax(0,1fr) auto;gap:12px;align-items:center;padding:10px 12px;border:1px solid var(--line);border-radius:var(--radius);background:var(--card)}
+.mg-nm b{display:block;margin-bottom:4px}
+.mg-nm .chip{margin:0 4px 4px 0}
+.mg-ra{display:flex;gap:6px;align-items:center}
+.mg-sk{display:flex;flex-wrap:wrap;gap:5px;margin-top:6px}
+.mg-sk a{cursor:pointer;opacity:.7;margin-left:4px}
+.mg-busy{display:flex;gap:12px;align-items:center;justify-content:center;padding:48px 12px;font-size:14px}
+.mg-busy .spin{width:20px;height:20px;border:3px solid var(--line);border-top-color:var(--accent2);border-radius:50%;animation:mgspin .8s linear infinite}
+@keyframes mgspin{to{transform:rotate(360deg)}}
+.mg-rev{display:grid;grid-template-columns:minmax(0,300px) minmax(0,1fr);gap:16px;align-items:start}
+.mg-shot{width:100%;border-radius:8px;border:1px solid var(--line)}
+.mg-form{display:flex;flex-direction:column;gap:10px;min-width:0}
+.mg-form>label{display:flex;flex-direction:column;gap:4px;font-size:12px}
+.mg-res .chip{margin:0 4px 4px 0}
+.mg-raw{white-space:pre-wrap;font-size:11px;max-height:200px;overflow:auto;background:var(--bg2);padding:8px;border-radius:6px}
+.mg-act{display:flex;gap:8px;flex-wrap:wrap;align-items:center;padding-top:6px;border-top:1px solid var(--line)}
+@media (max-width:700px){.mg-rev{grid-template-columns:1fr}.mg-shot{max-height:240px;object-fit:contain}.mg-row{grid-template-columns:30px minmax(0,1fr)}.mg-ra{grid-column:1/-1}.mg-btns{margin:0}}
+.mg-sk .skc{max-width:none;white-space:normal}
