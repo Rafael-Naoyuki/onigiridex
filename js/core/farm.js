@@ -26,7 +26,7 @@ function farmRows(items, party){
           if (!r.best || p > r.best.p) r.best = {eid:m.eid, p, boss:m.boss, metal:!!m.metal};
         });
       }
-      if (L.rr?.ALL) for (const ref of L.rr.ALL){ const tm = tableMap(ref); if (!tm) continue;
+      if (L.rr?.ALL) for (const ref of L.rr.ALL){ const tm = tableMap(ref, true); if (!tm) continue;
         items.forEach((it, k) => { const p = tm.get(it); if (p){ per[k].exp += p; per[k].none *= 1 - p; per[k].rank = (per[k].rank||0) + p; if (!per[k].best) per[k].best = {rank:true, p}; } }); }
       if (!per.some(r => r.exp > 0)) return;
       const score = per.reduce((s, r) => s + (1 - r.none), 0);

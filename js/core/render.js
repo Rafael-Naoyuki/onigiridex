@@ -94,15 +94,15 @@ function rollsTxt(rolls){
   const parts = (sure ? [`${sure} guaranteed`] : []).concat(rest.map(p => (p * 100).toFixed(p < 0.01 ? 2 : p < 0.1 ? 1 : 0).replace(/\.0+$/, "") + "%"));
   return ` <span class="mute rolls" title="Each line in the drop list is a separate roll, so you can get more than one">(${parts.join(" + ")})</span>`;
 }
-function dropList(ti){
+function dropList(ti, nb){   // nb: no drop boost (clear rewards)
   if (ti == null || ti < 0) return `<div class="mute">No drops.</div>`;
   const rows = [];
   for (const ent of DROPS[ti]){
     if (Array.isArray(ent[1])){
       const g = ent[1], n = ent[2] || 1;
-      if (g.length <= 4) g.forEach(([sh, it, num]) => rows.push({p: grpP(boostP(ent[0]), sh, n), it, num}));
-      else rows.push({p: boostP(ent[0]), group: g, n, label: n > 1 ? `${n} of these` : `1 of these ${g.length}`});
-    } else rows.push({p: boostP(ent[0]), it: ent[1], num: ent[2]});
+      if (g.length <= 4) g.forEach(([sh, it, num]) => rows.push({p: grpP(boostP(ent[0], nb), sh, n), it, num}));
+      else rows.push({p: boostP(ent[0], nb), group: g, n, label: n > 1 ? `${n} of these` : `1 of these ${g.length}`});
+    } else rows.push({p: boostP(ent[0], nb), it: ent[1], num: ent[2]});
   }
   // same item on several independent lines -> one row: chance of at least one, with each roll listed
   const merged = [], byIt = new Map();
