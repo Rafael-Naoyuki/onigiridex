@@ -44,7 +44,9 @@ const MON_FORMS = {
     {id:"dark", n:"Dark form", mod:{2:10, 6:10, 0:-10, 10:-10}}]},
 };
 const MON_NOTES = {
-  "Cursect Princess": `<b>Reactive Armor.</b> The more damage she takes from one element, the more she resists it, up to immune. It resets after a while without that element, so rotate elements instead of spamming one.`,
+  "Cursect Princess": `<b>Reactive Armor.</b> Every element you hit her with builds extra resistance to that element: <b>+1% per 100,000 damage</b> of it (+1% per 50,000 in the last phase of the Goku version). Each hit adds at least +1% (rounded up), so many small multi-hits ramp it fast. It stacks up to immune.
+    After you stop using that element, it holds for 5 s (0.2 s in Saizo 3), then drops by 5–15% per second.
+    <b>Berserk:</b> from phase 3, once any element reaches +30% (≈3M damage of it), she goes berserk. Rotate elements to avoid both.`,
 };
 function viewMonster(id, qs){
   const e = E[id]; if (!e) return notFound();
