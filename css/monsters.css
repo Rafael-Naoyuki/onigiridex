@@ -95,3 +95,11 @@
 .mbest i{font-style:normal;font-weight:800;font-size:14px}
 :root[data-theme="light"] .mbest i{filter:brightness(.62) saturate(1.5)}
 .mbest .badge{margin-left:2px}
+
+/* game-style resistance labels */
+.rcell{grid-template-rows:auto auto auto}
+.rcell i{grid-row:1/4}
+.rcell b{font-size:13px;line-height:1.15}
+.rcell small{font-size:11px;color:var(--faint);font-variant-numeric:tabular-nums}
+.rcell.imm b{font-size:13px}
+.rcell.neu b{color:var(--text)}

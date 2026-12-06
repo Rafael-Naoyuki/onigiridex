@@ -30,7 +30,11 @@ function elemChange(val, cov, i){
   return Math.round(eff * 100 - 100);
 }
 // color band by the monster's raw resistance: 70+ red, 31-69 yellow, 30 or less green, 100 immune
-const resBand = val => val >= 100 ? "imm" : val >= 70 ? "res" : val > 30 ? "mid" : "weak";
+// Labels match the in-game Monster Guide. Its cards are hand-made; these cut-offs fit them
+// (Very Strong ≈ 80-100, Strong ≈ 60-70, Bit Strong ≈ 40-50, Weak ≈ -30..-45, Very Weak ≤ -50).
+const attrLevel = val => val >= 100 ? "Immune" : val >= 75 ? "Very Strong" : val >= 55 ? "Strong" : val >= 30 ? "Bit Strong"
+  : val > -10 ? "Normal" : val > -30 ? "Bit Weak" : val > -50 ? "Weak" : "Very Weak";
+const resBand = val => val >= 100 ? "imm" : val >= 55 ? "res" : val >= 30 ? "mid" : val > -10 ? "neu" : "weak";
 const chgEff = c => c == null ? "imm" : c >= 10 ? "weak" : c <= -30 ? "res" : c > 0 ? "weak1" : c < 0 ? "res1" : "neu";
 const chgLabel = c => c == null ? "✕" : c < 0 ? "+" + (-c) : c > 0 ? "−" + c : "0";   // effective resistance: + resists, − weak (append "%")
 const chgLong = c => c == null ? "Immune" : c < 0 ? `resists ${-c}% (takes ${100 + c}% damage)` : c > 0 ? `weak: takes +${c}% damage` : "Normal damage";
@@ -42,9 +46,9 @@ const COV_TEXT = "Covenant (聖約): a hit with only one element (Slash / Strike
 function resStrip(res, cov){
   if (!res || !res.length) return `<span class="mute">—</span>`;
   const ch = res.map((val, i) => elemChange(val, cov, i));
-  const tip = res.map((val, i) => `${ATTRS[i][0]}: ${chgLong(ch[i])}`).join("\n");
+  const tip = res.map((val, i) => `${ATTRS[i][0]}: ${attrLevel(ch[i] == null ? 100 : -ch[i])} (${ch[i] == null ? "immune" : chgLabel(ch[i]) + "%"})`).join("\n");
   return `<div class="rstrip ${cov ? "cov" : ""}" title="${cov ? esc(COV_TEXT) + "\n\n" : ""}Elemental resistances (+ resists, − weak)\n${esc(tip)}">${res.map((val, i) =>
-    `<span class="rc ${resBand(val)}" style="--ec:${ATTR_COLORS[i]}"><i>${ATTRS[i][1]}</i><u>${ATTRS[i][0]}</u><b>${chgLabel(ch[i])}</b></span>`).join("")}</div>`;
+    `<span class="rc ${resBand(ch[i] == null ? 100 : -ch[i])}" style="--ec:${ATTR_COLORS[i]}"><i>${ATTRS[i][1]}</i><u>${ATTRS[i][0]}</u><b>${chgLabel(ch[i])}</b></span>`).join("")}</div>`;
 }
 const covBadge = () => `<span class="badge b-cov" title="${esc(COV_TEXT)}">COVENANT</span>`;
 // large version for monster / boss pages
@@ -52,10 +56,10 @@ function resPanel(res, cov){
   if (!res || !res.length) return "";
   const best = bestElems(res, cov);
   return `<div class="rpanel ${cov ? "cov" : ""}">
-    <div class="rpanel-h"><span class="ph-k tip" title="Effective resistance to each element. +90% = takes 90% less damage, −50% = weak, takes 50% more, Immune = takes none.">Elemental resistances</span>${cov ? covBadge() : ""}${best.length ? `<span class="rbest">Weakest to: ${best.map(([i, c]) => `<b style="color:${ATTR_COLORS[i]}">${ATTRS[i][0]}</b> <span class="band-${resBand(res[i])}">${chgLabel(c)}%</span>`).join(" · ")}</span>` : ""}</div>
+    <div class="rpanel-h"><span class="ph-k tip" title="Same words as the in-game Monster Guide. The % is its resistance: +90% = takes 90% less damage, −50% = takes 50% more.">Elemental resistances</span>${cov ? covBadge() : ""}${best.length ? `<span class="rbest">Weakest to: ${best.map(([i, c]) => `<b style="color:${ATTR_COLORS[i]}">${ATTRS[i][0]}</b> <span class="band-${resBand(-c)}">${attrLevel(-c)}</span>`).join(" · ")}</span>` : ""}</div>
     ${cov ? `<div class="covnote"><b>Covenant monster.</b> Hits with only one element (Slash, Strike and Pierce don't count) deal <b>10%</b>. Use skills with <b>2+ elements</b>: values below already include the Covenant multiplier. On-hit bonus damage doesn't work.</div>` : ""}
-    <div class="rgrid">${res.map((val, i) => { const c = elemChange(val, cov, i); return `<div class="rcell ${resBand(val)}" style="--ec:${ATTR_COLORS[i]}" title="${esc(ATTRS[i][0])}: ${chgLong(c)} (resistance ${val})">
-      <i>${ATTRS[i][1]}</i><span>${ATTRS[i][0]}</span><b>${c == null ? "Immune" : chgLabel(c) + "%"}</b><em style="--w:${Math.min(100, Math.abs(c == null ? 100 : c))}%"></em></div>`; }).join("")}</div>
+    <div class="rgrid">${res.map((val, i) => { const c = elemChange(val, cov, i), er = c == null ? 100 : -c; return `<div class="rcell ${resBand(er)}" style="--ec:${ATTR_COLORS[i]}" title="${esc(ATTRS[i][0])}: ${attrLevel(er)}, ${chgLong(c)} (resistance ${val})">
+      <i>${ATTRS[i][1]}</i><span>${ATTRS[i][0]}</span><b>${attrLevel(er)}</b><small>${c == null ? "takes 0%" : chgLabel(c) + "%"}</small><em style="--w:${Math.min(100, Math.abs(c == null ? 100 : c))}%"></em></div>`; }).join("")}</div>
   </div>`;
 }
 // ---- HP with boss phases (v[10] = phases, each a list of HP bars; total = v[1])
@@ -129,7 +133,7 @@ function monTable(mons, opts={}){
   const showExp = mons.some(m => m.v[6] > 0), showRyou = mons.some(m => m.v[7] > 0);
   return `<div class="wrap"><table class="tbl"><thead><tr>
     <th>Monster</th><th class="r">Lv</th><th class="r">HP</th>
-    <th><span class="tip" title="Elemental resistances (+ resists, − weak). Color by the monster's resistance: green 30 or less, yellow 31-69, red 70+, ✕ immune">Elements</span></th><th class="r"><span class="tip" title="Multi-hit cut">MHC</span></th>${showExp ? `<th class="r c-opt">EXP</th>` : ""}${showRyou ? `<th class="r c-opt">Ryou</th>` : ""}<th class="r"><span class="tip" title="Units that actually spawn for this difficulty / party size">Spawns</span></th><th></th></tr></thead><tbody>
+    <th><span class="tip" title="Elemental resistances (+ resists, − weak). Words match the in-game Monster Guide. Green = weak, yellow = Bit Strong, red = Strong or more, ✕ immune">Elements</span></th><th class="r"><span class="tip" title="Multi-hit cut">MHC</span></th>${showExp ? `<th class="r c-opt">EXP</th>` : ""}${showRyou ? `<th class="r c-opt">Ryou</th>` : ""}<th class="r"><span class="tip" title="Units that actually spawn for this difficulty / party size">Spawns</span></th><th></th></tr></thead><tbody>
     ${mons.map(m => { const v = m.v, e = m.e;
       const badges = [m.boss?`<span class="badge b-boss">BOSS</span>`:"", m.elite?`<span class="badge b-elite">ELITE</span>`:"", m.metal?`<span class="badge b-metal" title="Rare spawn: ${(m.metal*100).toFixed(0)}% per floor">RARE ${(m.metal*100).toFixed(0)}%</span>`:"", (opts.field && m.repop)?`<span class="badge b-repop">RESPAWNS</span>`:""].join(" ");
       return `<tr><td class="name"><a href="#/monster/${m.eid}?v=${encodeURIComponent(m.vname)}"><b>${esc(e.n)}</b></a> ${badges}${v[18] ? " " + covBadge() : ""}<div class="jp">${esc(e.j)} · ${NATURES[e.na]?.[0]||""}</div></td>
