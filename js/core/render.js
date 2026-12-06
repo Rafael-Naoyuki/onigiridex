@@ -93,14 +93,14 @@ function dropList(ti){
   for (const ent of DROPS[ti]){
     if (Array.isArray(ent[1])){
       const g = ent[1], n = ent[2] || 1;
-      if (g.length <= 4) g.forEach(([sh, it, num]) => rows.push({p: Math.min(1, ent[0]*sh*n), it, num}));
+      if (g.length <= 4) g.forEach(([sh, it, num]) => rows.push({p: grpP(ent[0], sh, n), it, num}));
       else rows.push({p: ent[0], group: g, n, label: n > 1 ? `${n} of these` : `1 of these ${g.length}`});
     } else rows.push({p: ent[0], it: ent[1], num: ent[2]});
   }
   rows.sort((a,b) => b.p - a.p);
   return `<table class="tbl"><thead><tr><th>Item</th><th class="r">Chance</th></tr></thead><tbody>${rows.map(r => {
     if (r.group){
-      const inner = r.group.slice().sort((a,b)=>b[0]-a[0]).map(([sh,it,num]) => `<div style="display:flex;justify-content:space-between;gap:10px;padding:2px 0">${itemLink(it, num>1?` <span class="mute">×${num}</span>`:"")}<span class="mute num" style="font-size:12px">${(r.p*sh*r.n*100).toFixed(4)}%</span></div>`).join("");
+      const inner = r.group.slice().sort((a,b)=>b[0]-a[0]).map(([sh,it,num]) => `<div style="display:flex;justify-content:space-between;gap:10px;padding:2px 0">${itemLink(it, num>1?` <span class="mute">×${num}</span>`:"")}<span class="mute num" style="font-size:12px">${(grpP(r.p, sh, r.n)*100).toFixed(4)}%</span></div>`).join("");
       return `<tr><td><details class="grp"><summary>${r.label} <span class="mute">(${esc(KIND[ITEMS[r.group[0][1]][2]]||"items")}…)</span></summary><div class="group">${inner}</div></details></td><td class="r">${pct(r.p)}</td></tr>`;
     }
     return `<tr><td>${itemLink(r.it, r.num>1?` <span class="mute">×${r.num}</span>`:"")}</td><td class="r">${pct(r.p)}${oneIn(r.p)}</td></tr>`;

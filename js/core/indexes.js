@@ -77,13 +77,15 @@ function fieldMons(sid){
 }
 
 // per drop table: Map(itemIdx -> chance per kill)
+// chance of getting an item at least once when a group picks n times (independent picks)
+const grpP = (p, sh, n) => p * (1 - Math.pow(1 - sh, n || 1));
 const tableMapCache = [];
 function tableMap(ti){
   if (ti == null || ti < 0) return null;
   if (tableMapCache[ti]) return tableMapCache[ti];
   const m = new Map();
   for (const ent of DROPS[ti]){
-    if (Array.isArray(ent[1])){ for (const [sh, it] of ent[1]){ const p = Math.min(1, ent[0]*sh*(ent[2]||1)); m.set(it, 1 - (1 - (m.get(it)||0)) * (1 - p)); } }
+    if (Array.isArray(ent[1])){ for (const [sh, it] of ent[1]){ const p = grpP(ent[0], sh, ent[2]); m.set(it, 1 - (1 - (m.get(it)||0)) * (1 - p)); } }
     else m.set(ent[1], 1 - (1 - (m.get(ent[1])||0)) * (1 - ent[0]));
   }
   return tableMapCache[ti] = m;
