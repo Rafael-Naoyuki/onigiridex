@@ -47,8 +47,8 @@ const MON_FORMS = {
 const IZO_PHASES = [[], ["Sword", "Bow"], ["Twin Blades", "Wand"], ["Odachi", "Spear"], ["Axe", "Staff"], []];
 const izoNote = sel => { const oom = /oomaga/.test(sel), cut = oom ? "Immune" : "−50%";
   return `<b>Weapon guard.</b> Each phase he blocks two weapon types (${oom ? "immune, and hitting him with them triggers a counter" : "takes 50% less from them"}). Switch weapons when the phase changes.
-  <div class="izo-ph">${IZO_PHASES.map((w, i) => `<span><b>Phase ${i + 1}</b>${w.length ? w.map(x => `<em>${x} ${cut}</em>`).join("") : `<i>no weapon guard</i>`}</span>`).join("")}</div>
-  <b>Element guard.</b> At the start of <b>phases 2 to 5</b> he picks <b>2 random elements</b> (out of Fire, Ice, Thunder, Dark, Water, Earth, Wind, Holy) and gets <b>${oom ? "+100% (immune)" : "+50%"}</b> resistance to them until the next phase (phase 6 clears it). The cut-in "there's an element that doesn't work" marks it. Watch your damage numbers and swap elements.`; };
+  <div class="izo-ph">${IZO_PHASES.map((w, i) => `<span><b>Phase ${i + 1}</b>${(w.length ? w.map(x => `<em>${x} ${cut}</em>`).join("") : `<i>no weapon guard</i>`) + (i >= 1 && i <= 4 ? `<i>+ 2 random elements</i>` : i == 5 ? `<i>+ your top 3 elements</i>` : "")}</span>`).join("")}</div>
+  <b>Element guard.</b> At the start of <b>phases 2 to 5</b> he picks <b>2 random elements</b> (out of Fire, Ice, Thunder, Dark, Water, Earth, Wind, Holy) and gets <b>${oom ? "+100% (immune)" : "+50%"}</b> resistance to them until the next phase. <b>Phase 6:</b> he swaps to the <b>3 elements you hit him with the most</b> during the whole fight and gets the same ${oom ? "immunity" : "+50%"} to them, so save a fresh element for the end. The cut-in "there's an element that doesn't work" marks it. Watch your damage numbers and swap elements.`; };
 const MON_NOTES = {
   "Okada Izou": izoNote,
   "Cursect Princess": `<b>Reactive Armor.</b> Every element you hit her with builds extra resistance to that element: <b>+1% per 100,000 damage</b> of it (+1% per 50,000 in her last phase). Each hit adds at least +1% (rounded up), so many small multi-hits ramp it fast. It stacks up to immune.
