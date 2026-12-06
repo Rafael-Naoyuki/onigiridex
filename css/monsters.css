@@ -103,3 +103,7 @@
 .rcell small{font-size:11px;color:var(--faint);font-variant-numeric:tabular-nums}
 .rcell.imm b{font-size:13px}
 .rcell.neu b{color:var(--text)}
+/* fill the row: stretch cells, keep labels on one line */
+.rgrid{grid-template-columns:repeat(auto-fit,minmax(118px,1fr))}
+.rcell b{white-space:nowrap}
+@media (min-width:1700px){.rgrid{grid-template-columns:repeat(13,minmax(0,1fr))}}
