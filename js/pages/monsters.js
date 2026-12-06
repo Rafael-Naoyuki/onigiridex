@@ -43,7 +43,14 @@ const MON_FORMS = {
     {id:"fire", n:"Fire form", mod:{0:10, 3:10, 2:-10, 7:-10}},
     {id:"dark", n:"Dark form", mod:{2:10, 6:10, 0:-10, 10:-10}}]},
 };
+// Okada Izou (13123.nut wepaonDamageCutRates per HP phase; izo_skill.nut _setAttrFire on every phase gate)
+const IZO_PHASES = [[], ["Sword", "Bow"], ["Twin Blades", "Wand"], ["Odachi", "Spear"], ["Axe", "Staff"], []];
+const izoNote = sel => { const oom = /oomaga/.test(sel), cut = oom ? "Immune" : "−50%";
+  return `<b>Weapon guard.</b> Each phase he blocks two weapon types (${oom ? "immune, and hitting him with them triggers a counter" : "takes 50% less from them"}). Switch weapons when the phase changes.
+  <div class="izo-ph">${IZO_PHASES.map((w, i) => `<span><b>Phase ${i + 1}</b>${w.length ? w.map(x => `<em>${x} ${cut}</em>`).join("") : `<i>no weapon guard</i>`}</span>`).join("")}</div>
+  <b>Element guard.</b> At the start of <b>phases 2 to 5</b> he picks <b>2 random elements</b> (out of Fire, Ice, Thunder, Dark, Water, Earth, Wind, Holy) and gets <b>${oom ? "+100% (immune)" : "+50%"}</b> resistance to them until the next phase (phase 6 clears it). The cut-in "there's an element that doesn't work" marks it. Watch your damage numbers and swap elements.`; };
 const MON_NOTES = {
+  "Okada Izou": izoNote,
   "Cursect Princess": `<b>Reactive Armor.</b> Every element you hit her with builds extra resistance to that element: <b>+1% per 100,000 damage</b> of it (+1% per 50,000 in her last phase). Each hit adds at least +1% (rounded up), so many small multi-hits ramp it fast. It stacks up to immune.
     After you stop using that element, it holds for 5 s (0.2 s in Saizo 3), then drops by 5–15% per second.
     <b>Berserk:</b> from phase 3, once any element reaches +30% (≈3M damage of it), she goes berserk. Rotate elements to avoid both.`,
@@ -84,7 +91,7 @@ function viewMonster(id, qs){
       ${tile("Multi-hit cut", v[16] || 0)}${tile("Crit res.", v[17] || 0)}${v[15] ? tile("ATK cut", fmtM(v[15])) : ""}
       ${v[6] > 0 ? tile("EXP", fmt(v[6])) : ""}${v[7] > 0 ? tile("Ryou", fmt(v[7])) : ""}${v[8] > 0 ? tile("Stun", fmt(v[8])) : ""}
     </div>
-    ${MON_NOTES[e.n] ? `<div class="mnote">${MON_NOTES[e.n]}</div>` : ""}
+    ${(n => n ? `<div class="mnote">${n}</div>` : "")(typeof MON_NOTES[e.n] == "function" ? MON_NOTES[e.n](sel) : MON_NOTES[e.n])}
     ${FM ? `<div class="mforms"><span class="ph-k">Form</span>${FM.forms.map(f => `<a class="btn sm ${f.id == form?.id ? "pri" : ""}" href="${base}&tab=${tab}&form=${f.id}">${esc(f.n)}</a>`).join("")}<span class="mute">${esc(FM.note)}</span></div>` : ""}
     <div class="mon-sum${v[10] && v[10].length > 1 ? " stack" : ""}">${resPanel(res, v[18])}${hpPanel(v)}</div>
     ${(bc => bc ? `<a class="bmini" href="#/bestiary/${bc.id}">${bestArt(bc)}<div><span class="ph-k">Bestiary · No.${String(bc.id).padStart(3, "0")}</span><b>${esc(bc.n)}</b><p>${esc(loreSnippet(bc))}</p></div></a>` : "")(BEST_OF_ENEMY[id])}

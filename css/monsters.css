@@ -108,3 +108,9 @@
 .rcell b{white-space:nowrap}
 @media (min-width:1700px){.rgrid{grid-template-columns:repeat(13,minmax(0,1fr))}}
 .mon-sum.stack{grid-template-columns:minmax(0,1fr) !important}
+
+.izo-ph{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:6px;margin:8px 0 10px}
+.izo-ph span{display:flex;flex-direction:column;gap:2px;padding:6px 9px;border:1px solid var(--line);border-radius:8px;background:var(--bg2)}
+.izo-ph em{font-style:normal;color:var(--resc);font-weight:600}
+.izo-ph i{font-style:normal;color:var(--faint)}
+.hpbar.big .hseg{min-width:0}
