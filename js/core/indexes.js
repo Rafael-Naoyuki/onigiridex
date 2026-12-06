@@ -79,16 +79,23 @@ function fieldMons(sid){
 // per drop table: Map(itemIdx -> chance per kill)
 // chance of getting an item at least once when a group picks n times (independent picks)
 const grpP = (p, sh, n) => p * (1 - Math.pow(1 - sh, n || 1));
-const tableMapCache = [];
+// drop boost (S.boost, %): multiplies every roll's rate, each roll capped at 100%
+const boostP = p => Math.min(1, p * (1 + (+S.boost || 0) / 100));
+let tableMapCache = [], tableMapBoost = 0;
+function syncBoost(){ if (tableMapBoost !== (+S.boost || 0)){ tableMapCache = []; tableMapBoost = +S.boost || 0; for (const k in itemSrcCache) delete itemSrcCache[k]; } }
+const BOOSTS = [0, 25, 50, 100, 200];
+const boostSel = () => `<label class="boostsel" title="Drop rate boost from items or events: multiplies every drop roll (each roll caps at 100%)">Drop boost <select data-boost>${BOOSTS.map(b => `<option value="${b}" ${(+S.boost||0) == b ? "selected" : ""}>${b ? "+" + b + "%" : "Off"}</option>`).join("")}</select></label>`;
+document.addEventListener("change", e => { const s = e.target.closest?.("[data-boost]"); if (!s) return; S.boost = +s.value; saveS(); const y = scrollY; route(); scrollTo(0, y); });
 function tableMap(ti){
   if (ti == null || ti < 0) return null;
+  syncBoost();
   if (tableMapCache[ti]) return tableMapCache[ti];
   const m = new Map(), rolls = new Map();
   const add = (it, p, ex) => { m.set(it, 1 - (1 - (m.get(it)||0)) * (1 - p)); (rolls.get(it) || rolls.set(it, []).get(it)).push(p); exp.set(it, (exp.get(it)||0) + ex); };
   const exp = new Map();
   for (const ent of DROPS[ti]){
-    if (Array.isArray(ent[1])){ for (const [sh, it] of ent[1]) add(it, grpP(ent[0], sh, ent[2]), ent[0] * sh * (ent[2]||1)); }
-    else add(ent[1], ent[0], ent[0]);
+    if (Array.isArray(ent[1])){ for (const [sh, it] of ent[1]) add(it, grpP(boostP(ent[0]), sh, ent[2]), boostP(ent[0]) * sh * (ent[2]||1)); }
+    else add(ent[1], boostP(ent[0]), boostP(ent[0]));
   }
   m.rolls = rolls; m.exp = exp;   // each separate roll (EachChoicer lines are independent) and expected copies per kill
   return tableMapCache[ti] = m;
@@ -97,6 +104,7 @@ function tableMap(ti){
 // item -> sources (lazy per party size)
 const itemSrcCache = {};
 function itemSources(party){
+  syncBoost();
   if (itemSrcCache[party]) return itemSrcCache[party];
   const idx = {};
   const add = (it, rec) => { (idx[it] ||= []).push(rec); };

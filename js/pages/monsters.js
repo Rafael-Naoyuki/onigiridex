@@ -59,7 +59,7 @@ function viewMonster(id, qs){
   let body;
   const mWhere = () => locs.length ? `<div class="grid">${locs.map(l => l.t == "d" ? `<a class="dcard" href="#/dungeon/${l.did}"><div class="t">${esc(DUNBY[l.did].n)} ${l.metal ? `<span class="badge b-metal">RARE</span>` : ""}</div><div class="boss">${esc(DUNBY[l.did].gn || "")}</div><div class="lvpills">${lvPills(DUNBY[l.did])}</div></a>`
       : `<a class="dcard" href="#/field/${l.sid}"><div class="t">${esc(ST[l.sid].n)} <span class="badge b-repop">FIELD</span></div><div class="jp">${esc(ST[l.sid].j)}</div></a>`).join("")}</div>` : emptyState("No known location", "Event, summon or unused monster.");
-  const mDrops = () => dropList(v[9]);
+  const mDrops = () => `<div class="boostbar">${boostSel()}</div>` + dropList(v[9]);
   const wide = isWide();
   if (wide) body = `<div class="panes m-panes">${pane("Drops", mDrops())}<div class="pane-col">${pane("Where to find", mWhere(), locs.length)}</div></div>`;
   else body = tab == "where" ? mWhere() : `<div style="max-width:820px">${mDrops()}</div>`;

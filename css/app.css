@@ -1273,3 +1273,9 @@ main:has(.bp8-page){padding-top:14px;padding-bottom:14px}
 @media (max-width:600px){.bp8-page .sum8{grid-template-columns:repeat(3,minmax(0,1fr))}.bp8-page .sm8.atk{grid-column:1/-1}}
 .eqc-orn{display:flex;flex-wrap:wrap;gap:4px;margin-top:5px}.eqc-orn .skc{max-width:100%}
 @media (max-width:600px){.eqc .skc{max-width:100%;white-space:normal}}
+
+/* drop boost selector */
+.boostsel{display:inline-flex;align-items:center;gap:6px;font-size:12px;color:var(--mute)}
+.boostsel select{padding:4px 8px}
+.boostbar{display:flex;justify-content:flex-end;margin:0 0 8px}
+.rolls{font-size:12px;margin-left:4px}

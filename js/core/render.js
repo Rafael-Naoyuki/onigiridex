@@ -100,9 +100,9 @@ function dropList(ti){
   for (const ent of DROPS[ti]){
     if (Array.isArray(ent[1])){
       const g = ent[1], n = ent[2] || 1;
-      if (g.length <= 4) g.forEach(([sh, it, num]) => rows.push({p: grpP(ent[0], sh, n), it, num}));
-      else rows.push({p: ent[0], group: g, n, label: n > 1 ? `${n} of these` : `1 of these ${g.length}`});
-    } else rows.push({p: ent[0], it: ent[1], num: ent[2]});
+      if (g.length <= 4) g.forEach(([sh, it, num]) => rows.push({p: grpP(boostP(ent[0]), sh, n), it, num}));
+      else rows.push({p: boostP(ent[0]), group: g, n, label: n > 1 ? `${n} of these` : `1 of these ${g.length}`});
+    } else rows.push({p: boostP(ent[0]), it: ent[1], num: ent[2]});
   }
   // same item on several independent lines -> one row: chance of at least one, with each roll listed
   const merged = [], byIt = new Map();
