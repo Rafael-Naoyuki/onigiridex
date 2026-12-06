@@ -87,6 +87,13 @@ function hitsCell(v){
   return `<span class="num" title="Plain 100% hit with your ATK (no skill power / elements): ${fmt(dmg)}">${fmt(Math.ceil(v[1] / dmg))}</span>`;
 }
 
+// "100% + 30%" when an item has several independent rolls on the same monster
+function rollsTxt(rolls){
+  if (!rolls || rolls.length < 2) return "";
+  const s = rolls.slice().sort((a, b) => b - a), sure = s.filter(p => p >= 1).length, rest = s.filter(p => p < 1);
+  const parts = (sure ? [`${sure} guaranteed`] : []).concat(rest.map(p => (p * 100).toFixed(p < 0.01 ? 2 : p < 0.1 ? 1 : 0).replace(/\.0+$/, "") + "%"));
+  return ` <span class="mute rolls" title="Each line in the drop list is a separate roll, so you can get more than one">(${parts.join(" + ")})</span>`;
+}
 function dropList(ti){
   if (ti == null || ti < 0) return `<div class="mute">No drops.</div>`;
   const rows = [];
@@ -97,13 +104,22 @@ function dropList(ti){
       else rows.push({p: ent[0], group: g, n, label: n > 1 ? `${n} of these` : `1 of these ${g.length}`});
     } else rows.push({p: ent[0], it: ent[1], num: ent[2]});
   }
+  // same item on several independent lines -> one row: chance of at least one, with each roll listed
+  const merged = [], byIt = new Map();
+  for (const r of rows){
+    if (r.group){ merged.push(r); continue; }
+    const k = r.it + "|" + r.num, o = byIt.get(k);
+    if (o){ o.rolls.push(r.p); o.p = 1 - (1 - o.p) * (1 - r.p); }
+    else { const n = Object.assign({rolls:[r.p]}, r); byIt.set(k, n); merged.push(n); }
+  }
+  rows.length = 0; rows.push(...merged);
   rows.sort((a,b) => b.p - a.p);
   return `<table class="tbl"><thead><tr><th>Item</th><th class="r">Chance</th></tr></thead><tbody>${rows.map(r => {
     if (r.group){
       const inner = r.group.slice().sort((a,b)=>b[0]-a[0]).map(([sh,it,num]) => `<div style="display:flex;justify-content:space-between;gap:10px;padding:2px 0">${itemLink(it, num>1?` <span class="mute">×${num}</span>`:"")}<span class="mute num" style="font-size:12px">${(grpP(r.p, sh, r.n)*100).toFixed(4)}%</span></div>`).join("");
       return `<tr><td><details class="grp"><summary>${r.label} <span class="mute">(${esc(KIND[ITEMS[r.group[0][1]][2]]||"items")}…)</span></summary><div class="group">${inner}</div></details></td><td class="r">${pct(r.p)}</td></tr>`;
     }
-    return `<tr><td>${itemLink(r.it, r.num>1?` <span class="mute">×${r.num}</span>`:"")}</td><td class="r">${pct(r.p)}${oneIn(r.p)}</td></tr>`;
+    return `<tr><td>${itemLink(r.it, r.num>1?` <span class="mute">×${r.num}</span>`:"")}${rollsTxt(r.rolls)}</td><td class="r">${pct(r.p)}${oneIn(r.p)}</td></tr>`;
   }).join("")}</tbody></table>`;
 }
 

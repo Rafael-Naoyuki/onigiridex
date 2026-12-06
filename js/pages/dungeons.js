@@ -88,7 +88,7 @@ function viewDungeon(id, qs){
     if (!m.drop) return; const tm = tableMap(m.v[9]); if (!tm) return;
     for (const [it, p] of tm){
       const cur = agg.get(it) || {it, p:0, exp:0, none:1, eid:m.eid, mobs:0};
-      cur.exp += p * m.pops; cur.none *= Math.pow(1 - p, m.pops); cur.mobs += m.pops;
+      cur.exp += (tm.exp.get(it) ?? p) * m.pops; cur.none *= Math.pow(1 - p, m.pops); cur.mobs += m.pops;
       if (p > cur.p){ cur.p = p; cur.eid = m.eid; }
       agg.set(it, cur);
     }

@@ -211,7 +211,7 @@ function viewItem(i, qs){
   } else if (tab == "contents" && unkContents){
     body = `<div class="wrap" style="max-width:760px"><table class="tbl"><thead><tr><th>Weapon</th><th class="r">Chance</th></tr></thead><tbody>${unkContents.slice().sort((a, b) => b[0] - a[0]).map(([p, wi]) => `<tr><td>${itemLink(wi)}</td><td class="r">${pct(p)}</td></tr>`).join("")}</tbody></table></div>`;
   } else if (tab == "fields"){
-    body = `<div class="wrap"><table class="tbl"><thead><tr><th>Monster</th><th>Map</th><th class="r">Chance / kill</th></tr></thead><tbody>${fields.sort((a, b) => b.p - a.p).map(r => `<tr><td>${enemyLink(r.eid)}</td><td><a href="#/field/${r.sid}">${esc(ST[r.sid].n)}</a></td><td class="r">${pct(r.p)}${oneIn(r.p)}</td></tr>`).join("")}</tbody></table></div>`;
+    body = `<div class="wrap"><table class="tbl"><thead><tr><th>Monster</th><th>Map</th><th class="r">Chance / kill</th></tr></thead><tbody>${fields.sort((a, b) => b.p - a.p).map(r => `<tr><td>${enemyLink(r.eid)}</td><td><a href="#/field/${r.sid}">${esc(ST[r.sid].n)}</a></td><td class="r">${pct(r.p)}${oneIn(r.p)}${rollsTxt(r.rolls)}</td></tr>`).join("")}</tbody></table></div>`;
   } else if (tab == "ranks"){
     body = `<div class="wrap"><table class="tbl"><thead><tr><th>Dungeon</th><th>Difficulty</th><th>Rank</th><th class="r">Chance</th></tr></thead><tbody>${ranks.sort((a, b) => b.p - a.p).slice(0, 200).map(r => `<tr><td>${dunLink(r.did)}</td><td><span class="chip d${r.diff}"><b>${DIFFS[r.diff]}</b></span></td><td>${esc(r.rank)}</td><td class="r">${pct(r.p)}</td></tr>`).join("")}</tbody></table></div>`;
   } else {
@@ -231,7 +231,7 @@ function viewItem(i, qs){
             <td class="r"><button class="mobbtn" data-mobs="${n}" title="${esc(tip)}" aria-expanded="false">${di && di.mobs ? fmt(di.mobs) : `<i class="rare" title="Only from a rare spawn">rare</i>`} <span>▾</span></button></td>
             <td class="r num">${playersCell(di)}${gated ? `<div class="needp-sub">party of ${S.party} is too small</div>` : ""}</td><td class="r">${pct(best)}</td><td class="r">${pct(per)}${oneIn(per)}</td></tr>
           <tr class="mobrow" data-mobrow="${n}" hidden><td colspan="7"><div class="moblist">${mons.map(({r, c}) => `<div class="mobi">${enemyLink(r.eid)}${r.boss ? ` <span class="badge b-boss">BOSS</span>` : ""}${r.metal ? ` <span class="badge b-metal">RARE</span>` : ""}
-              <span class="mute">×${fmt(c)} per run</span><span class="mobp">${pct(r.p)} / kill</span></div>`).join("")}</div></td></tr>`; }).join("")}
+              <span class="mute">×${fmt(c)} per run</span><span class="mobp">${pct(r.p)} / kill${rollsTxt(r.rolls)}</span></div>`).join("")}</div></td></tr>`; }).join("")}
       </tbody></table></div>${groups.size > 250 ? `<div class="mute" style="margin-top:6px">Showing 250 of ${groups.size}.</div>` : ""}` : emptyState("No monster drops this", fdiff >= 0 ? "on this difficulty" : "")}`;
   }
   app.innerHTML = `${ph({k: esc(KIND[it[2]] || "Item"), icon: icon(it), title: `<span class="rk-${it[4]}"><span class="nm">${esc(it[0])}</span></span>`, jp: it[1],

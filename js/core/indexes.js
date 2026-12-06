@@ -83,11 +83,14 @@ const tableMapCache = [];
 function tableMap(ti){
   if (ti == null || ti < 0) return null;
   if (tableMapCache[ti]) return tableMapCache[ti];
-  const m = new Map();
+  const m = new Map(), rolls = new Map();
+  const add = (it, p, ex) => { m.set(it, 1 - (1 - (m.get(it)||0)) * (1 - p)); (rolls.get(it) || rolls.set(it, []).get(it)).push(p); exp.set(it, (exp.get(it)||0) + ex); };
+  const exp = new Map();
   for (const ent of DROPS[ti]){
-    if (Array.isArray(ent[1])){ for (const [sh, it] of ent[1]){ const p = grpP(ent[0], sh, ent[2]); m.set(it, 1 - (1 - (m.get(it)||0)) * (1 - p)); } }
-    else m.set(ent[1], 1 - (1 - (m.get(ent[1])||0)) * (1 - ent[0]));
+    if (Array.isArray(ent[1])){ for (const [sh, it] of ent[1]) add(it, grpP(ent[0], sh, ent[2]), ent[0] * sh * (ent[2]||1)); }
+    else add(ent[1], ent[0], ent[0]);
   }
+  m.rolls = rolls; m.exp = exp;   // each separate roll (EachChoicer lines are independent) and expected copies per kill
   return tableMapCache[ti] = m;
 }
 
@@ -97,7 +100,7 @@ function itemSources(party){
   if (itemSrcCache[party]) return itemSrcCache[party];
   const idx = {};
   const add = (it, rec) => { (idx[it] ||= []).push(rec); };
-  const scan = (ti, base) => { const m = tableMap(ti); if (m) for (const [it, p] of m) add(it, Object.assign({p}, base)); };
+  const scan = (ti, base) => { const m = tableMap(ti); if (m) for (const [it, p] of m) add(it, Object.assign({p, rolls: m.rolls.get(it)}, base)); };
   for (const d of DUN){
     d.L.forEach((L, diff) => {
       if (!L) return;

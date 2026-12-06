@@ -22,7 +22,7 @@ function farmRows(items, party){
         const tm = tableMap(m.v[9]); if (!tm) continue;
         items.forEach((it, k) => {
           const p = tm.get(it); if (!p) return;
-          const r = per[k]; r.exp += p * m.pops; r.none *= Math.pow(1 - p, m.pops);
+          const r = per[k]; r.exp += (tm.exp.get(it) ?? p) * m.pops; r.none *= Math.pow(1 - p, m.pops);
           if (!r.best || p > r.best.p) r.best = {eid:m.eid, p, boss:m.boss, metal:!!m.metal};
         });
       }
@@ -40,10 +40,10 @@ function fieldFarm(items){
   const rows = [];
   for (const sid of D.fields) for (const m of fieldMons(sid)){
     if (!m.drop) continue; const tm = tableMap(m.v[9]); if (!tm) continue;
-    items.forEach(it => { const p = tm.get(it); if (p) rows.push({sid, m, it, p}); });
+    items.forEach(it => { const p = tm.get(it); if (p) rows.push({sid, m, it, p, rolls: tm.rolls.get(it)}); });
   }
   if (!rows.length) return "";
   rows.sort((a,b) => b.p - a.p);
   return `<h2>Field maps (respawning, per kill) <span class="count">${rows.length}</span></h2><div class="wrap"><table class="tbl"><thead><tr><th>Item</th><th>Monster</th><th>Map</th><th class="r">Lv</th><th class="r">Chance / kill</th></tr></thead><tbody>
-    ${rows.slice(0, 40).map(r => `<tr><td>${itemLink(r.it)}</td><td>${enemyLink(r.m.eid)}</td><td><a href="#/field/${r.sid}">${esc(ST[r.sid].n)}</a></td><td class="r num">${r.m.v[0]}</td><td class="r">${pct(r.p)}${oneIn(r.p)}</td></tr>`).join("")}</tbody></table></div>`;
+    ${rows.slice(0, 40).map(r => `<tr><td>${itemLink(r.it)}</td><td>${enemyLink(r.m.eid)}</td><td><a href="#/field/${r.sid}">${esc(ST[r.sid].n)}</a></td><td class="r num">${r.m.v[0]}</td><td class="r">${pct(r.p)}${oneIn(r.p)}${rollsTxt(r.rolls)}</td></tr>`).join("")}</tbody></table></div>`;
 }
