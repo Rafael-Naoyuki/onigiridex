@@ -114,7 +114,7 @@ function viewDungeon(id, qs){
     <div class="ctlbar">${diffSeg(diff, d.L.map((x, i) => x ? i : -1).filter(i => i >= 0), i => `${DIFFS[i]} · ${d.L[i].lv > 0 ? "Lv " + d.L[i].lv : "—"}`)}${fixed ? `<span class="chip">Fixed party of <b>${L.fp}</b></span>` : partySeg()}${weekChips(d.id)}</div>
     <div class="tiles">
       ${tile("Recommended Lv", L.lv > 0 ? L.lv : "—", "", "hl")}${tile("Floors", L.f.length)}${tile("Kills / clear", fmt(kills), "real spawn count")}
-      ${tile("Boss", boss ? `<a href="#/monster/${boss.eid}?v=${encodeURIComponent(boss.vname)}">${esc(boss.e.n)}</a>` : "—", boss ? `${fmtM(boss.v[1])} HP · DEF ${fmtM(boss.v[3])}` : "", "wide")}
+      ${tile("Boss", boss ? `<a href="#/monster/${boss.eid}?v=${encodeURIComponent(boss.vname)}">${esc(boss.e.n)}</a>` : "—", boss ? `${fmtM(boss.v[1])} HP · DEF ${fmtM(Math.min(boss.v[3], 65535))}` : "", "wide")}
       ${L.st ? tile("Stamina", L.st) : ""}${L.dl ? tile("Daily limit", L.dl + "×") : ""}${(L.tl || d.tl) ? tile("Time limit", Math.round((L.tl || d.tl) / 60) + " min") : ""}${L.cl >= 0 ? tile("Revives", L.cl) : ""}
     </div>
     ${L.rules?.length ? `<div class="callout"><b>Rules for you:</b> ${L.rules.map(ruleText).filter(Boolean).join(" · ")}</div>` : ""}

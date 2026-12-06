@@ -75,7 +75,8 @@ function skillAttrChips(a){ return `<div class="attrs">${a.map(([i, r]) => `<spa
 function natureTag(e){ const n = NATURES[e.na]; return n ? `${n[0]} <span class="jp">${n[1]}</span>` : "—"; }
 function describeVar(nm){ const m = nm.match(/^(.*)_(\d)_(\d)$/); return m ? `${DIFFS[m[2]]||m[2]} · ${m[3]}P` : "Base version"; }
 // quick "100% hit" with My ATK
-function recAtk(v){ return 2 * v[3]; }
+const mDef = v => Math.min(v[3], 65535);   // game STATUS_LIMIT
+function recAtk(v){ return 2 * mDef(v); }
 function atkCell(v){
   const rec = recAtk(v), atk = +SIM.atk; let cls = "";
   if (atk){ cls = atk >= rec ? "ok" : atk >= rec/2 ? "meh" : "bad"; }
@@ -83,7 +84,7 @@ function atkCell(v){
 }
 function hitsCell(v){
   const atk = +SIM.atk; if (!atk) return `<span class="mute">—</span>`;
-  const a = cutAttack(atk, v[15]||0, 0, 0, 0); const dmg = Math.max(1, Math.floor(a * atten(a, v[3])));
+  const a = cutAttack(atk, v[15]||0, 0, 0, 0); const dmg = Math.max(1, Math.floor(a * atten(a, mDef(v))));
   return `<span class="num" title="Plain 100% hit with your ATK (no skill power / elements): ${fmt(dmg)}">${fmt(Math.ceil(v[1] / dmg))}</span>`;
 }
 
