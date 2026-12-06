@@ -36,6 +36,16 @@ function viewMonsters(){
   draw();
 }
 
+// form swaps read from the boss AI / skills (satan_fire_dark: Z_mode_change_fire / _dark, every ~60s, random first form)
+// index: 0 slash 1 strike 2 pierce 3 fire 4 ice 5 thunder 6 dark 7 water 8 earth 9 wind 10 holy 11 poison 12 flying
+const MON_FORMS = {
+  "Satan Ignis": {note:"Swaps form about every 60 s (first form is random). Each swap clears its buffs and debuffs.", forms:[
+    {id:"fire", n:"Fire form", mod:{0:10, 3:10, 2:-10, 7:-10}},
+    {id:"dark", n:"Dark form", mod:{2:10, 6:10, 0:-10, 10:-10}}]},
+};
+const MON_NOTES = {
+  "Cursect Princess": `<b>Reactive Armor.</b> The more damage she takes from one element, the more she resists it, up to immune. It resets after a while without that element, so rotate elements instead of spamming one.`,
+};
 function viewMonster(id, qs){
   const e = E[id]; if (!e) return notFound();
   const names = Object.keys(e.v);
@@ -59,6 +69,8 @@ function viewMonster(id, qs){
   let body;
   const mWhere = () => locs.length ? `<div class="grid">${locs.map(l => l.t == "d" ? `<a class="dcard" href="#/dungeon/${l.did}"><div class="t">${esc(DUNBY[l.did].n)} ${l.metal ? `<span class="badge b-metal">RARE</span>` : ""}</div><div class="boss">${esc(DUNBY[l.did].gn || "")}</div><div class="lvpills">${lvPills(DUNBY[l.did])}</div></a>`
       : `<a class="dcard" href="#/field/${l.sid}"><div class="t">${esc(ST[l.sid].n)} <span class="badge b-repop">FIELD</span></div><div class="jp">${esc(ST[l.sid].j)}</div></a>`).join("")}</div>` : emptyState("No known location", "Event, summon or unused monster.");
+  const FM = MON_FORMS[e.n], form = FM && (FM.forms.find(f => f.id == qs.get("form")) || FM.forms[0]);
+  const res = form ? v[5].map((r, i) => Math.min(100, r + (form.mod[i] || 0))) : v[5];
   const mDrops = () => `<div class="boostbar">${boostSel()}</div>` + dropList(v[9]);
   const wide = isWide();
   if (wide) body = `<div class="panes m-panes">${pane("Drops", mDrops())}<div class="pane-col">${pane("Where to find", mWhere(), locs.length)}</div></div>`;
@@ -70,7 +82,9 @@ function viewMonster(id, qs){
       ${tile("Multi-hit cut", v[16] || 0)}${tile("Crit res.", v[17] || 0)}${v[15] ? tile("ATK cut", fmtM(v[15])) : ""}
       ${v[6] > 0 ? tile("EXP", fmt(v[6])) : ""}${v[7] > 0 ? tile("Ryou", fmt(v[7])) : ""}${v[8] > 0 ? tile("Stun", fmt(v[8])) : ""}
     </div>
-    <div class="mon-sum">${resPanel(v[5], v[18])}${hpPanel(v)}</div>
+    ${MON_NOTES[e.n] ? `<div class="mnote">${MON_NOTES[e.n]}</div>` : ""}
+    ${FM ? `<div class="mforms"><span class="ph-k">Form</span>${FM.forms.map(f => `<a class="btn sm ${f.id == form?.id ? "pri" : ""}" href="${base}&tab=${tab}&form=${f.id}">${esc(f.n)}</a>`).join("")}<span class="mute">${esc(FM.note)}</span></div>` : ""}
+    <div class="mon-sum">${resPanel(res, v[18])}${hpPanel(v)}</div>
     ${(bc => bc ? `<a class="bmini" href="#/bestiary/${bc.id}">${bestArt(bc)}<div><span class="ph-k">Bestiary · No.${String(bc.id).padStart(3, "0")}</span><b>${esc(bc.n)}</b><p>${esc(loreSnippet(bc))}</p></div></a>` : "")(BEST_OF_ENEMY[id])}
     ${wide ? "" : tabsBar([{id:"drops", label:"Drops"}, {id:"where", label:"Where to find", n:locs.length}], tab, base)}
     ${body}`;
