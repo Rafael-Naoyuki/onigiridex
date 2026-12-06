@@ -83,9 +83,9 @@ const grpP = (p, sh, n) => p * (1 - Math.pow(1 - sh, n || 1));
 const boostP = (p, nb) => nb ? p : Math.min(1, p * (1 + (+S.boost || 0) / 100));
 let tableMapCache = [], tableMapBoost = 0;
 function syncBoost(){ if (tableMapBoost !== (+S.boost || 0)){ tableMapCache = []; tableMapBoost = +S.boost || 0; for (const k in itemSrcCache) delete itemSrcCache[k]; } }
-const BOOSTS = [0, 25, 50, 100, 200];
-const boostSel = () => `<label class="boostsel" title="Drop rate boost from items or events: multiplies every drop roll (each roll caps at 100%)">Drop boost <select data-boost>${BOOSTS.map(b => `<option value="${b}" ${(+S.boost||0) == b ? "selected" : ""}>${b ? "+" + b + "%" : "Off"}</option>`).join("")}</select></label>`;
-document.addEventListener("change", e => { const s = e.target.closest?.("[data-boost]"); if (!s) return; S.boost = +s.value; saveS(); const y = scrollY; route(); scrollTo(0, y); });
+const BOOSTS = [0, 50, 100, 200, 500, 1000];
+const boostSel = () => `<label class="boostsel" title="Drop rate boost from items or events, in %: multiplies every monster drop roll (each roll caps at 100%). Type any value from 0 to 1000.">Drop boost +<input type="number" data-boost min="0" max="1000" step="5" value="${+S.boost||0}" list="boostl" inputmode="numeric">%<datalist id="boostl">${BOOSTS.map(b => `<option value="${b}">`).join("")}</datalist></label>`;
+document.addEventListener("change", e => { const s = e.target.closest?.("[data-boost]"); if (!s) return; S.boost = Math.max(0, Math.min(1000, Math.round(+s.value) || 0)); saveS(); const y = scrollY; route(); scrollTo(0, y); });
 function tableMap(ti, nb){   // nb: no boost (dungeon clear rewards)
   if (ti == null || ti < 0) return null;
   syncBoost();

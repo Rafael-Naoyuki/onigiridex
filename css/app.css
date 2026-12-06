@@ -1276,6 +1276,6 @@ main:has(.bp8-page){padding-top:14px;padding-bottom:14px}
 
 /* drop boost selector */
 .boostsel{display:inline-flex;align-items:center;gap:6px;font-size:12px;color:var(--mute)}
-.boostsel select{padding:4px 8px}
+.boostsel input{width:72px;padding:4px 8px;text-align:right}
 .boostbar{display:flex;justify-content:flex-end;margin:0 0 8px}
 .rolls{font-size:12px;margin-left:4px}
