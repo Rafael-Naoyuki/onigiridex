@@ -44,7 +44,7 @@ const MON_FORMS = {
     {id:"dark", n:"Dark form", mod:{2:10, 6:10, 0:-10, 10:-10}}]},
 };
 const MON_NOTES = {
-  "Cursect Princess": `<b>Reactive Armor.</b> Every element you hit her with builds extra resistance to that element: <b>+1% per 100,000 damage</b> of it (+1% per 50,000 in the last phase of the Goku version). Each hit adds at least +1% (rounded up), so many small multi-hits ramp it fast. It stacks up to immune.
+  "Cursect Princess": `<b>Reactive Armor.</b> Every element you hit her with builds extra resistance to that element: <b>+1% per 100,000 damage</b> of it (+1% per 50,000 in her last phase). Each hit adds at least +1% (rounded up), so many small multi-hits ramp it fast. It stacks up to immune.
     After you stop using that element, it holds for 5 s (0.2 s in Saizo 3), then drops by 5–15% per second.
     <b>Berserk:</b> from phase 3, once any element reaches +30% (≈3M damage of it), she goes berserk. Rotate elements to avoid both.`,
 };
@@ -86,7 +86,7 @@ function viewMonster(id, qs){
     </div>
     ${MON_NOTES[e.n] ? `<div class="mnote">${MON_NOTES[e.n]}</div>` : ""}
     ${FM ? `<div class="mforms"><span class="ph-k">Form</span>${FM.forms.map(f => `<a class="btn sm ${f.id == form?.id ? "pri" : ""}" href="${base}&tab=${tab}&form=${f.id}">${esc(f.n)}</a>`).join("")}<span class="mute">${esc(FM.note)}</span></div>` : ""}
-    <div class="mon-sum">${resPanel(res, v[18])}${hpPanel(v)}</div>
+    <div class="mon-sum${v[10] && v[10].length > 1 ? " stack" : ""}">${resPanel(res, v[18])}${hpPanel(v)}</div>
     ${(bc => bc ? `<a class="bmini" href="#/bestiary/${bc.id}">${bestArt(bc)}<div><span class="ph-k">Bestiary · No.${String(bc.id).padStart(3, "0")}</span><b>${esc(bc.n)}</b><p>${esc(loreSnippet(bc))}</p></div></a>` : "")(BEST_OF_ENEMY[id])}
     ${wide ? "" : tabsBar([{id:"drops", label:"Drops"}, {id:"where", label:"Where to find", n:locs.length}], tab, base)}
     ${body}`;

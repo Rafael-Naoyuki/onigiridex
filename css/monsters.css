@@ -107,3 +107,4 @@
 .rgrid{grid-template-columns:repeat(auto-fit,minmax(118px,1fr))}
 .rcell b{white-space:nowrap}
 @media (min-width:1700px){.rgrid{grid-template-columns:repeat(13,minmax(0,1fr))}}
+.mon-sum.stack{grid-template-columns:minmax(0,1fr) !important}
