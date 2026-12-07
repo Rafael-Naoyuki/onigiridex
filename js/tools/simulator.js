@@ -142,14 +142,14 @@ function simTargetSummary(tg){
 // builds saved in the Build Planner (plus the one open there), loaded through the planner's own calculator
 function simBuildList(){
   const out = [];
-  if (typeof BUILD != "undefined" && BUILD.weapons?.some(Boolean)) out.push({k:"\u0000cur", n:`${BUILD.name || "Current build"} (open in the planner)`});
+  if (typeof BUILD != "undefined" && BUILD.weapons?.some(Boolean)) out.push({k:"\@@current", n:`${BUILD.name || "Current build"} (open in the planner)`});
   if (typeof SAVED != "undefined") Object.keys(SAVED).sort((a, b) => a.localeCompare(b)).forEach(k => out.push({k, n:k}));
   return out;
 }
 function simLoadBuild(k){
   const keep = BUILD;
   try {
-    if (k != "\u0000cur"){ BUILD = normalizeBuild(JSON.parse(JSON.stringify(SAVED[k]))); BUILD.name = BUILD.name || k; }
+    if (k != "\@@current"){ BUILD = normalizeBuild(JSON.parse(JSON.stringify(SAVED[k]))); BUILD.name = BUILD.name || k; }
     applyBuildToSim(calcBuild());
     SIM.fromBuild.src = k; saveSim();
   } catch (err) { console.error(err); alert("Could not load that build."); }
