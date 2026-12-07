@@ -131,3 +131,67 @@
 .rot-tl .tb.cast.fill{background-image:repeating-linear-gradient(135deg,rgba(255,255,255,.35) 0 3px,transparent 3px 7px)}
 .sim-kpi small{display:block;font-size:11.5px;margin-top:3px}
 .sim-kpi small.ok{color:var(--jade)}
+
+/* ---------- v3 layout: 1 Boss · 2 Your build · 3 Fight ---------- */
+.sx-setup{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:16px;margin-top:14px;align-items:start}
+.sx-card{display:flex;flex-direction:column;gap:12px;min-width:0}
+.sx-foe{background:linear-gradient(180deg,color-mix(in srgb,var(--accent) 9%,var(--card)),var(--card) 180px)}
+.sx-me{background:linear-gradient(180deg,color-mix(in srgb,var(--sky) 8%,var(--card)),var(--card) 180px)}
+.sx-h{display:flex;align-items:center;gap:10px}
+.sx-h h2{margin:0;font-size:19px}
+.sx-h>.linkbtn,.sx-h>.mute{margin-left:auto;font-size:12.5px}
+.sx-step{display:grid;place-items:center;width:26px;height:26px;border-radius:50%;flex:none;font-weight:800;font-size:13px;color:var(--bg);background:var(--gold)}
+.sx-search input{width:100%}
+.sx-rows{display:flex;flex-direction:column;gap:8px}
+.sx-row{display:grid;grid-template-columns:82px minmax(0,1fr);gap:10px;align-items:center}
+.sx-row>.seg{justify-self:start;flex-wrap:wrap}
+.sx-row>select{justify-self:start;max-width:100%}
+.sx-row .seg small{opacity:.7;font-size:10.5px;margin-left:2px}
+.sx-k{font-size:11px;text-transform:uppercase;letter-spacing:.6px;color:var(--faint);font-weight:700}
+.sx-val{font-weight:700}
+.sx-chips{display:flex;flex-wrap:wrap;gap:5px}
+.sx-chip{display:inline-flex;align-items:center;gap:5px;padding:4px 10px;border:1px solid var(--line);border-radius:999px;background:var(--bg2);color:var(--ink);font:inherit;font-size:12.5px;cursor:pointer;line-height:1.35}
+.sx-chip:hover{border-color:var(--gold)}
+.sx-chip.on{border-color:var(--gold);background:color-mix(in srgb,var(--gold) 18%,var(--card));font-weight:700}
+.sx-chip .badge{font-size:9px;padding:1px 5px}
+.sx-tgt{display:flex;flex-direction:column;gap:8px;padding-top:12px;border-top:1px solid var(--line)}
+.sx-name{display:flex;align-items:flex-start;gap:10px}
+.sx-name>div{display:flex;flex-direction:column;min-width:0;flex:1}
+.sx-name b{font-size:20px;line-height:1.2}
+.sx-name .mute{font-size:12.5px}
+.sx-tgt .sim-pills,.sx-me .sim-pills{margin-top:0}
+.sx-note{display:flex;flex-wrap:wrap;align-items:center;gap:5px 8px;font-size:12.5px}
+.sx-note>b{font-size:11px;text-transform:uppercase;letter-spacing:.5px;color:var(--faint)}
+.sx-note>span:not(.seg){padding:2px 8px;border-radius:7px;background:var(--bg2);border:1px solid var(--line);font-variant-numeric:tabular-nums}
+.sx-note>span.hit{border-color:var(--accent2);color:var(--accent2);font-weight:700}
+.sx-phase button{font-size:11.5px;padding:3px 8px}
+.sx-dummy{margin-top:2px}
+.sx-bpick select{font-size:14px;padding:8px 10px}
+.sx-empty{padding:10px 12px;border:1px dashed var(--line);border-radius:10px;font-size:13px;color:var(--mute)}
+.sx-who{display:flex;flex-direction:column}
+.sx-who b{font-size:17px}
+.sx-who .mute{font-size:12.5px}
+.sx-me .sim-sec{background:transparent}
+.sx-fight{display:flex;flex-direction:column;gap:12px}
+.sx-fight .sim-kpis{margin-top:0}
+.sx-opts{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg2)}
+.sx-opt{display:flex;align-items:center;gap:7px;font-size:12.5px;color:var(--mute)}
+.sx-opt input[type=number]{width:72px}
+.sx-opt select{max-width:220px}
+.sx-chk input{margin:0}
+.sx-sub{font-weight:700;font-size:13px;display:flex;gap:8px;align-items:baseline}
+.sx-sub .mute{font-weight:600;font-size:12px}
+.sx-center{justify-content:center;margin-top:10px}
+.sx-steps>summary{display:flex;align-items:baseline;gap:10px;cursor:pointer;list-style:none}
+.sx-steps>summary::-webkit-details-marker{display:none}
+.sx-steps>summary::before{content:"▸";color:var(--faint);transition:transform .15s}
+.sx-steps[open]>summary::before{transform:rotate(90deg)}
+.sx-sum{font-weight:700;font-size:15px}
+.sx-steps>summary .mute{font-size:12.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sx-steps-ctl{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;margin:12px 0 8px;font-size:12.5px}
+.sim-out{margin-top:16px}
+.sugg .eid{font-size:11px}
+@media (max-width:1100px){.sx-setup{grid-template-columns:1fr}}
+@media (max-width:560px){.sx-row{grid-template-columns:1fr;gap:4px}.sx-opts{gap:10px 12px}.sx-opt{flex-wrap:wrap}.sx-name b{font-size:18px}}
+.sx-row>.chip{justify-self:start}
+.sx-chip .eid{font-size:10.5px}
