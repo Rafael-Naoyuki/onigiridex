@@ -3,7 +3,7 @@
    Build, target and skill loadout come from the Boss Simulator (SIM); only the lab options live here. */
 const LAB = load("od2-lab", {cap:10000000, atkMode:"avg", sweet:false, rear:0, phase:0, decay:true, sel:null, all:false});
 const saveLab = () => store("od2-lab", LAB);
-const LAB_CAPS = [[10000000, "10M", "Cap of this server (MAX_DAMAGE 10,000,000)"], [15000000, "15M", "Cap of the ONIGIRI PS pack (custom)"]];
+const LAB_CAPS = [[10000000, "10M", "Cap of the game (MAX_DAMAGE 10,000,000)"], [15000000, "15M", "Cap of the ONIGIRI PS pack used for the spreadsheet tests"]];
 const WCAT = ["Sword", "Odachi", "Twin Blades", "Spear", "Axe", "Bow", "Staff", "Wand"];
 const labPct = (a, b) => b > 0 ? (a / b - 1) * 100 : 0;
 const labDelta = (a, b, lowGood) => { const p = labPct(a, b); if (!isFinite(p) || Math.abs(p) < 0.05) return `<span class="lab-d0">±0%</span>`;
@@ -49,12 +49,12 @@ function viewLab(){
   if (LAB.phase >= Math.max(nPh, 1)) LAB.phase = 0;
   const loadout = SIM.loadout.filter(id => SKBY[id] && SKBY[id].c == SIM.cat);
   let sks = (loadout.length && !LAB.all ? loadout.map(id => SKBY[id]) : SKILLS.filter(s => s.c == SIM.cat && !s.b && (!SIM.measuredOnly || skillRates(s))));
-  const rows = sks.map(sk => ({sk, a: calcSkill(sk, tg, b), s: labServer(sk, tg, b)}));
+  const rows = sks.map(sk => ({sk, a: calcSkillLegacy(sk, tg, b), s: labServer(sk, tg, b)}));
   if (!loadout.length || LAB.all) rows.sort((x, y) => y.s.sustained - x.s.sustained);
   const shown = rows.slice(0, 60);
   const sel = shown.find(x => x.sk.id == LAB.sel) || shown[0];
   const players = simPlayers(tg, b);
-  const rotA = loadout.length ? simulateRotation(loadout, tg, b, 3600, players) : null;
+  const rotA = loadout.length ? simulateRotation(loadout, tg, b, 3600, players, calcSkillLegacy) : null;
   const rotS = loadout.length ? simulateRotation(loadout, tg, b, 3600, players, labServer) : null;
   const lo = linked && SIM.fromBuild.minAtk ? SIM.fromBuild.minAtk : +b.atk, hi = linked && SIM.fromBuild.maxAtk ? SIM.fromBuild.maxAtk : +b.atk;
   const wcRow = tg.wcut ? tg.wcut[LAB.phase] || [] : [];
@@ -63,7 +63,7 @@ function viewLab(){
   const opt = `
     <div class="lab-opts">
       <div class="lab-opt"><span class="tip" title="Highest damage one hit can do">Damage cap</span><div class="seg">${LAB_CAPS.map(([v, l, t]) => `<button class="${LAB.cap == v ? "on" : ""}" data-lcap="${v}" title="${t}">${l}</button>`).join("")}</div></div>
-      <div class="lab-opt"><span class="tip" title="The server rolls each hit's ATK between your min and max ATK. The Boss Simulator always uses the max.">ATK roll</span><div class="seg">
+      <div class="lab-opt"><span class="tip" title="The server rolls each hit's ATK between your min and max ATK. The old formula used the max.">ATK roll</span><div class="seg">
         <button class="${LAB.atkMode == "avg" ? "on" : ""}" data-latk="avg">Average</button><button class="${LAB.atkMode == "max" ? "on" : ""}" data-latk="max">Max</button><button class="${LAB.atkMode == "min" ? "on" : ""}" data-latk="min">Min</button></div></div>
       <label class="lab-opt chk"><input type="checkbox" id="lsweet" ${LAB.sweet ? "checked" : ""}><span class="tip" title="Hitting at the skill's proper distance adds +20% (systemSetting effectiveDamageRate 1.2). Added to crit, not multiplied.">Sweet-spot distance +20%</span></label>
       <label class="lab-opt"><span class="tip" title="Extra % some skills deal from behind (backAttackPower). Added to the total rate.">Rear bonus %</span><input type="number" id="lrear" min="0" max="400" step="5" value="${+LAB.rear || 0}"></label>
@@ -92,8 +92,8 @@ function viewLab(){
     </div>`;
 
   const kpis = rotA ? `<section class="card lab-kpis">
-      <div class="lab-kpi"><span>Kill time · party of ${players}</span><div class="lab-vs"><div><em>Simulator</em><b>${kt(rotA)}</b></div><div><em>Server order</em><b>${kt(rotS)}</b></div></div>${rotA.time && rotS.time ? `<div class="lab-dline">${labDelta(rotS.time, rotA.time, true)} time</div>` : ""}</div>
-      <div class="lab-kpi"><span>Average DPS</span><div class="lab-vs"><div><em>Simulator</em><b>${fmtM(rotA.dps)}</b></div><div><em>Server order</em><b>${fmtM(rotS.dps)}</b></div></div><div class="lab-dline">${labDelta(rotS.dps, rotA.dps)} DPS</div></div>
+      <div class="lab-kpi"><span>Kill time · party of ${players}</span><div class="lab-vs"><div><em>Old formula</em><b>${kt(rotA)}</b></div><div><em>Server order</em><b>${kt(rotS)}</b></div></div>${rotA.time && rotS.time ? `<div class="lab-dline">${labDelta(rotS.time, rotA.time, true)} time</div>` : ""}</div>
+      <div class="lab-kpi"><span>Average DPS</span><div class="lab-vs"><div><em>Old formula</em><b>${fmtM(rotA.dps)}</b></div><div><em>Server order</em><b>${fmtM(rotS.dps)}</b></div></div><div class="lab-dline">${labDelta(rotS.dps, rotA.dps)} DPS</div></div>
       <div class="lab-kpi"><span>Rotation</span><div class="lab-rot">${loadout.map(id => esc(SKBY[id].n.replace(/^Ougi /, ""))).join(" → ")}</div><div class="lab-dline mute">from the Boss Simulator</div></div>
     </section>` : `<section class="card lab-kpis"><div class="hint">Add skills to your rotation in the <a href="#/sim">Boss Simulator</a> to compare kill times. Below: every ${esc(WCAT[SIM.cat])} skill.</div></section>`;
 
@@ -101,7 +101,7 @@ function viewLab(){
     <div class="sim-head"><h3>Damage per cast <span class="mute">${rows.length}</span></h3>
       ${loadout.length ? `<div class="seg"><button class="${!LAB.all ? "on" : ""}" data-lall="0">My rotation</button><button class="${LAB.all ? "on" : ""}" data-lall="1">All ${esc(WCAT[SIM.cat])} skills</button></div>` : ""}</div>
     <div class="wrap sim-tblwrap"><table class="tbl lab-tbl"><thead><tr>
-      <th>Skill</th><th class="r"><span class="tip" title="Boss Simulator formula: max ATK, crit multiplied, no decay or weapon cut">Simulator</span></th><th class="r"><span class="tip" title="Server order of operations with the options above">Server</span></th><th class="r lab-dc">Δ</th>
+      <th>Skill</th><th class="r"><span class="tip" title="Old Dex formula: max ATK, crit multiplied, 9,999,999 cap, no body size, decay or weapon cut">Old formula</span></th><th class="r"><span class="tip" title="Server order of operations with the options above">Server</span></th><th class="r lab-dc">Δ</th>
       <th class="r c-sm"><span class="tip" title="Server damage ÷ max(cast time, cooldown)">Server sustained</span></th><th class="lab-fc">What changes it</th></tr></thead><tbody>
       ${shown.map(({sk, a, s}) => { const flags = [];
         if (s.decayHits) flags.push(`<span class="lab-flag warn" title="${s.decayHits} of ${s.hits.length} hits go over the first decay line. ${fmtM(s.decayLost)} lost per cast.">decay −${fmtM(s.decayLost)}</span>`);
@@ -132,14 +132,14 @@ function viewLab(){
   }
 
   app.innerHTML = `
-  ${ph({k:"Tools", title:`Damage Lab <span class="badge b-wip">BETA</span>`, sub:"The Boss Simulator formula next to the server's real order of operations, for the same build and boss. Use it to check numbers against hits in game."})}
+  ${ph({k:"Tools", title:`Damage Lab <span class="badge b-wip">BETA</span>`, sub:"The server's order of operations, step by step, next to the old Dex formula. The Boss Simulator now uses the server order with the options set here."})}
   <div class="lab-top">${tgCard}${bdCard}</div>
   ${opt}
   ${kpis}
   <div class="lab-main">${table}${steps}</div>
   <details class="note sim-how"><summary>What the server does differently</summary>
     <ol class="lab-ol">
-      <li><b>ATK roll.</b> Each hit rolls ATK between min and max. The simulator uses max.</li>
+      <li><b>ATK roll.</b> Each hit rolls ATK between min and max. The old formula used max.</li>
       <li><b>Rates add up.</b> Crit, body size (+10% for every weapon), sweet-spot distance (+20%) and rear are added into one rate: crit 300% + body size = ×3.1, not ×3 × 1.1.</li>
       <li><b>Damage decay.</b> Some bosses (Benkei, Izou, Cursect, Saizou, Covenant bosses…) shrink each hit above set lines before the cap. A hit over the cap can come out well under it.</li>
       <li><b>Weapon cut.</b> Some bosses take less (or nothing) from certain weapons, per HP phase.</li>

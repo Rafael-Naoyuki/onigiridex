@@ -19,7 +19,7 @@ const ATTR_COLORS = ["#b9c0cf","#c9a27a","#9fb0c9","#ff7a59","#7fd3ff","#ffd84d"
 const KIND = {1:"Material",2:"Quest item",3:"Outfit",4:"Body",5:"Arms",6:"Legs",7:"Head",8:"Weapon",9:"Magatama",10:"Potion",11:"Recipe",12:"Sake",13:"Unidentified weapon",14:"Gemstone",15:"Key",16:"Sake order",17:"Bottle order",18:"Enhance material",19:"Item set",20:"Misc",21:"Monster card",22:"Skill card",23:"Revive item",24:"Partner item",25:"Premium ticket",26:"Accessory",27:"Bazaar",28:"Transform",29:"Lucky box",30:"Partner card",31:"Hair ticket",32:"Yokai card",33:"Voice ticket",34:"Mount card",35:"Support card",36:"Face ticket",37:"Furniture"};
 const CATS = META.cats || {0:"Sword",1:"Odachi",2:"Twin Sword",3:"Spear",4:"Axe",5:"Bow",6:"Staff",7:"Wand"};
 // damage cap per hit on the live (Steam) server; the local test server files use 15,000,000 (META.maxDamage)
-const MAX_DMG = 9999999;
+const MAX_DMG = 10000000;   // MAX_DAMAGE of the game (the ONIGIRI PS pack uses 15M)
 // ougi that grant a damage-limit buff (EXTRA_DMG_LIMIT self buff, s.dl = [amount, ms])
 let CAP_SK = null;
 const capSkills = () => CAP_SK || (CAP_SK = SKILLS.filter(s => s.dl).sort((x, y) => y.dl[0] - x.dl[0] || x.c - y.c));

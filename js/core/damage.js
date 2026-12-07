@@ -45,14 +45,14 @@ function targetStats(){
   return {name:"Test dummy", sub:"Custom target", hp:+d.hp||1, def:+d.def||0, res:Array(13).fill(+d.res||0), cav:+d.cav||0, atkCut:0, mhc:+d.mhc||0, crc:+d.crc||0, dummy:true};
 }
 function skillRates(sk){ return sk.x?.rates?.length ? sk.x.rates : null; }
-// expected damage of one cast of `sk` against target `tg` with build `b`
-function calcSkill(sk, tg, b, capBuff){
+// OLD Dex formula (kept only for the Damage Lab comparison): max ATK, crit multiplied, no body size / decay / weapon cut
+function calcSkillLegacy(sk, tg, b, capBuff){
   const measured = skillRates(sk);
   const rates = measured || [1];
   const FB = b.useBuild && b.fromBuild && b.cat == sk.c ? b.fromBuild : null;
   const sf = FB && FB.sfRank ? (FB.sfRank[sk.r] || 0) : (+b.sf || 0);
   const power = (b.lvMax ? sk.p1 : sk.p0) / 100 * (1 + Math.min(sf, META.skillPowerMax||500) / 100);
-  const cap = MAX_DMG + (FB ? FB.extraCap || 0 : 0) + (capBuff != null ? capBuff : capBuffSum(capList(b)));
+  const cap = 9999999 + (FB ? FB.extraCap || 0 : 0) + (capBuff != null ? capBuff : capBuffSum(capList(b)));
   const dexCrit = FB ? FB.dexCrit || 0 : 0;
   // attribute mix (DamageCalculator._calcDamage)
   let mix = 0, allImmune = true;
@@ -108,6 +108,8 @@ function simPlayers(tg, b){
   if (+b.players > 0) return Math.min(+b.players, 5);
   const m = /_(\d)$/.exec(tg.vname || ""); return m ? Math.max(1, +m[1]) : 1;
 }
+// expected damage of one cast: the server-order engine (validated in game, Dec 2026) with the Damage Lab options
+function calcSkill(sk, tg, b, capBuff){ return calcSkillServer(sk, tg, b, capBuff, typeof LAB != "undefined" ? LAB : null); }
 function simulateRotation(ids, tg, b, limit=3600, share=1, calc=calcSkill){
   const always = capList(b), base = capBuffSum(always);
   const cache = new Map();
@@ -173,7 +175,7 @@ function calcSkillServer(sk, tg, b, capBuff, L){
   const FB = b.useBuild && b.fromBuild && b.cat == sk.c ? b.fromBuild : null;
   const sf = FB && FB.sfRank ? (FB.sfRank[sk.r] || 0) : (+b.sf || 0);
   const power = (b.lvMax ? sk.p1 : sk.p0) / 100 * (1 + Math.min(sf, META.skillPowerMax||500) / 100);
-  const cap = (L.cap || 10000000) + (FB ? FB.extraCap || 0 : 0) + (capBuff != null ? capBuff : capBuffSum(capList(b)));
+  const cap = (L.cap || MAX_DMG) + (FB ? FB.extraCap || 0 : 0) + (capBuff != null ? capBuff : capBuffSum(capList(b)));
   const dexCrit = FB ? FB.dexCrit || 0 : 0;
   let mix = 0, allImmune = true;
   for (const [a, ratio] of sk.a){
