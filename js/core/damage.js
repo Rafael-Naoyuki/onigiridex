@@ -37,7 +37,7 @@ function targetStats(){
       const d = t.did != null ? DUNBY[t.did] : null, L = d && t.diff != null ? d.L[t.diff] : null;
       const fix = {}; (L?.rules || []).forEach(o => { if (o.p == "SecondaryStatusFixed") fix[o.statusType] = o.fixedValue; });
       const sub = d ? `${d.n} · ${DIFFS[t.diff]} · Lv ${v[0]}` : `${describeVar(t.vname)} · Lv ${v[0]}`;
-      return {name:e.n, sub, hp:v[1], def:Math.min(v[3], 65535), defRaw:v[3], res:v[5], cov:!!v[18], cav:v[14]||0, atkCut:v[15]||0, mhc:v[16]||0, crc:v[17]||0, phases:v[10], eid:t.eid, vname:t.vname,
+      return {name:e.n, sub, hp:v[1], def:Math.min(v[3], 65535), defRaw:v[3], res:v[5], cov:!!v[18], wcut:v[19]||null, decay:v[20]||null, cav:v[14]||0, atkCut:v[15]||0, mhc:v[16]||0, crc:v[17]||0, phases:v[10], eid:t.eid, vname:t.vname,
         did:t.did, diff:t.diff, fix, rules:L?.rules || [], timeLimit:L ? (L.tl || d.tl || 0) : 0};
     }
   }
@@ -108,17 +108,17 @@ function simPlayers(tg, b){
   if (+b.players > 0) return Math.min(+b.players, 5);
   const m = /_(\d)$/.exec(tg.vname || ""); return m ? Math.max(1, +m[1]) : 1;
 }
-function simulateRotation(ids, tg, b, limit=3600, share=1){
+function simulateRotation(ids, tg, b, limit=3600, share=1, calc=calcSkill){
   const always = capList(b), base = capBuffSum(always);
   const cache = new Map();
-  const res = (sk, buff) => { const k = sk.id + ":" + buff; if (!cache.has(k)) cache.set(k, calcSkill(sk, tg, b, buff)); return cache.get(k); };
+  const res = (sk, buff) => { const k = sk.id + ":" + buff; if (!cache.has(k)) cache.set(k, calc(sk, tg, b, buff)); return cache.get(k); };
   const sks = ids.map(id => SKBY[id]).filter(Boolean).map(sk => ({sk, r:res(sk, base), ready:0, casts:0, dmg:0}));
   if (!sks.length) return null;
   const until = new Map(); let buffTime = 0;           // ougi id -> buff end time (only ougi not already counted as always-on)
   const curBuff = t => base + [...until.entries()].reduce((a, [id, u]) => a + (t < u ? capBuffOf(id) : 0), 0);
   const buffOff = sk => sk.dl && !always.includes(sk.id) && !(t0 => (until.get(sk.id) || -1) > t0)(curT);
   let curT = 0;
-  const fsk = simFiller(b), fr = fsk ? calcSkill(fsk, tg, b) : null;
+  const fsk = simFiller(b), fr = fsk ? calc(fsk, tg, b) : null;
   const fill = fsk && fr.total > 0 ? {sk:fsk, r:fr, casts:0, dmg:0, filler:true} : null;
   const hp0 = tg.hp / share;
   let t = 0, hp = hp0, idle = 0; const timeline = [];
@@ -146,4 +146,91 @@ function simulateRotation(ids, tg, b, limit=3600, share=1){
   }
   const all = fill && fill.casts ? [...sks, fill] : sks;
   return {time: hp <= 0 ? t : null, dealt: hp0 - Math.max(hp, 0), hp0, share, idle, sks:all, timeline, limit, buffTime: Math.min(buffTime, t), hasBuff: sks.some(s => s.sk.dl), dps: (hp0 - Math.max(hp,0)) / Math.max(t, 0.001)};
+}
+
+// ---------------------------------------------------------------- server-order engine (Damage Lab)
+// Follows StageCharaModel.checkAttackHit step by step:
+// ATK roll (min..max) -> attack/multi-hit cut -> attenuation -> × skill power -> element mix ->
+// ADDITIVE rate (1 + body size 10% + sweet spot 20% + rear + crit) -> boss damage decay ->
+// weapon cut (per HP phase) -> Covenant -> cap -> on-hit / "vs monster" bonuses.
+const LAB_SYS_SIZE = 0.10;   // weaponCategorySettings: every weapon is 110% against every body size
+const LAB_SWEET = 0.20;      // systemSetting.effectiveDamageRate 1.2 (hit at the skill's proper distance)
+function decayDamage(dmg, tab){
+  if (!tab) return dmg;
+  for (const [th, r] of tab) if (dmg > th) dmg = th + (dmg - th) * r;
+  return dmg;
+}
+// atk samples across the roll: the curve is not linear (attenuation, decay, cap), so average real rolls
+function labAtkSamples(lo, hi, mode){
+  if (mode == "max" || hi <= lo) return [hi];
+  if (mode == "min") return [lo];
+  const n = 9; return Array.from({length:n}, (_, i) => lo + (hi - lo) * i / (n - 1));
+}
+function calcSkillServer(sk, tg, b, capBuff, L){
+  L = L || {};
+  const measured = skillRates(sk);
+  const rates = measured || [1];
+  const FB = b.useBuild && b.fromBuild && b.cat == sk.c ? b.fromBuild : null;
+  const sf = FB && FB.sfRank ? (FB.sfRank[sk.r] || 0) : (+b.sf || 0);
+  const power = (b.lvMax ? sk.p1 : sk.p0) / 100 * (1 + Math.min(sf, META.skillPowerMax||500) / 100);
+  const cap = (L.cap || 10000000) + (FB ? FB.extraCap || 0 : 0) + (capBuff != null ? capBuff : capBuffSum(capList(b)));
+  const dexCrit = FB ? FB.dexCrit || 0 : 0;
+  let mix = 0, allImmune = true;
+  for (const [a, ratio] of sk.a){
+    const def = tg.res[a] || 0; if (def < 100) allImmune = false;
+    mix += ratio / 100 * Math.max(1 + (+b.el[a]||0) / 100, 0.1) * Math.max(1 - def / 100, 0.005);
+  }
+  if (allImmune) mix = 0;
+  const covF = tg.cov ? covenantFactor(sk.a, tg.res) : 1;
+  const FX = tg.fix || {};
+  const cri = Math.min(1, Math.max(0, (FX[12] != null ? FX[12] : (+b.cri||0)) / 100 * (1 - (tg.cav||0) / 100)));
+  const crd = FX[13] != null ? FX[13] : (+b.crd || 170);
+  const critF = (crd - Math.floor((crd - 100) * (tg.crc||0) * 0.01)) / 100;
+  const baseRate = 1 + LAB_SYS_SIZE + (L.sweet ? LAB_SWEET : 0) + (+L.rear || 0) / 100;
+  const rateN = baseRate, rateC = baseRate + critF - 1;
+  const hiAtk = FB && FB.maxAtk ? FB.maxAtk : +b.atk || 0, loAtk = FB && FB.minAtk ? FB.minAtk : hiAtk;
+  const samples = labAtkSamples(loAtk, hiAtk, L.atkMode || "avg");
+  const decay = L.decay !== false ? tg.decay : null;
+  const wc = tg.wcut ? (tg.wcut[Math.min(L.phase || 0, tg.wcut.length - 1)] || [])[sk.c] || 0 : 0;
+  const after = d => {                  // decay -> weapon cut -> covenant -> cap
+    const pre = d;
+    d = decayDamage(d, decay);
+    const lostDecay = pre - d;
+    if (wc >= 100) d = 0; else if (wc > 0) d -= d / 100 * wc;
+    d *= covF;
+    const capped = d > cap;
+    return {d: Math.min(d, cap), pre, lostDecay, capped};
+  };
+  const bonusOnHit = d => { let x = 0; if (FB && FB.onHit) for (const h of FB.onHit) x += h.proc / 100 * Math.min(Math.max(d * h.rate * 0.01 * h.value, 100), h.limit); return x; };
+  const hits = []; let total = 0, rawTotal = 0, decayLost = 0, decayHits = 0, capHits = 0;
+  rates.forEach((hr, i) => {
+    let nc = 0, cr = 0, rawN = 0, rawC = 0, lost = 0, capN = 0, capC = 0, decN = 0, decC = 0;
+    for (const s of samples){
+      const a = cutAttack(s, tg.atkCut||0, tg.mhc||0, sk.mh ?? 50, i);
+      const ac = cutAttack(s + dexCrit, tg.atkCut||0, tg.mhc||0, sk.mh ?? 50, i);
+      const n0 = Math.floor(Math.floor(a * atten(a, tg.def)) * hr * power * mix * rateN);
+      const c0 = Math.floor(Math.floor(ac * atten(ac, tg.def)) * hr * power * mix * rateC);
+      const N = after(n0), C = after(c0);
+      nc += N.d; cr += C.d; rawN += n0; rawC += c0;
+      lost += (1 - cri) * N.lostDecay + cri * C.lostDecay;
+      if (N.lostDecay > 0) decN++; if (C.lostDecay > 0) decC++;
+      if (N.capped) capN++; if (C.capped) capC++;
+    }
+    const k = samples.length; nc /= k; cr /= k; rawN /= k; rawC /= k; lost /= k;
+    if (!tg.cov){ nc += bonusOnHit(nc); cr += bonusOnHit(cr); }
+    let dmg = cri * cr + (1 - cri) * nc;
+    if (!tg.cov && b.bdaP && b.bdaL) dmg += (+b.bdaP / 100) * Math.min(dmg, +b.bdaL);
+    const decayShare = (1 - cri) * decN / k + cri * decC / k, capShare = (1 - cri) * capN / k + cri * capC / k;
+    hits.push({rate:hr, nc, cr, rawN, rawC, dmg, lost, decayShare, capShare});
+    total += dmg; rawTotal += cri * rawC + (1 - cri) * rawN; decayLost += lost;
+    if (decayShare > 0) decayHits++; if (capShare > 0) capHits++;
+  });
+  const vsRate = FB && FB.vsCard && tg.eid != null ? FB.vsCard.filter(v => v.eids.includes(+tg.eid)).reduce((a, v) => a + v.rate, 0) : 0;
+  if (vsRate){ total *= 1 + vsRate / 100; hits.forEach(h => h.dmg *= 1 + vsRate / 100); }
+  const rt = sk.x?.rot?.rt || null, time = rt || sk.x?.time || null;
+  const cd = (sk.ct / 1000) * (sk.x?.rot?.fc ? 1 : 1 - Math.min(+b.cdc||0, 95) / 100);
+  const castT = time || +SIM.defaultTime || 1.5;
+  return {total, hits, measured:!!measured, time, rt:!!rt, castT, cd, mix, covF, critF, cri, power, sf, vsRate,
+    rateN, rateC, wc, cap, decayLost, decayHits, capHits, rawTotal, loAtk, hiAtk,
+    burst: total / castT, sustained: total / Math.max(castT, cd), casts: total > 0 ? Math.ceil(tg.hp / total) : Infinity};
 }
