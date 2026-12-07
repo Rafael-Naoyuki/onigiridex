@@ -87,7 +87,8 @@ function viewDungeon(id, qs){
   floors.forEach(fl => fl.mons.forEach(m => {
     if (!m.drop) return; const tm = tableMap(m.v[9]); if (!tm) return;
     for (const [it, p] of tm){
-      const cur = agg.get(it) || {it, p:0, exp:0, none:1, eid:m.eid, mobs:0};
+      const cur = agg.get(it) || {it, p:0, exp:0, none:1, eid:m.eid, mobs:0, eids:new Set()};
+      cur.eids.add(m.eid);
       cur.exp += (tm.exp.get(it) ?? p) * m.pops; cur.none *= Math.pow(1 - p, m.pops); cur.mobs += m.pops;
       if (p > cur.p){ cur.p = p; cur.eid = m.eid; }
       agg.set(it, cur);
@@ -100,9 +101,9 @@ function viewDungeon(id, qs){
   const base = `#/dungeon/${id}`;
   let body = "";
   const dDrops = () => `<div class="toolbar"><input type="text" id="dropq" placeholder="Filter drops…">${boostSel()}<span class="sp"></span><span class="mute" style="font-size:12px">≥1 per run = chance in one full clear (party of ${fixed ? L.fp : S.party})</span></div>
-      <div class="wrap"><table class="tbl" id="droptbl"><thead><tr><th>Item</th><th>Type</th><th>Best from</th><th class="r"><span class="tip" title="Monsters in one full clear (party of ${fixed ? L.fp : S.party}) that can drop it">Mobs</span></th><th class="r"><span class="tip" title="Smallest party where it can drop (monster versions change with the party size)">Players</span></th><th class="r">Per kill</th><th class="r">≥1 per run</th><th class="r">Avg / run</th></tr></thead><tbody>
+      <div class="wrap"><table class="tbl" id="droptbl"><thead><tr><th>Item</th><th>Type</th><th><span class="tip" title="Monsters that can drop it, with their enemy IDs (monsters sharing a name are different enemies)">Dropped by</span></th><th class="r"><span class="tip" title="Monsters in one full clear (party of ${fixed ? L.fp : S.party}) that can drop it">Mobs</span></th><th class="r"><span class="tip" title="Smallest party where it can drop (monster versions change with the party size)">Players</span></th><th class="r">Per kill</th><th class="r">≥1 per run</th><th class="r">Avg / run</th></tr></thead><tbody>
       ${drops.map(x => `<tr data-n="${esc((ITEMS[x.it][0] + " " + ITEMS[x.it][1]).toLowerCase())}"><td>${itemLink(x.it)}</td><td class="mute">${esc(KIND[ITEMS[x.it][2]] || "")}</td>
-        <td>${enemyLink(x.eid)}</td><td class="r num">${fmt(x.mobs)}</td><td class="r num">${fixed ? `<span class="mute" title="This difficulty always uses a party of ${L.fp}">${L.fp} (fixed)</span>` : minParty.has(x.it) ? (minParty.get(x.it) == 1 ? "1+" : `<b class="meh">${minParty.get(x.it)}+</b>`) : "—"}</td><td class="r">${pct(x.p)}</td><td class="r">${pct(1 - x.none)}</td><td class="r num mute">${x.exp >= 10 ? fmt(x.exp) : x.exp.toFixed(x.exp < 0.01 ? 4 : 2)}</td></tr>`).join("")}
+        <td>${enemyIdList([x.eid, ...[...x.eids].filter(e => e != x.eid)])}</td><td class="r num">${fmt(x.mobs)}</td><td class="r num">${fixed ? `<span class="mute" title="This difficulty always uses a party of ${L.fp}">${L.fp} (fixed)</span>` : minParty.has(x.it) ? (minParty.get(x.it) == 1 ? "1+" : `<b class="meh">${minParty.get(x.it)}+</b>`) : "—"}</td><td class="r">${pct(x.p)}</td><td class="r">${pct(1 - x.none)}</td><td class="r num mute">${x.exp >= 10 ? fmt(x.exp) : x.exp.toFixed(x.exp < 0.01 ? 4 : 2)}</td></tr>`).join("")}
       </tbody></table></div>`;
   const dRewards = () => `<div class="grid" style="grid-template-columns:repeat(auto-fill,minmax(320px,1fr))">${Object.entries(L.rr || {}).map(([rank, refs]) => `<div class="card"><h3 style="margin-bottom:8px">Rank ${esc(rank)}</h3>${refs.map(r => dropList(r, true)).join("")}</div>`).join("")}</div>`;
   const dFloors = () => floors.map((fl, i) => `<div class="floor"><div class="floor-h"><span class="idx">${i + 1}</span><span class="n">${esc(fl.st?.n || "Stage " + fl.sid)}</span><span class="jp">${esc(fl.st?.j || "")}</span></div>${monTable(fl.mons)}</div>`).join("");

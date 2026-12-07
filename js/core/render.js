@@ -3,7 +3,17 @@
 // ---------------------------------------------------------------- render helpers
 function icon(it){ const p = ICONS[it[5]]; return p ? `<span class="ico" style="background-position:-${p[0]}px -${p[1]}px"></span>` : `<span class="ico none"></span>`; }
 function itemLink(i, extra=""){ const it = ITEMS[i]; return `<a class="it rk-${it[4]}" href="#/item/${i}" title="${esc(KIND[it[2]]||"")}${it[1] && it[1]!=it[0] ? " · "+esc(it[1]) : ""}">${icon(it)}<span class="nm">${esc(it[0])}</span>${extra}</a>`; }
-function enemyLink(eid, label){ const e = E[eid]; return `<a href="#/monster/${eid}">${esc(label || (e ? e.n : "#"+eid))}</a>`; }
+// monsters sharing a name (three "Grey"…) get their enemy ID next to the name so they can be told apart
+const NAME_COUNT = (() => { const m = new Map(); for (const k in E){ const n = E[k].n; m.set(n, (m.get(n) || 0) + 1); } return m; })();
+const eidTag = eid => `<span class="eid" title="Enemy ID">#${eid}</span>`;
+function enemyLink(eid, label){ const e = E[eid]; return `<a href="#/monster/${eid}">${esc(label || (e ? e.n : "#"+eid))}</a>${!label && e && NAME_COUNT.get(e.n) > 1 ? " " + eidTag(eid) : ""}`; }
+// every monster that can drop something, grouped by name with their IDs: Grey #12001 #12003 · Nuppepou #12000
+function enemyIdList(eids, max = 4){
+  const by = new Map(); for (const id of eids){ const n = E[id]?.n || "#" + id; if (!by.has(n)) by.set(n, []); by.get(n).push(id); }
+  const g = [...by.entries()];
+  return `<span class="eids">` + g.slice(0, max).map(([n, ids]) => `<span class="eidg"><a href="#/monster/${ids[0]}">${esc(n)}</a> ${ids.sort((a, b) => a - b).map(id => `<a class="eid" href="#/monster/${id}" title="Enemy ID">#${id}</a>`).join(" ")}</span>`).join("")
+    + (g.length > max ? `<span class="mute">+${g.length - max} more</span>` : "") + `</span>`;
+}
 function dunLink(did){ const d = DUNBY[did]; return `<a href="#/dungeon/${did}">${esc(d ? d.n : "#"+did)}</a>`; }
 function pct(p){
   const v = p * 100; const cls = v >= 30 ? "p-hi" : v >= 5 ? "p-mid" : v >= 0.5 ? "p-lo" : "p-vlo";
@@ -136,7 +146,7 @@ function monTable(mons, opts={}){
     <th><span class="tip" title="Elemental resistances (+ resists, − weak). Words match the in-game Monster Guide. Green = weak, yellow = Bit Strong, red = Strong or more, ✕ immune">Elements</span></th><th class="r"><span class="tip" title="Multi-hit cut">MHC</span></th>${showExp ? `<th class="r c-opt">EXP</th>` : ""}${showRyou ? `<th class="r c-opt">Ryou</th>` : ""}<th class="r"><span class="tip" title="Units that actually spawn for this difficulty / party size">Spawns</span></th><th></th></tr></thead><tbody>
     ${mons.map(m => { const v = m.v, e = m.e;
       const badges = [m.boss?`<span class="badge b-boss">BOSS</span>`:"", m.elite?`<span class="badge b-elite">ELITE</span>`:"", m.metal?`<span class="badge b-metal" title="Rare spawn: ${(m.metal*100).toFixed(0)}% per floor">RARE ${(m.metal*100).toFixed(0)}%</span>`:"", (opts.field && m.repop)?`<span class="badge b-repop">RESPAWNS</span>`:""].join(" ");
-      return `<tr><td class="name"><a href="#/monster/${m.eid}?v=${encodeURIComponent(m.vname)}"><b>${esc(e.n)}</b></a> ${badges}${v[18] ? " " + covBadge() : ""}<div class="jp">${esc(e.j)} · ${NATURES[e.na]?.[0]||""}</div></td>
+      return `<tr><td class="name"><a href="#/monster/${m.eid}?v=${encodeURIComponent(m.vname)}"><b>${esc(e.n)}</b></a> ${badges}${v[18] ? " " + covBadge() : ""}<div class="jp">${esc(e.j)} · ${NATURES[e.na]?.[0]||""} · <span class="eid" title="Enemy ID">#${m.eid}</span></div></td>
       <td class="r num">${v[0]}</td><td class="r num hpc">${hpCell(v)}</td>
 
       <td>${resStrip(v[5], v[18])}</td><td class="r num">${v[16]||"—"}</td>${showExp ? `<td class="r num c-opt">${fmt(v[6])}</td>` : ""}${showRyou ? `<td class="r num c-opt">${fmt(v[7])}</td>` : ""}

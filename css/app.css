@@ -1284,3 +1284,9 @@ main:has(.bp8-page){padding-top:14px;padding-bottom:14px}
 .mnote{margin:0 0 12px;padding:10px 14px;border:1px solid var(--line);border-left:3px solid var(--accent,#d4a24a);border-radius:var(--radius);background:var(--card);font-size:13px}
 .mforms{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:0 0 12px}
 .mforms .mute{font-size:12px}
+
+/* enemy IDs */
+.eid{font-size:11px;font-variant-numeric:tabular-nums;color:var(--faint);font-weight:500;white-space:nowrap}
+a.eid{text-decoration:none}a.eid:hover{color:var(--accent2,var(--gold));text-decoration:underline}
+.eids{display:flex;flex-wrap:wrap;gap:3px 12px;align-items:baseline;min-width:150px}
+.eidg{white-space:nowrap}
