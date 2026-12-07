@@ -11,7 +11,7 @@ const fmtM = n => n == null || !isFinite(n) ? "—" : n >= 1e6 ? (n/1e6).toFixed
 const fmtS = s => s == null || !isFinite(s) ? "—" : s < 60 ? s.toFixed(1) + "s" : Math.floor(s/60) + "m " + Math.round(s%60) + "s";
 const DIFFS = ["Normal","Hard","Hell","Oni"];
 const DIFF_JP = ["仁","皇","神","鬼"];
-const NATURES = [["Spirit","霊"],["Monster","化"],["Phantom","妖"],["Beast","獣"]];
+const NATURES = [["Soul","霊"],["Monster","化"],["Specter","妖"],["Beast","獣"]];   // game names: dictionary "[enemyNature]..."
 const SIZES = ["Huge","Large","Medium","Small","Tiny"];
 // attribute order in data: slash strike thrust fire ice elec dark water earth wind holy poison fly
 const ATTRS = [["Slash","斬"],["Strike","衝"],["Pierce","突"],["Fire","炎"],["Ice","氷"],["Thunder","雷"],["Dark","闇"],["Water","雨"],["Earth","山"],["Wind","風"],["Holy","天"],["Poison","毒"],["Flying","飛"]];
