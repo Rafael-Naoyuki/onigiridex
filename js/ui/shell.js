@@ -41,6 +41,7 @@ function route(){
     else if (k == "build"){ setCrumbs([["Tools"], ["Build Planner"]]); viewBuild(); }
     else if (k == "skill") viewSkill(+parts[1]);
     else if (k == "fields") viewFields();
+    else if (k == "miroku") viewMiroku(qs);
     else if (k == "field") viewField(+parts[1], qs);
     else notFound();
   } catch (err) {

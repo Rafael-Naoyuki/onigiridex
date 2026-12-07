@@ -7,7 +7,7 @@ function viewItems(){
   const src = itemSources(S.party);
   // real items only: no placeholders left by old drop tables, no test items
   const real = i => ITEMS[i] && !/^Item \d+:\d+$/.test(ITEMS[i][0]) && !/^#\d+:\d+$/.test(ITEMS[i][0]) && !isTestItem(ITEMS[i]);
-  const known = i => src[i] || SHOP_SELL[i] || BOX_FROM[i] || RCP_MAKE[i];
+  const known = i => src[i] || SHOP_SELL[i] || BOX_FROM[i] || RCP_MAKE[i] || MIRO_FROM[i];
   const kinds = [...new Set(ITEMS.map((it, i) => real(i) ? it[2] : null).filter(k => k != null))].sort((a, b) => a - b);
   app.innerHTML = `${ph({title:"Items", sub:"Every item and how to get it: drops, crafting, shops and lucky boxes. Press Farm to find the best place to farm it."})}
   <div class="toolbar">
@@ -48,12 +48,40 @@ BOXES.forEach((b, bi) => { BOX_OF[b.b] = bi; b.p.forEach(([p, its]) => its.forEa
 const shopName = sh => `${esc(sh.n)}${sh.ev ? ` <span class="badge b-elite" title="Event exchange: only while the event runs">EVENT</span>` : ""}`;
 const costTxt = (cost, ryou) => cost.length ? cost.map(([c, n]) => `<span class="cost">×${fmt(n)} ${itemLink(c)}</span>`).join(" ") : ryou ? `<span class="cost"><b>${fmt(ryou)}</b> ryou</span>` : `<span class="mute">ryou</span>`;
 
+// ---------------------------------------------------------------- Miroku Bargains (掘り出し物)
+// Each restock shows 3 items. Slot l takes the category at cycle[(pos + 5l) % len] and a random item of that
+// category from the list of Miroku's bargain level (levels without a list use the highest one below).
+const MIROKU = D.miroku || null;
+const MIRO_LV = [1,2,3,4,5,6,7,8,9,10];
+function mirokuList(L){ if (!MIROKU) return {}; for (let i = L; i >= 0; i--){ const x = MIROKU.lv[i]; if (x) return x; } return {}; }
+function mirokuChance(L, cat){   // chance that one given item of this category is offered in one restock
+  const n = (mirokuList(L)[cat] || []).length, cyc = MIROKU.cycle, N = cyc.length; if (!n || !N) return 0;
+  let sum = 0;
+  for (let c = 0; c < N; c++){ const offs = new Set(); for (let l = 0; l < 3; l++) if (cyc[(c + l * 5) % N] == cat) offs.add((l * 5) % n); sum += offs.size / n; }
+  return sum / N;
+}
+const MIRO_FROM = {};   // item -> [{lv, cat, num, price, p}]
+if (MIROKU) for (const L of MIRO_LV){ const lst = mirokuList(L);
+  for (const cat in lst){ const p = mirokuChance(L, +cat); lst[cat].forEach(([it, num, price]) => (MIRO_FROM[it] ||= []).push({lv:L, cat:+cat, num, price, p})); } }
+const mirokuRestock = L => MIROKU ? MIROKU.restock[L] || MIROKU.restock[MIROKU.restock.length - 1] : 0;
+const fmtMin = m => m >= 60 ? (m % 60 ? `${Math.floor(m / 60)}h ${m % 60}m` : `${m / 60}h`) : `${m}m`;
+// one row per run of levels with the same offer
+function mirokuRuns(list){
+  const out = [];
+  for (const x of list){ const last = out[out.length - 1];
+    if (last && last.to == x.lv - 1 && last.cat == x.cat && last.num == x.num && last.price == x.price && Math.abs(last.p - x.p) < 1e-9) last.to = x.lv;
+    else out.push(Object.assign({from:x.lv, to:x.lv}, x)); }
+  return out;
+}
+const miroRange = r => r.from == r.to ? `Lv ${r.from}` : r.to == 10 ? `Lv ${r.from}+` : `Lv ${r.from}–${r.to}`;
+
 // short "how to get it" summary for any item
 function howToGet(i){
   const parts = [], b = bestAny(itemSources(S.party), i);
   if (b) parts.push(`drop ${pct(b.p)}${b.did ? ` <span class="mute">${esc(DUNBY[b.did].n)}</span>` : ""}`);
   const sh = (SHOP_SELL[i] || []).length; if (sh) parts.push(`<a href="#/item/${i}?tab=shops">${sh} shop${sh > 1 ? "s" : ""}</a>`);
   const bx = (BOX_FROM[i] || []).length; if (bx) parts.push(`<a href="#/item/${i}?tab=shops">${bx} box${bx > 1 ? "es" : ""}</a>`);
+  if (MIRO_FROM[i]) parts.push(`<a href="#/item/${i}?tab=shops">Miroku Lv ${MIRO_FROM[i][0].lv}+</a>`);
   if (typeof RCP_MAKE != "undefined" && RCP_MAKE[i]) parts.push(`<a href="#/item/${i}">craft</a>`);
   return parts.join(" · ") || `<span class="faint">event / quest / cash</span>`;
 }
@@ -158,21 +186,25 @@ function viewItem(i, qs){
   // best places (per full clear)
   const best = src.length ? farmRows([i], S.party).sort((a, b) => ((1 - b.per[0].none) - (1 - a.per[0].none)) || (b.per[0].exp - a.per[0].exp)).slice(0, 6) : [];
   const makes = RCP_MAKE[i] || [], usedIn = [...(RCP_USE[i] || [])], scroll = RCP_SCROLL[i];
-  const sells = SHOP_SELL[i] || [], fromBox = BOX_FROM[i] || [], buys = SHOP_CUR[i] || [], boxIdx = BOX_OF[i];
+  const sells = SHOP_SELL[i] || [], fromBox = BOX_FROM[i] || [], buys = SHOP_CUR[i] || [], boxIdx = BOX_OF[i], miro = MIRO_FROM[i] || [];
   const disFrom = typeof disSources == "function" ? disSources(i, DUI.lv) : [];
   const disSelf = typeof DIS_BY != "undefined" ? DIS_BY[i] : undefined;   // this item is a magatama that can be dissolved
   const groups = new Map();   // dungeon + difficulty -> monsters that drop it
   for (const r of rows){ const k = r.did + "|" + r.diff; if (!groups.has(k)) groups.set(k, {did:r.did, diff:r.diff, mons:[]}); groups.get(k).mons.push(r); }
-  const tabs = [groups.size || !(sells.length || fromBox.length || disFrom.length || ranks.length || fields.length || usedIn.length) ? {id:"monsters", label:"Dungeons", n:groups.size} : null, sells.length + fromBox.length ? {id:"shops", label:"Shops & boxes", n:sells.length + fromBox.length} : null,
+  const tabs = [groups.size || !(sells.length || fromBox.length || miro.length || disFrom.length || ranks.length || fields.length || usedIn.length) ? {id:"monsters", label:"Dungeons", n:groups.size} : null, sells.length + fromBox.length + miro.length ? {id:"shops", label:"Shops & boxes", n:sells.length + fromBox.length + (miro.length ? 1 : 0)} : null,
     buys.length ? {id:"spend", label:"Exchange it for", n:buys.length} : null, disFrom.length ? {id:"dissolve", label:"From dissolution", n:disFrom.length} : null, disSelf != null ? {id:"dissolveinto", label:"Dissolves into"} : null, usedIn.length ? {id:"usedin", label:"Used to craft", n:usedIn.length} : null, unk.length ? {id:"identify", label:"From ??? weapons", n:unk.length} : null,
     unkContents ? {id:"contents", label:"Identifies into", n:unkContents.length} : null, fields.length ? {id:"fields", label:"Field maps", n:fields.length} : null,
     ranks.length ? {id:"ranks", label:"Clear rewards", n:ranks.length} : null];
-  const tab = qs.get("tab") || (rows.length ? "monsters" : unkContents ? "contents" : unk.length ? "identify" : ranks.length ? "ranks" : fields.length ? "fields" : (sells.length || fromBox.length) ? "shops" : buys.length ? "spend" : usedIn.length ? "usedin" : "monsters");
+  const tab = qs.get("tab") || (rows.length ? "monsters" : unkContents ? "contents" : unk.length ? "identify" : ranks.length ? "ranks" : fields.length ? "fields" : (sells.length || fromBox.length || miro.length) ? "shops" : buys.length ? "spend" : usedIn.length ? "usedin" : "monsters");
   const base = `#/item/${i}`;
   let body = "";
   if (tab == "shops"){
     const srcAll = itemSources(S.party);
-    body = `${sells.length ? `<h3 class="sub-h">Exchange shops <span class="count">${sells.length}</span></h3>
+    body = `${miro.length ? `<h3 class="sub-h">Miroku Bargains <span class="count">${miro.length == 10 ? "all levels" : "from Lv " + miro[0].lv}</span></h3>
+      <div class="hint" style="margin:0 0 8px">Miroku's bargain stall (掘り出し物) offers 3 random items per restock, picked from the list of her bargain level, at double the normal price. <a href="#/miroku">See every bargain</a></div>
+      <div class="wrap" style="margin-bottom:16px"><table class="tbl"><thead><tr><th>Bargain level</th><th>Category</th><th class="r">Amount</th><th class="r">Price (ryou)</th><th class="r"><span class="tip" title="Chance this item is one of the 3 offered in a restock">Chance per restock</span></th><th class="r">Restock every</th></tr></thead><tbody>
+      ${mirokuRuns(miro).map(r => `<tr><td><b>${miroRange(r)}</b></td><td class="mute">${esc(MIROKU.cats[r.cat] || "")}</td><td class="r num">×${fmt(r.num)}</td><td class="r num">${r.price ? fmt(r.price) : "—"}</td><td class="r">${pct(r.p)}${oneIn(r.p)}</td><td class="r num mute">${r.to > r.from ? fmtMin(mirokuRestock(r.to)) + "–" : ""}${fmtMin(mirokuRestock(r.from))}</td></tr>`).join("")}
+      </tbody></table></div>` : ""}${sells.length ? `<h3 class="sub-h">Exchange shops <span class="count">${sells.length}</span></h3>
       <div class="wrap" style="margin-bottom:16px"><table class="tbl"><thead><tr><th>Shop</th><th>Price</th></tr></thead><tbody>${sells.map(([si, k]) => { const sh = SHOPS[si];
         return `<tr><td>${shopName(sh)}</td><td>${costTxt(sh.it[k][1], sh.it[k][2])}</td></tr>`; }).join("")}</tbody></table></div>` : ""}
       ${fromBox.length ? `<h3 class="sub-h">Lucky boxes <span class="count">${fromBox.length}</span></h3>
@@ -235,7 +267,7 @@ function viewItem(i, qs){
       </tbody></table></div>${groups.size > 250 ? `<div class="mute" style="margin-top:6px">Showing 250 of ${groups.size}.</div>` : ""}` : emptyState("No monster drops this", fdiff >= 0 ? "on this difficulty" : "")}`;
   }
   app.innerHTML = `${ph({k: esc(KIND[it[2]] || "Item"), icon: icon(it), title: `<span class="rk-${it[4]}"><span class="nm">${esc(it[0])}</span></span>`, jp: it[1],
-      chips: `${it[4] >= 0 ? `<span class="chip">Rank <b>${"CBAS"[it[4]]}</b></span>` : ""}${it[6] > 1 ? `<span class="chip">Req. Lv <b>${it[6]}</b></span>` : ""}${[[groups.size, "dungeon"], [fields.length, "field map"], [ranks.length, "clear reward"], [sells.length, "shop"], [fromBox.length, "box", "es"], [disFrom.length, "dissolution", "s"], [makes.length, "recipe"]].filter(([n]) => n).map(([n, w, pl]) => `<span class="chip"><b>${n}</b> ${w}${n > 1 ? (pl || "s") : ""}</span>`).join("") || `<span class="chip">no known source</span>`}`,
+      chips: `${it[4] >= 0 ? `<span class="chip">Rank <b>${"CBAS"[it[4]]}</b></span>` : ""}${it[6] > 1 ? `<span class="chip">Req. Lv <b>${it[6]}</b></span>` : ""}${[[groups.size, "dungeon"], [fields.length, "field map"], [ranks.length, "clear reward"], [sells.length, "shop"], [fromBox.length, "box", "es"], [disFrom.length, "dissolution", "s"], [makes.length, "recipe"]].filter(([n]) => n).map(([n, w, pl]) => `<span class="chip"><b>${n}</b> ${w}${n > 1 ? (pl || "s") : ""}</span>`).join("")}${miro.length ? `<a class="chip" href="#/item/${i}?tab=shops">Miroku <b>Lv ${miro[0].lv}+</b></a>` : ""}${!(groups.size || fields.length || ranks.length || sells.length || fromBox.length || disFrom.length || makes.length || miro.length) ? `<span class="chip">no known source</span>` : ""}`,
       actions: `${src.length ? `${partySeg()}<button class="btn pri" id="farmThis">Open in Farm Finder</button>` : ""}${RCP_MAKE[i] ? `<button class="btn" id="planThis" title="Add to the Farm Planner">+ Farm Planner</button>` : ""}`})}
     ${it[7] && !/^[A-Za-z]+\[/.test(it[7]) ? `<div class="note" style="white-space:pre-line;margin:0 0 14px">${esc(it[7])}</div>` : ""}
     ${modelOf(i) ? `<div class="item-top">${modelPanel(i)}<div>${itemStatsPanel(i)}</div></div>` : itemStatsPanel(i)}
@@ -259,4 +291,26 @@ function viewItem(i, qs){
   $$("[data-mobs]").forEach(b => b.onclick = () => { const row = document.querySelector(`[data-mobrow="${b.dataset.mobs}"]`); if (!row) return;
     row.hidden = !row.hidden; b.setAttribute("aria-expanded", String(!row.hidden)); b.classList.toggle("open", !row.hidden); });
   $$("[data-godiff]").forEach(a => a.addEventListener("click", () => { S.diff = +a.dataset.godiff; saveS(); }));
+}
+
+// ---------------------------------------------------------------- Miroku Bargains page
+function viewMiroku(qs){
+  setCrumbs([["Explore"], ["Miroku Bargains"]]);
+  if (!MIROKU){ app.innerHTML = emptyState("No Miroku data", "Run the data update again."); return; }
+  const L = Math.min(10, Math.max(1, +(qs && qs.get("lv")) || +S.miroLv || 10));
+  const lst = mirokuList(L);
+  const cats = Object.keys(MIROKU.cats).map(Number).filter(c => (lst[c] || []).length).sort((a, b) => a - b);
+  const share = c => MIROKU.cycle.filter(x => x == c).length / MIROKU.cycle.length;
+  const q = (S.miroQ || "").toLowerCase();
+  app.innerHTML = `${ph({k:"Shops", title:"Miroku Bargains", jp:"掘り出し物", sub:"Miroku's bargain stall: 3 random items per restock at double price. Her bargain level (her partner job) decides the item list and how fast it restocks."})}
+    <div class="ctlbar"><div class="seg" role="group" aria-label="Bargain level">${MIRO_LV.map(l => `<button class="${l == L ? "on" : ""}" data-mlv="${l}" aria-pressed="${l == L}">Lv ${l}</button>`).join("")}</div>
+      <span class="chip">Restock every <b>${fmtMin(mirokuRestock(L))}</b></span><input type="text" id="mq" placeholder="Filter items…" aria-label="Filter items" value="${esc(S.miroQ || "")}"></div>
+    <div class="miro-grid">${cats.map(c => { const rows = lst[c].filter(([it]) => !q || (ITEMS[it][0] + " " + ITEMS[it][1]).toLowerCase().includes(q)); const p = mirokuChance(L, c);
+      return `<section class="card miro-cat"><h3>${esc(MIROKU.cats[c])} <span class="count">${lst[c].length}</span></h3>
+        <div class="hint" style="margin:0 0 8px">${Math.round(share(c) * 100)}% of the slots · each item ${pct(p)} per restock${oneIn(p)}</div>
+        <div class="wrap"><table class="tbl"><thead><tr><th>Item</th><th class="r">Amount</th><th class="r">Price</th></tr></thead><tbody>
+        ${rows.map(([it, num, price]) => `<tr><td>${itemLink(it)}</td><td class="r num">×${fmt(num)}</td><td class="r num">${price ? fmt(price) : "—"}</td></tr>`).join("") || `<tr><td colspan="3" class="empty">No match.</td></tr>`}
+        </tbody></table></div></section>`; }).join("")}</div>`;
+  $$("[data-mlv]").forEach(b => b.onclick = () => { S.miroLv = +b.dataset.mlv; saveS(); location.hash = "#/miroku?lv=" + b.dataset.mlv; });
+  $("#mq").oninput = e => { S.miroQ = e.target.value; saveS(); clearTimeout(viewMiroku.t); viewMiroku.t = setTimeout(() => { viewMiroku(new URLSearchParams("lv=" + L)); const i = $("#mq"); i.focus(); i.setSelectionRange(i.value.length, i.value.length); }, 250); };
 }

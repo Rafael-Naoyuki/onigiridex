@@ -1290,3 +1290,9 @@ main:has(.bp8-page){padding-top:14px;padding-bottom:14px}
 a.eid{text-decoration:none}a.eid:hover{color:var(--accent2,var(--gold));text-decoration:underline}
 .eids{display:flex;flex-wrap:wrap;gap:3px 12px;align-items:baseline;min-width:150px}
 .eidg{white-space:nowrap}
+
+.miro-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(340px,1fr));gap:14px;align-items:start;margin-top:14px}
+.miro-cat h3{margin:0 0 4px}
+.miro-cat .wrap{max-height:560px;overflow:auto}
+#mq{margin-left:auto;width:200px}
+@media (max-width:560px){#mq{width:100%;margin-left:0}.miro-grid{grid-template-columns:1fr}}

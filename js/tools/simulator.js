@@ -14,7 +14,8 @@ const SIM_SLOTS = 10;
 // Skill Force shown as a range when it comes per rank from the Build Planner
 function simSfText(linked){
   if (!linked) return SIM.sf + "%";
-  const v = (SIM.fromBuild.sfRank || []).filter(x => x != null);
+  const cap = META.skillPowerMax || 500;
+  const v = (SIM.fromBuild.sfRank || []).filter(x => x != null).map(x => Math.min(x, cap));
   if (!v.length) return "per rank";
   const lo = Math.min(...v), hi = Math.max(...v);
   return lo == hi ? lo + "%" : `${lo}–${hi}%`;
