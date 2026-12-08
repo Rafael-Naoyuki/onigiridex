@@ -38,6 +38,23 @@ function labSteps(sk, tg, b, r, hitIdx, atkRoll, crit){
   st.push(["Covenant", fmt(Math.round(d7)), tg.cov ? `×${r.covF.toFixed(3)}` : "not a Covenant monster"]);
   const d8 = Math.min(d7, r.cap);
   st.push(["Damage cap", fmt(Math.round(d8)), d7 > r.cap ? `capped at ${fmtM(r.cap)} (−${fmtM(d7 - r.cap)})` : `under the ${fmtM(r.cap)} cap`, d7 > r.cap ? "warn" : ""]);
+  // bonus damage (BDA) after the cap, same order as calcSkillServer; shown as the average (chance × amount)
+  let d9 = d8;
+  if (tg.cov){
+    if ((FB && FB.onHit && FB.onHit.length) || (b.bdaP && b.bdaL)) st.push(["Bonus damage on hit", fmt(Math.round(d9)), "Covenant monsters ignore bonus damage"]);
+  } else {
+    if (FB && FB.onHit) for (const h of FB.onHit){
+      const full = Math.min(Math.max(d8 * h.rate * 0.01 * h.value, 100), h.limit), avg = h.proc / 100 * full;
+      d9 += avg;
+      st.push([`+ Bonus ${(ATTRS[h.attr] || ["element"])[0]} damage (build)`, fmt(Math.round(d9)), `${h.proc}% chance × ${fmt(Math.round(full))} = +${fmt(Math.round(avg))} on average · ${h.rate}× your ${fmt(h.value)}% element, max ${fmtM(h.limit)}`]);
+    }
+    if (b.bdaP && b.bdaL){
+      const add = (+b.bdaP / 100) * Math.min(d9, +b.bdaL);
+      st.push(["+ Bonus damage (typed)", fmt(Math.round(d9 + add)), `${b.bdaP}% × min(hit, ${fmtM(+b.bdaL)}) = +${fmt(Math.round(add))}`]);
+      d9 += add;
+    }
+  }
+  if (r.vsRate){ st.push(["+ Monster card bonus", fmt(Math.round(d9 * (1 + r.vsRate / 100))), `+${r.vsRate}% vs this monster`]); }
   return st;
 }
 
