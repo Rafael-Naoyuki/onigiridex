@@ -40,13 +40,18 @@ function labSteps(sk, tg, b, r, hitIdx, atkRoll, crit){
   st.push(["Damage cap", fmt(Math.round(d8)), d7 > r.cap ? `capped at ${fmtM(r.cap)} (−${fmtM(d7 - r.cap)})` : `under the ${fmtM(r.cap)} cap`, d7 > r.cap ? "warn" : ""]);
   // bonus damage (BDA) after the cap, same order as calcSkillServer; shown as the average (chance × amount)
   let d9 = d8;
+  const nodes = FB && FB.onHit ? FB.onHit.length : 0;
   if (tg.cov){
-    if ((FB && FB.onHit && FB.onHit.length) || (b.bdaP && b.bdaL)) st.push(["Bonus damage on hit", fmt(Math.round(d9)), "Covenant monsters ignore bonus damage"]);
+    st.push(["Bonus damage (BDA)", fmt(Math.round(d9)), "Covenant monsters ignore bonus damage"]);
   } else {
-    if (FB && FB.onHit) for (const h of FB.onHit){
-      const full = Math.min(Math.max(d8 * h.rate * 0.01 * h.value, 100), h.limit), avg = h.proc / 100 * full;
-      d9 += avg;
-      st.push([`+ Bonus ${(ATTRS[h.attr] || ["element"])[0]} damage (build)`, fmt(Math.round(d9)), `${h.proc}% chance × ${fmt(Math.round(full))} = +${fmt(Math.round(avg))} on average · min(hit × ${h.rate}% × ${fmt(h.value)} element, ${fmtM(h.limit)} gear limit)${full >= h.limit ? " → at the limit" : ""}`]);
+    if (!nodes) st.push(["Bonus damage (BDA)", fmt(Math.round(d9)), FB ? "no bonus damage on the linked gear" : "link a build in step 2 to read the bonus damage of your gear"]);
+    const KL = {crit:"on crit", hit:"on hit", up:"on hit, more at low HP", down:"on hit, less at low HP", back:"from behind"};
+    const res = bdaCalc(FB, d8, crit, decay, +LAB.rear);
+    for (const x of res.lines){
+      const h = x.h; d9 += x.avg;
+      const chance = x.k == "crit" ? (crit ? "every crit" : "crits only") : x.k == "back" && !x.on ? "only from behind (set Rear %)" : `${h.proc}% chance${x.k == "up" || x.k == "down" ? " at full HP" : ""}`;
+      st.push([`+ BDA ${(ATTRS[h.attr] || ["element"])[0]} ${KL[x.k]}`, fmt(Math.round(d9)),
+        `${chance} × ${fmt(Math.round(x.full))} = +${fmt(Math.round(x.avg))} on average · min(${fmt(Math.round(x.base))} × ${h.rate}% × ${fmt(h.value)} element, ${fmtM(h.limit)} limit)${x.raw >= h.limit ? " → at the limit" : ""}${x.full < x.raw ? ` · decay −${fmtM(x.raw - x.full)}` : ""}`]);
     }
     if (b.bdaP && b.bdaL){
       const add = (+b.bdaP / 100) * Math.min(d9, +b.bdaL);

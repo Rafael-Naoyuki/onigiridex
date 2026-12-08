@@ -1,3 +1,6 @@
+// bonus damage (BDA) state errors -> the server group they run in (stageCharaModel, after the cap)
+const BDA_KIND = {AttributeDamageOnCritical:"crit", AttributeDamageOnHit:"hit", ProbabilityUpAttributeDamageOnHit:"up", ProbabilityUpProcPerAttributeDamageOnHit:"up",
+  ProbabilityDownProcPerAttributeDamageOnHit:"down", AttributeDamageBackHit:"back"};
 "use strict";
 /* OnigiriDex — exact status formulas (port of FinalPlayerCharaStatus) */
 /* OnigiriDex build calculator — a port of the game's FinalPlayerCharaStatus.updateFinalStatus
@@ -270,7 +273,7 @@ function compute(build, DB){
   for (const o of equipOpts){
     if (o.t != "e" || !checkCond(o.if, ctx)) continue;
     if (o.p == "ExtraDamageLimit") extraDmgLimit += o.extraDmgLimit || 0;
-    else if (o.p == "AttributeDamageOnHit") onHit.push({attr:o.attributeType, proc:o.proc, rate:o.rate, limit:o.limitValue});
+    else if (BDA_KIND[o.p]) onHit.push({k:BDA_KIND[o.p], attr:o.attributeType != null ? o.attributeType : o.type, proc:o.proc || 0, rate:o.rate, limit:o.limitValue != null ? o.limitValue : o.limit});
     effects.push(o);
   }
   return {

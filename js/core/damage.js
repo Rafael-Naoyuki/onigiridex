@@ -162,6 +162,27 @@ function decayDamage(dmg, tab){
   for (const [th, r] of tab) if (dmg > th) dmg = th + (dmg - th) * r;
   return dmg;
 }
+// Bonus damage (BDA) from gear, after the cap, in the server order (stageCharaModel): on crit -> on hit -> HP-scaled
+// (full HP: base chance) -> from behind. Each group reads the hit plus the groups before it. One effect adds
+// min(max(hit x rate% x your element value, 100), limit), shrunk by the boss decay with thresholds x0.1.
+const BDA_ORDER = ["crit", "hit", "up", "down", "back"];
+function bdaCalc(FB, d, crit, decay, rear){
+  const lines = []; let tot = d;
+  if (!FB || !FB.onHit || !FB.onHit.length) return {d, add:0, lines};
+  const dec = decay ? decay.map(([t, r]) => [t * 0.1, r]) : null;
+  for (const k of BDA_ORDER){
+    const base = tot; let add = 0;
+    for (const h of FB.onHit){ if ((h.k || "hit") != k) continue;
+      const on = k == "crit" ? crit : k == "back" ? !!rear : true, p = k == "crit" ? 1 : h.proc / 100;
+      let full = Math.min(Math.max(base * h.rate * 0.01 * h.value, 100), h.limit), raw = full;
+      if (dec) full = decayDamage(full, dec);
+      const avg = on ? p * full : 0; add += avg;
+      lines.push({h, k, base, raw, full, avg, on, p});
+    }
+    tot += add;
+  }
+  return {d:tot, add:tot - d, lines};
+}
 // atk samples across the roll: the curve is not linear (attenuation, decay, cap), so average real rolls
 function labAtkSamples(lo, hi, mode){
   if (mode == "max" || hi <= lo) return [hi];
@@ -219,7 +240,7 @@ function calcSkillServer(sk, tg, b, capBuff, L){
       if (N.capped) capN++; if (C.capped) capC++;
     }
     const k = samples.length; nc /= k; cr /= k; rawN /= k; rawC /= k; lost /= k;
-    if (!tg.cov){ nc += bonusOnHit(nc); cr += bonusOnHit(cr); }
+    if (!tg.cov){ nc = bdaCalc(FB, nc, false, decay, L.rear).d; cr = bdaCalc(FB, cr, true, decay, L.rear).d; }
     let dmg = cri * cr + (1 - cri) * nc;
     if (!tg.cov && b.bdaP && b.bdaL) dmg += (+b.bdaP / 100) * Math.min(dmg, +b.bdaL);
     const decayShare = (1 - cri) * decN / k + cri * decC / k, capShare = (1 - cri) * capN / k + cri * capC / k;

@@ -479,7 +479,7 @@ function applyBuildToSim(r){
   SIM.cri = r.sec[12]; SIM.crd = r.sec[13]; SIM.cdc = r.sec[18];
   SIM.el = ATTR_SEC.map(i => r.sec[i] || 0);
   SIM.fromBuild = {name: BUILD.name, cat: r.cat, sfRank: r.skillPow[r.cat], dexCrit: r.dexCrit, extraCap: r.extraDmgLimit,
-    onHit: r.onHit.map(h => ({attr: ATTR_ENUM[h.attr], proc: h.proc, rate: h.rate, limit: h.limit, value: r.sec[ATTR_SEC[ATTR_ENUM[h.attr]]] || 0})),
+    onHit: r.onHit.map(h => ({k: h.k, attr: ATTR_ENUM[h.attr], proc: h.proc, rate: h.rate, limit: h.limit, value: r.sec[ATTR_SEC[ATTR_ENUM[h.attr]]] || 0})),
     minAtk: r.minAtk, maxAtk: r.maxAtk,
     vsCard: r.effects.filter(o => o.p == "IncreaseDamageToEnemy" && CARDS[o.monsterCardID]).map(o => ({rate: o.increaseRate, name: CARDS[o.monsterCardID][0], eids: CARDS[o.monsterCardID][1]}))};
   const W = BUILD.weapons[BUILD.active];
