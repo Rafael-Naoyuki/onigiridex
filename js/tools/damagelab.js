@@ -46,7 +46,7 @@ function labSteps(sk, tg, b, r, hitIdx, atkRoll, crit){
     if (FB && FB.onHit) for (const h of FB.onHit){
       const full = Math.min(Math.max(d8 * h.rate * 0.01 * h.value, 100), h.limit), avg = h.proc / 100 * full;
       d9 += avg;
-      st.push([`+ Bonus ${(ATTRS[h.attr] || ["element"])[0]} damage (build)`, fmt(Math.round(d9)), `${h.proc}% chance × ${fmt(Math.round(full))} = +${fmt(Math.round(avg))} on average · ${h.rate}× your ${fmt(h.value)}% element, max ${fmtM(h.limit)}`]);
+      st.push([`+ Bonus ${(ATTRS[h.attr] || ["element"])[0]} damage (build)`, fmt(Math.round(d9)), `${h.proc}% chance × ${fmt(Math.round(full))} = +${fmt(Math.round(avg))} on average · min(hit × ${h.rate}% × ${fmt(h.value)} element, ${fmtM(h.limit)} gear limit)${full >= h.limit ? " → at the limit" : ""}`]);
     }
     if (b.bdaP && b.bdaL){
       const add = (+b.bdaP / 100) * Math.min(d9, +b.bdaL);
