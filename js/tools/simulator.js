@@ -147,12 +147,20 @@ function simBuildList(){
   if (typeof SAVED != "undefined") Object.keys(SAVED).sort((a, b) => a.localeCompare(b)).forEach(k => out.push({k, n:k}));
   return out;
 }
+// The fight situation (seal on/off, HP %) can differ from the planner's: SIM.sit = {seal:"build"|"off", hp:null|n}
 function simLoadBuild(k){
   const keep = BUILD;
   try {
-    if (k != "\@@current"){ BUILD = normalizeBuild(JSON.parse(JSON.stringify(SAVED[k]))); BUILD.name = BUILD.name || k; }
+    BUILD = normalizeBuild(JSON.parse(JSON.stringify(k != "\@@current" ? SAVED[k] : keep)));
+    if (k != "\@@current") BUILD.name = BUILD.name || k;
+    const own = {stigma: BUILD.cond.stigma | 0, hpPct: BUILD.cond.hpPct ?? 100};
+    const sit = SIM.sit || {};
+    if (sit.seal == "off") BUILD.cond.stigma = 0;
+    if (sit.hp != null) BUILD.cond.hpPct = sit.hp;
+    const seal = typeof weaponSeal == "function" ? weaponSeal() : null;
     applyBuildToSim(calcBuild());
-    SIM.fromBuild.src = k; saveSim();
+    Object.assign(SIM.fromBuild, {src: k, own, seal: seal ? {v: seal.v, name: seal.name} : null, sitStigma: BUILD.cond.stigma | 0, sitHp: BUILD.cond.hpPct ?? 100});
+    saveSim();
   } catch (err) { console.error(err); alert("Could not load that build."); }
   finally { BUILD = keep; }
 }
@@ -206,6 +214,7 @@ function viewSim(){
           <option value="">${linked ? "Pick another build…" : "Pick a build…"}</option>${plans.map(p => `<option value="${esc(p.k)}" ${linked && SIM.fromBuild.src == p.k ? "selected" : ""}>${esc(p.n)}</option>`).join("")}</select></label>`
         : `<div class="sx-empty">No builds yet. <a href="#/build">Make one in the Build Planner</a> and pick it here, or type your stats below.</div>`}
       <div class="sx-who"><b>${linked ? esc(SIM.fromBuild.name || "Build") : "Manual stats"}</b><span class="mute">${linked ? `from the Build Planner${SIM.fromBuild.onHit?.length ? ` · ${SIM.fromBuild.onHit.length} bonus-damage effect(s)` : ""}` : "typed by hand"}</span></div>
+      ${linked && SIM.fromBuild.src ? simSituation() : ""}
       <div class="seg sim-cats" id="catSeg" role="group" aria-label="Weapon type">${Object.entries(CATS).map(([k, n]) => `<button data-c="${k}" class="${SIM.cat == k ? "on" : ""}" aria-pressed="${SIM.cat == k}">${esc(n)}</button>`).join("")}</div>
       <div class="sim-pills">
         <span><i>ATK</i><b>${linked && SIM.fromBuild.minAtk ? `${fmtM(SIM.fromBuild.minAtk)}–${fmtM(SIM.fromBuild.maxAtk)}` : fmtM(SIM.atk)}</b></span><span><i>Skill Force</i><b>${simSfText(linked)}</b></span>
@@ -223,7 +232,27 @@ function viewSim(){
   drawSimResults();
 }
 
+function simSituation(){
+  const FB = SIM.fromBuild, sit = SIM.sit || {}, own = FB.own || {stigma: FB.sitStigma | 0, hpPct: FB.sitHp ?? 100};
+  const sealN = v => v ? (typeof sealName == "function" ? sealName(v) : "Seal " + v) : "none";
+  const ownSeal = own.stigma ? "Seal: " + sealN(own.stigma) : null;
+  const hp = sit.hp != null ? sit.hp : own.hpPct;
+  return `<div class="sx-sit" role="group" aria-label="Fight situation">
+    <span class="sx-sit-k tip" title="Effects that need a seal or low HP only count when the fight really is like that. The planner's Situation is the default.">Fight situation</span>
+    ${ownSeal || FB.seal ? `<div class="seg" role="group" aria-label="Seal effects">
+      <button data-sseal="build" class="${sit.seal != "off" ? "on" : ""}" aria-pressed="${sit.seal != "off"}" title="Count the effects that need ${esc(ownSeal || sealN(FB.seal.v))}">${esc(ownSeal || "Seal")} on</button>
+      <button data-sseal="off" class="${sit.seal == "off" ? "on" : ""}" aria-pressed="${sit.seal == "off"}" title="The seal is only used for sealing: its effects don't count">Seal off</button></div>` : ""}
+    <label class="sx-opt"><span>HP</span><input type="number" id="ssHp" min="1" max="100" value="${hp}" aria-label="HP % during the fight">%</label>
+    ${sit.seal == "off" || sit.hp != null ? `<button class="linkbtn" id="ssReset">Use the planner's (${ownSeal ? esc(ownSeal) + ", " : ""}${own.hpPct}% HP)</button>` : ""}
+    ${FB.defIgnore ? `<span class="chip">Ignores DEF</span>` : ""}
+  </div>`;
+}
+function simResit(){ if (SIM.fromBuild?.src){ simLoadBuild(SIM.fromBuild.src); simRedraw(); } }
+
 function bindSimPanel(){
+  $$("[data-sseal]").forEach(b => b.onclick = () => { SIM.sit = Object.assign({}, SIM.sit, {seal: b.dataset.sseal}); simResit(); });
+  if ($("#ssHp")) $("#ssHp").onchange = e => { const v = Math.max(1, Math.min(100, Math.round(+e.target.value || 100))); SIM.sit = Object.assign({}, SIM.sit, {hp: v}); simResit(); };
+  if ($("#ssReset")) $("#ssReset").onclick = () => { SIM.sit = {}; simResit(); };
   $$(".sim-sec").forEach(d => d.ontoggle = () => { SIM.secs = Object.assign({}, SIM.secs, {[d.dataset.sec]: d.open}); saveSim(); });
   $$("#catSeg button").forEach(b => b.onclick = () => { SIM.cat = +b.dataset.c; if (SIM.fromBuild && SIM.cat != SIM.fromBuild.cat) SIM.useBuild = false; saveSim(); simRedraw(); });
   $$("[data-b]").forEach(inp => inp.oninput = () => {
@@ -383,6 +412,7 @@ function drawSimResults(){
   if ($("#toList2")) $("#toList2").onclick = toList;
   if ($("#useRot")) $("#useRot").onclick = () => { SIM.loadout = [...SIM.loadout.filter(id => SKBY[id]?.c != SIM.cat), ...rotIds.slice(0, SIM_SLOTS)]; saveSim(); redraw(); };
   if ($("#clearLoad")) $("#clearLoad").onclick = () => { SIM.loadout = SIM.loadout.filter(id => SKBY[id]?.c != SIM.cat); saveSim(); redraw(); };
+  $$("[data-rotv]").forEach(b => b.onclick = () => { SIM.rotView = b.dataset.rotv; saveSim(); redraw(); });
   $("#sq").oninput = e => { SIM.q = e.target.value; saveSim(); clearTimeout(drawSimResults.t); drawSimResults.t = setTimeout(() => { redraw(); const i = $("#sq"); i.focus({preventScroll: true}); i.setSelectionRange(i.value.length, i.value.length); }, 250); };
   $("#sougi").onchange = e => { SIM.ougi = +e.target.value; saveSim(); redraw(); };
   $("#selem").onchange = e => { SIM.elem = +e.target.value; saveSim(); redraw(); };
@@ -399,20 +429,27 @@ function drawSimResults(){
   if ($("#stepHit")) $("#stepHit").onchange = e => { SIM.stepHit = +e.target.value; saveSim(); redraw(); };
 }
 
-function rotationView(rot, colorOf){
+function rotationView(party, colorOf){
+  const solo = party.solo, two = party.share > 1, rot = two && SIM.rotView == "solo" ? solo : party;
   const col = s => s.filler ? "var(--faint)" : colorOf.get(s.sk.id) || "#777";
   const total = rot.timeline.reduce((a, x) => a + x.d, 0) || 1;
   const ticks = [0, .25, .5, .75, 1].map(f => `<span style="left:${f * 100}%">${fmtS(total * f)}</span>`).join("");
   const rows = rot.sks.slice().sort((a, b) => b.dmg - a.dmg);
   const share = s => s.dmg / Math.max(rot.dealt, 1) * 100;
+  const kt = r => r.time != null ? fmtS(r.time) : "> " + fmtS(r.limit);
+  const kpi = (r, id, label, tip) => two ? `<button class="sim-kpi sim-kpib ${rot === r ? "main" : ""}" data-rotv="${id}" aria-pressed="${rot === r}" title="${tip}. Click to see this fight below."><span>${label}</span><b>${kt(r)}</b></button>`
+    : `<div class="sim-kpi main"><span class="tip" title="${tip}">${label}</span><b>${kt(r)}</b></div>`;
+  const unused = rot.sks.filter(s => !s.filler && !s.casts).length;
   return `<div class="sim-kpis">
-      <div class="sim-kpi main"><span class="tip" title="Boss HP split between ${rot.share} player(s), each dealing your DPS">Kill time · party of ${rot.share}</span><b>${rot.time != null ? fmtS(rot.time) : "> " + fmtS(rot.limit)}</b></div>
-      ${rot.share > 1 ? `<div class="sim-kpi"><span class="tip" title="Only you hitting the full boss HP">Kill time · solo</span><b>${rot.solo.time != null ? fmtS(rot.solo.time) : "> " + fmtS(rot.solo.limit)}</b></div>` : ""}
+      ${kpi(party, "party", `Kill time · party of ${party.share}`, `Boss HP split between ${party.share} players, each dealing your DPS`)}
+      ${two ? kpi(solo, "solo", "Kill time · solo", "Only you hitting the full boss HP") : ""}
       <div class="sim-kpi"><span>Average DPS</span><b>${fmtM(rot.dps)}</b></div>
       <div class="sim-kpi ${rot.idle > 0.5 ? "warn" : ""}"><span class="tip" title="Time spent waiting because everything was on cooldown (pick a filler to use basic attacks instead)">Idle</span><b>${fmtS(rot.idle)}</b></div>
     </div>
     <div class="sim-tl"><div class="tl" role="img" aria-label="Fight timeline">${rot.timeline.slice(0, 400).map(x => `<i style="width:${(x.d / total * 100).toFixed(3)}%;background:${x.idle ? "transparent" : col(rot.sks.find(s => s.sk.id == x.sk.id) || {sk: x.sk})}" title="${x.idle ? "waiting" : esc(x.sk.n)} @ ${x.t.toFixed(1)}s"></i>`).join("")}</div>
       <div class="sim-ticks">${ticks}</div></div>
+    <div class="sx-sub">${two ? (rot === party ? `Party of ${party.share}: you deal 1/${party.share} of the boss HP (${fmtM(party.hp0)})` : `Solo: you deal all of the boss HP (${fmtM(solo.hp0)})`) : `Solo: you deal all of the boss HP (${fmtM(rot.hp0)})`}</div>
+    ${unused ? `<div class="sx-note">${unused} skill${unused > 1 ? "s were" : " was"} never cast: the boss died before ${unused > 1 ? "they were" : "it was"} needed${two && rot === party ? ". Open the solo fight to see the whole rotation" : ""}.</div>` : ""}
     <table class="sim-share"><thead><tr><th>Skill</th><th class="r">Casts</th><th>Share of damage</th><th class="r">Damage</th></tr></thead><tbody>
       ${rows.map(s => `<tr><td><i class="dot" style="background:${col(s)}"></i>${esc(s.sk.n)}${s.filler ? ` <span class="mute">(filler ≈)</span>` : ""}</td>
         <td class="r num">${s.filler ? fmtS(s.casts * s.r.castT) : s.casts + "×"}</td>

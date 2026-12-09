@@ -469,7 +469,7 @@ function bindBuild(r){
     try { await navigator.clipboard.writeText(txt); alert("Build copied to the clipboard. Send it to a friend and they can use Import."); } catch(e){ prompt("Copy this text:", txt); } });
   on("#bimport", "onclick", () => { const txt = prompt("Paste a build exported from OnigiriDex:"); if (!txt) return;
     try { BUILD = normalizeBuild(JSON.parse(decodeURIComponent(escape(atob(txt.trim().replace(/^ODX1:/, "")))))); UI.drawer = null; re(); } catch(e){ alert("That doesn't look like an OnigiriDex build."); } });
-  on("#bsim", "onclick", () => { applyBuildToSim(r); location.hash = "#/sim"; });
+  on("#bsim", "onclick", () => { SIM.sit = {}; simLoadBuild("\@@current"); location.hash = "#/sim"; });
 }
 
 // copy the computed build into the simulator settings (stats + the active weapon's skills as the rotation)
