@@ -110,12 +110,26 @@ function simPlayers(tg, b){
 }
 // expected damage of one cast: the server-order engine (validated in game, Dec 2026) with the Damage Lab options
 function calcSkill(sk, tg, b, capBuff){ return calcSkillServer(sk, tg, b, capBuff, typeof LAB != "undefined" ? LAB : null); }
+// Cast order: several policies are simulated and the fastest kill wins (a cap-buff ougi first, best damage per
+// second of animation, biggest hit, longest cooldown first, or never casting the cap-buff ougi).
+const ROT_POLICIES = ["cap", "dps", "dmg", "cd", "nocap"];
 function simulateRotation(ids, tg, b, limit=3600, share=1, calc=calcSkill){
+  const hasCap = ids.some(id => SKBY[id]?.dl);
+  let best = null;
+  for (const pol of ROT_POLICIES){
+    if ((pol == "cap" || pol == "nocap") && !hasCap) continue;
+    const r = simRotOnce(ids, tg, b, limit, share, calc, pol); if (!r) continue;
+    const better = !best || (r.time != null && (best.time == null || r.time < best.time - 1e-9)) || (r.time == null && best.time == null && r.dealt > best.dealt);
+    if (better) best = r;
+  }
+  return best;
+}
+function simRotOnce(ids, tg, b, limit, share, calc, pol){
   const always = capList(b), base = capBuffSum(always);
   const cache = new Map();
   const res = (sk, buff) => { const k = sk.id + ":" + buff; if (!cache.has(k)) cache.set(k, calc(sk, tg, b, buff)); return cache.get(k); };
   // seal skills (grant the "...の刻印" buff) only switch the weapon bonuses on: no damage or time unless asked
-  const sks = ids.map(id => SKBY[id]).filter(sk => sk && (!sk.seal || b.sealDmg)).map(sk => ({sk, r:res(sk, base), ready:0, casts:0, dmg:0}));
+  const sks = ids.map(id => SKBY[id]).filter(sk => sk && (!sk.seal || b.sealDmg) && !(pol == "nocap" && sk.dl)).map(sk => ({sk, r:res(sk, base), ready:0, casts:0, dmg:0}));
   if (!sks.length) return null;
   const until = new Map(); let buffTime = 0;           // ougi id -> buff end time (only ougi not already counted as always-on)
   const curBuff = t => base + [...until.entries()].reduce((a, [id, u]) => a + (t < u ? capBuffOf(id) : 0), 0);
@@ -141,7 +155,8 @@ function simulateRotation(ids, tg, b, limit=3600, share=1, calc=calcSkill){
     curT = t; const cb = curBuff(t);
     ready.forEach(s => s.cur = res(s.sk, cb));
     // a cap-buff ougi that is ready and not already active goes first
-    ready.sort((x, y) => (buffOff(y.sk) ? 1 : 0) - (buffOff(x.sk) ? 1 : 0) || y.cur.total / y.cur.castT - x.cur.total / x.cur.castT);
+    const score = s => pol == "dmg" ? s.cur.total : pol == "cd" ? s.cur.cd * 1e12 + s.cur.total : s.cur.total / s.cur.castT;
+    ready.sort((x, y) => (pol == "cap" ? (buffOff(y.sk) ? 1 : 0) - (buffOff(x.sk) ? 1 : 0) : 0) || score(y) - score(x));
     const s = ready[0], rr = s.cur;
     // ikzki's timing rules (Rotation DPS): a skill that follows another skill is chained, so its RT and CBT are cut in half
     // (only the very first cast of the fight is full); the cooldown starts at the skill start, or at CBT for combo skills
@@ -151,7 +166,7 @@ function simulateRotation(ids, tg, b, limit=3600, share=1, calc=calcSkill){
     if (s.sk.dl && !always.includes(s.sk.id)){ until.set(s.sk.id, t + s.sk.dl[1] / 1000); buffTime += s.sk.dl[1] / 1000; }
   }
   const all = fill && fill.casts ? [...sks, fill] : sks;
-  return {time: hp <= 0 ? t : null, dealt: hp0 - Math.max(hp, 0), hp0, share, idle, sks:all, timeline, limit, buffTime: Math.min(buffTime, t), hasBuff: sks.some(s => s.sk.dl), dps: (hp0 - Math.max(hp,0)) / Math.max(t, 0.001)};
+  return {pol, time: hp <= 0 ? t : null, dealt: hp0 - Math.max(hp, 0), hp0, share, idle, sks:all, timeline, limit, buffTime: Math.min(buffTime, t), hasBuff: sks.some(s => s.sk.dl), dps: (hp0 - Math.max(hp,0)) / Math.max(t, 0.001)};
 }
 
 // ---------------------------------------------------------------- server-order engine (Damage Lab)

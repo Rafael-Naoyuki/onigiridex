@@ -432,6 +432,8 @@ function drawSimResults(){
   if ($("#stepHit")) $("#stepHit").onchange = e => { SIM.stepHit = +e.target.value; saveSim(); redraw(); };
 }
 
+const ROT_POL_TEXT = {cap:"damage-limit ougi first, then the best damage per second", dps:"best damage per second of animation first", dmg:"biggest hit first",
+  cd:"longest cooldown first", nocap:"without the damage-limit ougi"};
 function rotationView(party, colorOf){
   const solo = party.solo, two = party.share > 1, rot = two && SIM.rotView == "solo" ? solo : party;
   const col = s => s.filler ? "var(--faint)" : colorOf.get(s.sk.id) || "#777";
@@ -459,5 +461,5 @@ function rotationView(party, colorOf){
         <td><div class="sharebar"><i style="width:${share(s).toFixed(1)}%;background:${col(s)}"></i></div><span class="num">${share(s).toFixed(0)}%</span></td>
         <td class="r num">${fmtM(s.dmg)}</td></tr>`).join("")}
     </tbody></table>
-    <div class="hint">${rot.hasBuff ? `Damage-limit ougi in the rotation is cast first and raises the cap for its duration (active ${fmtS(rot.buffTime)} of the fight). ` : ""}Greedy rotation: always casts the ready skill with the most damage per second of animation, basic combo while everything is on cooldown.</div>`;
+    <div class="hint">The fight is simulated with several cast orders and the fastest kill is shown (${esc(ROT_POL_TEXT[rot.pol] || "")}). Skill chain as in Rotation DPS: every skill after another skill takes half its RT and CBT; basic combos (cast only while everything is on cooldown) break the chain.${rot.hasBuff ? ` A damage-limit ougi raises the cap for its duration (active ${fmtS(rot.buffTime)} of the fight).` : ""}</div>`;
 }
