@@ -7,7 +7,7 @@ function viewItems(){
   const src = itemSources(S.party);
   // real items only: no placeholders left by old drop tables, no test items
   const real = i => ITEMS[i] && !/^Item \d+:\d+$/.test(ITEMS[i][0]) && !/^#\d+:\d+$/.test(ITEMS[i][0]) && !isTestItem(ITEMS[i]);
-  const known = i => src[i] || SHOP_SELL[i] || BOX_FROM[i] || RCP_MAKE[i] || MIRO_FROM[i];
+  const known = i => src[i] || SHOP_SELL[i] || BOX_FROM[i] || RCP_MAKE[i] || MIRO_FROM[i] || COMMON_FROM[i];
   const kinds = [...new Set(ITEMS.map((it, i) => real(i) ? it[2] : null).filter(k => k != null))].sort((a, b) => a - b);
   app.innerHTML = `${ph({title:"Items", sub:"Every item and how to get it: drops, crafting, shops and lucky boxes. Press Farm to find the best place to farm it."})}
   <div class="toolbar">
@@ -75,12 +75,19 @@ function mirokuRuns(list){
 }
 const miroRange = r => r.from == r.to ? `Lv ${r.from}` : r.to == 10 ? `Lv ${r.from}+` : `Lv ${r.from}–${r.to}`;
 
+// ---------------------------------------------------------------- drops shared by every monster (systemSetting commonDropItems)
+// Each kill rolls every item on its own: chance % x drop boost, x3 inside dungeons (stageEnemyModel).
+const COMMON_DROPS = D.commonDrops || null;
+const COMMON_FROM = {};
+if (COMMON_DROPS) for (const [it, p] of COMMON_DROPS.items) COMMON_FROM[it] = {field: p / 100, dun: Math.min(1, p * (COMMON_DROPS.dun || 1) / 100)};
+
 // short "how to get it" summary for any item
 function howToGet(i){
   const parts = [], b = bestAny(itemSources(S.party), i);
   if (b) parts.push(`drop ${pct(b.p)}${b.did ? ` <span class="mute">${esc(DUNBY[b.did].n)}</span>` : ""}`);
   const sh = (SHOP_SELL[i] || []).length; if (sh) parts.push(`<a href="#/item/${i}?tab=shops">${sh} shop${sh > 1 ? "s" : ""}</a>`);
   const bx = (BOX_FROM[i] || []).length; if (bx) parts.push(`<a href="#/item/${i}?tab=shops">${bx} box${bx > 1 ? "es" : ""}</a>`);
+  if (COMMON_FROM[i]) parts.push(`<a href="#/item/${i}">every monster ${pct(COMMON_FROM[i].dun)}</a>`);
   if (MIRO_FROM[i]) parts.push(`<a href="#/item/${i}?tab=shops">Miroku Lv ${MIRO_FROM[i][0].lv}+</a>`);
   if (typeof RCP_MAKE != "undefined" && RCP_MAKE[i]) parts.push(`<a href="#/item/${i}">craft</a>`);
   return parts.join(" · ") || `<span class="faint">event / quest / cash</span>`;
@@ -267,9 +274,10 @@ function viewItem(i, qs){
       </tbody></table></div>${groups.size > 250 ? `<div class="mute" style="margin-top:6px">Showing 250 of ${groups.size}.</div>` : ""}` : emptyState("No monster drops this", fdiff >= 0 ? "on this difficulty" : "")}`;
   }
   app.innerHTML = `${ph({k: esc(KIND[it[2]] || "Item"), icon: icon(it), title: `<span class="rk-${it[4]}"><span class="nm">${esc(it[0])}</span></span>`, jp: it[1],
-      chips: `${it[4] >= 0 ? `<span class="chip">Rank <b>${"CBAS"[it[4]]}</b></span>` : ""}${it[6] > 1 ? `<span class="chip">Req. Lv <b>${it[6]}</b></span>` : ""}${[[groups.size, "dungeon"], [fields.length, "field map"], [ranks.length, "clear reward"], [sells.length, "shop"], [fromBox.length, "box", "es"], [disFrom.length, "dissolution", "s"], [makes.length, "recipe"]].filter(([n]) => n).map(([n, w, pl]) => `<span class="chip"><b>${n}</b> ${w}${n > 1 ? (pl || "s") : ""}</span>`).join("")}${miro.length ? `<a class="chip" href="#/item/${i}?tab=shops">Miroku <b>Lv ${miro[0].lv}+</b></a>` : ""}${!(groups.size || fields.length || ranks.length || sells.length || fromBox.length || disFrom.length || makes.length || miro.length) ? `<span class="chip">no known source</span>` : ""}`,
+      chips: `${it[4] >= 0 ? `<span class="chip">Rank <b>${"CBAS"[it[4]]}</b></span>` : ""}${it[6] > 1 ? `<span class="chip">Req. Lv <b>${it[6]}</b></span>` : ""}${[[groups.size, "dungeon"], [fields.length, "field map"], [ranks.length, "clear reward"], [sells.length, "shop"], [fromBox.length, "box", "es"], [disFrom.length, "dissolution", "s"], [makes.length, "recipe"]].filter(([n]) => n).map(([n, w, pl]) => `<span class="chip"><b>${n}</b> ${w}${n > 1 ? (pl || "s") : ""}</span>`).join("")}${COMMON_FROM[i] ? `<span class="chip">Every monster <b>${pct(COMMON_FROM[i].dun)}</b></span>` : ""}${miro.length ? `<a class="chip" href="#/item/${i}?tab=shops">Miroku <b>Lv ${miro[0].lv}+</b></a>` : ""}${!(groups.size || fields.length || ranks.length || sells.length || fromBox.length || disFrom.length || makes.length || miro.length || COMMON_FROM[i]) ? `<span class="chip">no known source</span>` : ""}`,
       actions: `${src.length ? `${partySeg()}<button class="btn pri" id="farmThis">Open in Farm Finder</button>` : ""}${RCP_MAKE[i] ? `<button class="btn" id="planThis" title="Add to the Farm Planner">+ Farm Planner</button>` : ""}`})}
     ${it[7] && !/^[A-Za-z]+\[/.test(it[7]) ? `<div class="note" style="white-space:pre-line;margin:0 0 14px">${esc(it[7])}</div>` : ""}
+    ${COMMON_FROM[i] ? `<div class="note common-drop"><b>Drops from every monster.</b> Each kill has a ${pct(COMMON_FROM[i].dun)} chance in dungeons and ${pct(COMMON_FROM[i].field)} on field maps, on top of the drop tables below. Drop boosts raise it.</div>` : ""}
     ${modelOf(i) ? `<div class="item-top">${modelPanel(i)}<div>${itemStatsPanel(i)}</div></div>` : itemStatsPanel(i)}
     ${best.length ? `<h2 style="margin-top:0">Best places to farm <span class="count">one full clear · party of ${S.party}</span></h2>
       <div class="grid" style="grid-template-columns:repeat(auto-fill,minmax(250px,1fr));margin-bottom:6px">${best.map(r => { const p = 1 - r.per[0].none; const runs = p >= 1 ? 1 : Math.ceil(Math.log(0.1) / Math.log(1 - p));

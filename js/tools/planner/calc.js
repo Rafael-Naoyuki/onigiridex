@@ -232,6 +232,14 @@ function compute(build, DB){
   for (const o of equipOpts) if (o.t == "s" && o.if && hasHPSP(o.if) && checkCond(o.if, ctx)){
     if (o.g == 1) bonus2[o.s] += o.v|0; else { sec[o.s] += o.v|0; if (o.s == SS.ATK) add2Atk += o.v|0; }
   }
+  // LastStand (e.g. Void-Strike weapons): its options x floor(HP lost / hpPer), HP from the situation (server getHPPercent)
+  for (const o of equipOpts) if (o.t == "e" && o.p == "LastStand" && o.hpPer > 0 && checkCond(o.if, ctx)){
+    const hp = ctx.hpPct < 1 ? 1 : Math.floor(ctx.hpPct), steps = Math.floor((100 - hp) / o.hpPer);
+    if (steps > 0) for (const x of o.opts || []) if (x.t == "s" && checkCond(x.if, ctx)){
+      const v = (x.v|0) * steps;
+      if (x.g == 1) bonus2[x.s] += v; else { sec[x.s] += v; if (x.s == SS.ATK) add2Atk += v; }
+    }
+  }
   addAtk += add2Atk; sumAtk += bonus2[SS.ATK];
   for (let i = 0; i < N_SS; i++) sec[i] = T(F(sec[i] * F(F(bonus2[i] * F(0.01)) + 1.0)));
 

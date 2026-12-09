@@ -163,9 +163,10 @@ const SE_TEXT = {
   BackAttackLifeRecovery: o => `Restore ${o.recoveryRate}% of max HP on a back attack (doesn't stack)`,
   ReflectDamage: o => `Reflect ${o.reflectRate}% of damage taken (max ${fmtM(o.maxValue)})`,
   SlipDamageOver: o => `Lose ${o.isPercent ? o.damage + "% of max HP" : fmt(o.damage) + " HP"} every ${secs(o.INTERVAL || o.remainingIntervalTime || 1000)}${o.endure ? " (can't drop below 1 HP)" : ""}`,
-  LastStand: o => `Gets stronger for every ${o.hpPer}% of max HP lost`,
+  LastStand: o => { const m = Math.floor(99 / o.hpPer), l = (o.opts || []).filter(x => x.t == "s").map(x => `${SEC_NAMES[x.s] || "stat"} +${fmt(x.v)}${x.g == 1 ? "%" : ""}`);
+    return l.length ? `${l.join(", ")} for every ${o.hpPer}% of max HP lost (up to ×${m} at 1% HP)` : `Gets stronger for every ${o.hpPer}% of max HP lost`; },
+  SimpleStateOver: o => o.key == 24 ? `Ignores enemy defense` : `Special state #${o.key}`,
   Undead: () => `Survives a fatal blow`,
-  SimpleStateOver: o => `Special state #${o.key}`,
   // the game turns each of these into a timed buff on every Just Guard; guarding again resets the timer (no stacking)
   JustGuardSuccess: o => o.opts?.length
     ? `<span class="tip" title="Each Perfect Block (Just Guard) gives this buff for ${secs(o.errorTime)}. Guarding again resets the timer; it doesn't stack.">On Perfect Block (${secs(o.errorTime)})</span>: ${o.opts.map(x => optText(x)).join(" · ")}`

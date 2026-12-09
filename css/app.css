@@ -1296,3 +1296,4 @@ a.eid{text-decoration:none}a.eid:hover{color:var(--accent2,var(--gold));text-dec
 .miro-cat .wrap{max-height:560px;overflow:auto}
 #mq{margin-left:auto;width:200px}
 @media (max-width:560px){#mq{width:100%;margin-left:0}.miro-grid{grid-template-columns:1fr}}
+.note.common-drop{margin:0 0 14px;color:var(--ink);border-style:solid}
