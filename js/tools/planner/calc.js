@@ -269,17 +269,19 @@ function compute(build, DB){
     }
   }
   // ---- special effects (state errors granted by equipment)
-  let extraDmgLimit = 0; const onHit = [], effects = [];
+  let extraDmgLimit = 0, defIgnore = false; const onHit = [], effects = [];
   for (const o of equipOpts){
     if (o.t != "e" || !checkCond(o.if, ctx)) continue;
     if (o.p == "ExtraDamageLimit") extraDmgLimit += o.extraDmgLimit || 0;
-    else if (BDA_KIND[o.p]) onHit.push({k:BDA_KIND[o.p], attr:o.attributeType != null ? o.attributeType : o.type, proc:o.proc || 0, rate:o.rate, limit:o.limitValue != null ? o.limitValue : o.limit});
+    else if (BDA_KIND[o.p]) onHit.push({k:BDA_KIND[o.p], attr:o.attributeType != null ? o.attributeType : o.type, proc:o.proc || 0, rate:o.rate, limit:o.limitValue != null ? o.limitValue : o.limit,
+      procUp:o.procUp || 0, procDown:o.procDown || 0, procPer:o.procPer || 1});
+    else if (o.p == "SimpleStateOver" && o.key == 24) defIgnore = true;   // SimpleErrorType.DEFENSE_IGNORE: target P/M DEF = 0
     effects.push(o);
   }
   return {
     lv, pers:P, total, alloc, persBase, statusBonus, spent, ptsTotal, ptsLeft: ptsTotal - spent, overStat,
     sec, raw, minAtk, maxAtk, atk: sec[SS.ATK], watk, wp, wpLimit, cat, weapon:wsel,
-    capacity, used, slots, resDef, active, skillPow, extraDmgLimit, onHit, effects, dexCrit: dexCritBonus(dex), equipOpts, ctx
+    capacity, used, slots, resDef, active, skillPow, extraDmgLimit, defIgnore, onHit, effects, dexCrit: dexCritBonus(dex), equipOpts, ctx
   };
 }
 

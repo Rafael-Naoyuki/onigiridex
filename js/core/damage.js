@@ -173,7 +173,7 @@ function bdaCalc(FB, d, crit, decay, rear){
   for (const k of BDA_ORDER){
     const base = tot; let add = 0;
     for (const h of FB.onHit){ if ((h.k || "hit") != k) continue;
-      const on = k == "crit" ? crit : k == "back" ? !!rear : true, p = k == "crit" ? 1 : h.proc / 100;
+      const on = k == "crit" ? crit : k == "back" ? !!rear : true, p = k == "crit" ? 1 : bdaProc(h, FB.hpPct) / 100;
       let full = Math.min(Math.max(base * h.rate * 0.01 * h.value, 100), h.limit), raw = full;
       if (dec) full = decayDamage(full, dec);
       const avg = on ? p * full : 0; add += avg;
@@ -182,6 +182,13 @@ function bdaCalc(FB, d, crit, decay, rear){
     tot += add;
   }
   return {d:tot, add:tot - d, lines};
+}
+// chance % of one BDA effect at the build's HP (server: lost = 100 - int(hp%), min 1% hp; steps of procPer)
+function bdaProc(h, hpPct){
+  const k = h.k || "hit"; if (k != "up" && k != "down") return Math.min(100, Math.max(0, h.proc));
+  let hp = hpPct == null ? 100 : +hpPct; hp = hp < 1 ? 1 : Math.floor(hp);
+  const steps = Math.floor((100 - hp) / (h.procPer || 1));
+  return Math.min(100, Math.max(0, k == "up" ? h.proc + (h.procUp || 0) * steps : h.proc - (h.procDown || 0) * steps));
 }
 // atk samples across the roll: the curve is not linear (attenuation, decay, cap), so average real rolls
 function labAtkSamples(lo, hi, mode){
@@ -214,6 +221,7 @@ function calcSkillServer(sk, tg, b, capBuff, L){
   const hiAtk = FB && FB.maxAtk ? FB.maxAtk : +b.atk || 0, loAtk = FB && FB.minAtk ? FB.minAtk : hiAtk;
   const samples = labAtkSamples(loAtk, hiAtk, L.atkMode || "avg");
   const decay = L.decay !== false ? tg.decay : null;
+  const tdef = FB && FB.defIgnore ? 0 : tg.def;   // DEFENSE_IGNORE from gear (stageCharaModel: pDef = mDef = 0)
   const wc = tg.wcut ? (tg.wcut[Math.min(L.phase || 0, tg.wcut.length - 1)] || [])[sk.c] || 0 : 0;
   const after = d => {                  // decay -> weapon cut -> covenant -> cap
     const pre = d;
@@ -231,8 +239,8 @@ function calcSkillServer(sk, tg, b, capBuff, L){
     for (const s of samples){
       const a = cutAttack(s, tg.atkCut||0, tg.mhc||0, sk.mh ?? 50, i);
       const ac = cutAttack(s + dexCrit, tg.atkCut||0, tg.mhc||0, sk.mh ?? 50, i);
-      const n0 = Math.floor(Math.floor(a * atten(a, tg.def)) * hr * power * mix * rateN);
-      const c0 = Math.floor(Math.floor(ac * atten(ac, tg.def)) * hr * power * mix * rateC);
+      const n0 = Math.floor(Math.floor(a * atten(a, tdef)) * hr * power * mix * rateN);
+      const c0 = Math.floor(Math.floor(ac * atten(ac, tdef)) * hr * power * mix * rateC);
       const N = after(n0), C = after(c0);
       nc += N.d; cr += C.d; rawN += n0; rawC += c0;
       lost += (1 - cri) * N.lostDecay + cri * C.lostDecay;

@@ -20,8 +20,9 @@ function labSteps(sk, tg, b, r, hitIdx, atkRoll, crit){
   const a = cutAttack(atkRoll + dexCrit, tg.atkCut||0, tg.mhc||0, sk.mh ?? 50, hitIdx);
   st.push(["ATK roll", fmt(Math.round(atkRoll + dexCrit)), dexCrit ? `includes +${fmt(dexCrit)} DEX crit bonus` : "min–max roll of the weapon"]);
   st.push(["After ATK cut / multi-hit cut", fmt(Math.round(a)), hitIdx ? `hit #${hitIdx + 1}: multi-hit cut ${tg.mhc||0}%` : `ATK cut ${fmt(tg.atkCut||0)}`]);
-  const att = atten(a, tg.def), d1 = Math.floor(a * att);
-  st.push(["× defense attenuation", fmt(d1), `×${att.toFixed(3)} vs DEF ${fmt(tg.def)}`]);
+  const tdef = FB && FB.defIgnore ? 0 : tg.def;
+  const att = atten(a, tdef), d1 = Math.floor(a * att);
+  st.push(["× defense attenuation", fmt(d1), FB && FB.defIgnore ? `×${att.toFixed(3)} · your gear ignores defense (DEF ${fmt(tg.def)} → 0)` : `×${att.toFixed(3)} vs DEF ${fmt(tg.def)}`]);
   const d2 = d1 * hr * r.power;
   st.push(["× skill power × hit rate", fmt(Math.round(d2)), `×${(r.power).toFixed(2)} × ${hr}`]);
   const d3 = d2 * r.mix;
@@ -45,11 +46,11 @@ function labSteps(sk, tg, b, r, hitIdx, atkRoll, crit){
     st.push(["Bonus damage (BDA)", fmt(Math.round(d9)), "Covenant monsters ignore bonus damage"]);
   } else {
     if (!nodes) st.push(["Bonus damage (BDA)", fmt(Math.round(d9)), FB ? "no bonus damage on the linked gear" : "link a build in step 2 to read the bonus damage of your gear"]);
-    const KL = {crit:"on crit", hit:"on hit", up:"on hit, more at low HP", down:"on hit, less at low HP", back:"from behind"};
+    const KL = {crit:"on crit", hit:"on hit", up:"on hit (low HP)", down:"on hit (high HP)", back:"from behind"};
     const res = bdaCalc(FB, d8, crit, decay, +LAB.rear);
     for (const x of res.lines){
       const h = x.h; d9 += x.avg;
-      const chance = x.k == "crit" ? (crit ? "every crit" : "crits only") : x.k == "back" && !x.on ? "only from behind (set Rear %)" : `${h.proc}% chance${x.k == "up" || x.k == "down" ? " at full HP" : ""}`;
+      const chance = x.k == "crit" ? (crit ? "every crit" : "crits only") : x.k == "back" && !x.on ? "only from behind (set Rear %)" : `${Math.round(x.p * 100)}% chance${x.k == "up" || x.k == "down" ? ` at ${FB.hpPct == null ? 100 : FB.hpPct}% HP` : ""}`;
       st.push([`+ BDA ${(ATTRS[h.attr] || ["element"])[0]} ${KL[x.k]}`, fmt(Math.round(d9)),
         `${chance} × ${fmt(Math.round(x.full))} = +${fmt(Math.round(x.avg))} on average · min(${fmt(Math.round(x.base))} × ${h.rate}% × ${fmt(h.value)} element, ${fmtM(h.limit)} limit)${x.raw >= h.limit ? " → at the limit" : ""}${x.full < x.raw ? ` · decay −${fmtM(x.raw - x.full)}` : ""}`]);
     }
