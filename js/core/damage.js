@@ -124,7 +124,7 @@ function simulateRotation(ids, tg, b, limit=3600, share=1, calc=calcSkill){
   const fsk = simFiller(b), fr = fsk ? calc(fsk, tg, b) : null;
   const fill = fsk && fr.total > 0 ? {sk:fsk, r:fr, casts:0, dmg:0, filler:true} : null;
   const hp0 = tg.hp / share;
-  let t = 0, hp = hp0, idle = 0; const timeline = [];
+  let t = 0, hp = hp0, idle = 0, chained = false; const timeline = [];
   while (hp > 0 && t < limit){
     const ready = sks.filter(s => s.ready <= t + 1e-9 && s.r.total > 0);
     if (!ready.length){
@@ -136,15 +136,18 @@ function simulateRotation(ids, tg, b, limit=3600, share=1, calc=calcSkill){
         fill.dmg += rate * d; fill.casts += d / fill.r.castT; hp -= rate * d;
         timeline.push({sk:fill.sk, t, d}); t = next; continue;
       }
-      idle += next - t; timeline.push({idle:true, t, d:next - t}); t = next; continue;
+      idle += next - t; timeline.push({idle:true, t, d:next - t}); t = next; chained = false; continue;
     }
     curT = t; const cb = curBuff(t);
     ready.forEach(s => s.cur = res(s.sk, cb));
     // a cap-buff ougi that is ready and not already active goes first
     ready.sort((x, y) => (buffOff(y.sk) ? 1 : 0) - (buffOff(x.sk) ? 1 : 0) || y.cur.total / y.cur.castT - x.cur.total / x.cur.castT);
     const s = ready[0], rr = s.cur;
-    s.ready = t + rr.cd; s.casts++; s.dmg += Math.min(rr.total, hp); hp -= rr.total;
-    timeline.push({sk:s.sk, t, d:rr.castT, buffed: cb > base}); t += rr.castT;
+    // ikzki's timing rules (Rotation DPS): a skill that follows another skill is chained, so its RT and CBT are cut in half
+    // (only the very first cast of the fight is full); the cooldown starts at the skill start, or at CBT for combo skills
+    const ch = chained ? 0.5 : 1, cbt = (s.sk.x?.rot?.cbt || 0) * ch, dt = rr.castT * ch;
+    s.ready = t + cbt + rr.cd; s.casts++; s.dmg += Math.min(rr.total, hp); hp -= rr.total;
+    timeline.push({sk:s.sk, t, d:dt, buffed: cb > base}); t += dt; chained = true;
     if (s.sk.dl && !always.includes(s.sk.id)){ until.set(s.sk.id, t + s.sk.dl[1] / 1000); buffTime += s.sk.dl[1] / 1000; }
   }
   const all = fill && fill.casts ? [...sks, fill] : sks;
