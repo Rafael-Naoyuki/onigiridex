@@ -134,7 +134,7 @@ function simulateRotation(ids, tg, b, limit=3600, share=1, calc=calcSkill){
         const d = next - t, rate = fill.r.total / fill.r.castT;
         if (rate * d >= hp){ const dt = hp / rate; fill.dmg += hp; fill.casts += dt / fill.r.castT; timeline.push({sk:fill.sk, t, d:dt}); t += dt; hp = 0; break; }
         fill.dmg += rate * d; fill.casts += d / fill.r.castT; hp -= rate * d;
-        timeline.push({sk:fill.sk, t, d}); t = next; continue;
+        timeline.push({sk:fill.sk, t, d}); t = next; chained = false; continue;   // basic combos don't skill chain (ikzki)
       }
       idle += next - t; timeline.push({idle:true, t, d:next - t}); t = next; chained = false; continue;
     }
