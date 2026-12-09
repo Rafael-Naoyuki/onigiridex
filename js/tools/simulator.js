@@ -461,5 +461,5 @@ function rotationView(party, colorOf){
         <td><div class="sharebar"><i style="width:${share(s).toFixed(1)}%;background:${col(s)}"></i></div><span class="num">${share(s).toFixed(0)}%</span></td>
         <td class="r num">${fmtM(s.dmg)}</td></tr>`).join("")}
     </tbody></table>
-    <div class="hint">The fight is simulated with several cast orders and the fastest kill is shown (${esc(ROT_POL_TEXT[rot.pol] || "")}). Skill chain as in Rotation DPS: every skill after another skill takes half its RT and CBT; basic combos (cast only while everything is on cooldown) break the chain.${rot.hasBuff ? ` A damage-limit ougi raises the cap for its duration (active ${fmtS(rot.buffTime)} of the fight).` : ""}</div>`;
+    <div class="hint">The fight is simulated with several cast orders and the fastest kill is shown (${esc(ROT_POL_TEXT[rot.pol] || "")}). Timing as in Rotation DPS: the next action starts after a skill's RT, and its damage lands over its T. Skill chain: every skill after another skill takes half its RT, T and CBT; the first cast of the fight is full, and basic combos (cast only while everything is on cooldown) break the chain. The kill time is when the landed damage reaches the boss HP.${rot.hasBuff ? ` A damage-limit ougi raises the cap for its duration (active ${fmtS(rot.buffTime)} of the fight).` : ""}</div>`;
 }

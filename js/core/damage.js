@@ -138,17 +138,27 @@ function simRotOnce(ids, tg, b, limit, share, calc, pol){
   const fsk = simFiller(b), fr = fsk ? calc(fsk, tg, b) : null;
   const fill = fsk && fr.total > 0 ? {sk:fsk, r:fr, casts:0, dmg:0, filler:true} : null;
   const hp0 = tg.hp / share;
-  let t = 0, hp = hp0, idle = 0, chained = false; const timeline = [];
-  while (hp > 0 && t < limit){
+  // Timing follows ikzki's Rotation DPS rules: RT = when the next action can start, T = how long the skill's damage
+  // keeps landing (spread evenly over T). Skill chain: every skill after another skill takes half RT, T and CBT; only
+  // the very first cast of the fight (and the first after a pause or basic combo) is full. Basic combos don't chain.
+  const ev = [];   // damage events {s: start, d: duration, v: damage, o: owner}
+  const landed = x => { let a = 0; for (const e of ev) a += e.d > 0 ? e.v * Math.min(1, Math.max(0, (x - e.s) / e.d)) : (x >= e.s ? e.v : 0); return a; };
+  let t = 0, idle = 0, chained = false, sched = 0, done = 0, act = []; const timeline = [];
+  const landedNow = x => {   // same as landed() for a time that only moves forward (finished events are summed once)
+    act = act.filter(e => { if (e.s + e.d <= x){ done += e.v; return false; } return true; });
+    return done + act.reduce((a, e) => a + (e.d > 0 ? e.v * Math.min(1, Math.max(0, (x - e.s) / e.d)) : (x >= e.s ? e.v : 0)), 0);
+  };
+  const push = e => { ev.push(e); act.push(e); };
+  while (t < limit && landedNow(t) < hp0){
     const ready = sks.filter(s => s.ready <= t + 1e-9 && s.r.total > 0);
     if (!ready.length){
       const next = Math.min(...sks.filter(s => s.r.total > 0).map(s => s.ready));
       if (!isFinite(next)) break;
+      if (sched >= hp0){ t = Math.max(t, Math.max(...ev.map(e => e.s + e.d))); break; }   // enough damage already on the way
       if (fill){ // basic attacks until the next skill comes back (damage pro-rated by time)
-        const d = next - t, rate = fill.r.total / fill.r.castT;
-        if (rate * d >= hp){ const dt = hp / rate; fill.dmg += hp; fill.casts += dt / fill.r.castT; timeline.push({sk:fill.sk, t, d:dt}); t += dt; hp = 0; break; }
-        fill.dmg += rate * d; fill.casts += d / fill.r.castT; hp -= rate * d;
-        timeline.push({sk:fill.sk, t, d}); t = next; chained = false; continue;   // basic combos don't skill chain (ikzki)
+        const d = next - t, v = fill.r.total / fill.r.castT * d;
+        push({s:t, d, v, o:fill}); sched += v; fill.casts += d / fill.r.castT;
+        timeline.push({sk:fill.sk, t, d}); t = next; chained = false; continue;
       }
       idle += next - t; timeline.push({idle:true, t, d:next - t}); t = next; chained = false; continue;
     }
@@ -158,15 +168,26 @@ function simRotOnce(ids, tg, b, limit, share, calc, pol){
     const score = s => pol == "dmg" ? s.cur.total : pol == "cd" ? s.cur.cd * 1e12 + s.cur.total : s.cur.total / s.cur.castT;
     ready.sort((x, y) => (pol == "cap" ? (buffOff(y.sk) ? 1 : 0) - (buffOff(x.sk) ? 1 : 0) : 0) || score(y) - score(x));
     const s = ready[0], rr = s.cur;
-    // ikzki's timing rules (Rotation DPS): a skill that follows another skill is chained, so its RT and CBT are cut in half
-    // (only the very first cast of the fight is full); the cooldown starts at the skill start, or at CBT for combo skills
     const ch = chained ? 0.5 : 1, cbt = (s.sk.x?.rot?.cbt || 0) * ch, dt = rr.castT * ch;
-    s.ready = t + cbt + rr.cd; s.casts++; s.dmg += Math.min(rr.total, hp); hp -= rr.total;
+    const T = Math.max(s.sk.x?.rot?.t || s.sk.x?.time || rr.castT, rr.castT) * ch;
+    s.ready = t + cbt + rr.cd; s.casts++;
+    push({s:t, d:T, v:rr.total, o:s}); sched += rr.total;
     timeline.push({sk:s.sk, t, d:dt, buffed: cb > base}); t += dt; chained = true;
     if (s.sk.dl && !always.includes(s.sk.id)){ until.set(s.sk.id, t + s.sk.dl[1] / 1000); buffTime += s.sk.dl[1] / 1000; }
   }
+  // exact kill time: landed() is piecewise linear, so solve inside the segment where it crosses the boss HP
+  let kill = null;
+  if (landed(Math.max(t, ...ev.map(e => e.s + e.d))) >= hp0 - 1e-6){
+    const pts = [...new Set(ev.flatMap(e => [e.s, e.s + e.d]))].sort((a, b) => a - b);
+    let prev = 0, lp = 0;
+    for (const x of pts){ const lx = landed(x); if (lx >= hp0 - 1e-6){ kill = lx > lp ? prev + (x - prev) * (hp0 - lp) / (lx - lp) : x; break; } prev = x; lp = lx; }
+  }
+  const end = kill != null ? kill : t;
+  for (const e of ev) e.o.dmg += e.d > 0 ? e.v * Math.min(1, Math.max(0, (end - e.s) / e.d)) : (end >= e.s ? e.v : 0);
+  const dealt = Math.min(hp0, landed(end));
+  const tl = timeline.filter(x => x.t < end - 1e-9).map(x => x.t + x.d > end ? Object.assign({}, x, {d: end - x.t}) : x);
   const all = fill && fill.casts ? [...sks, fill] : sks;
-  return {pol, time: hp <= 0 ? t : null, dealt: hp0 - Math.max(hp, 0), hp0, share, idle, sks:all, timeline, limit, buffTime: Math.min(buffTime, t), hasBuff: sks.some(s => s.sk.dl), dps: (hp0 - Math.max(hp,0)) / Math.max(t, 0.001)};
+  return {pol, time: kill, dealt, hp0, share, idle, sks:all, timeline:tl, limit, buffTime: Math.min(buffTime, end), hasBuff: sks.some(s => s.sk.dl), dps: dealt / Math.max(end, 0.001)};
 }
 
 // ---------------------------------------------------------------- server-order engine (Damage Lab)
