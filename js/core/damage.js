@@ -114,7 +114,8 @@ function simulateRotation(ids, tg, b, limit=3600, share=1, calc=calcSkill){
   const always = capList(b), base = capBuffSum(always);
   const cache = new Map();
   const res = (sk, buff) => { const k = sk.id + ":" + buff; if (!cache.has(k)) cache.set(k, calc(sk, tg, b, buff)); return cache.get(k); };
-  const sks = ids.map(id => SKBY[id]).filter(Boolean).map(sk => ({sk, r:res(sk, base), ready:0, casts:0, dmg:0}));
+  // seal skills (grant the "...の刻印" buff) only switch the weapon bonuses on: no damage or time unless asked
+  const sks = ids.map(id => SKBY[id]).filter(sk => sk && (!sk.seal || b.sealDmg)).map(sk => ({sk, r:res(sk, base), ready:0, casts:0, dmg:0}));
   if (!sks.length) return null;
   const until = new Map(); let buffTime = 0;           // ougi id -> buff end time (only ougi not already counted as always-on)
   const curBuff = t => base + [...until.entries()].reduce((a, [id, u]) => a + (t < u ? capBuffOf(id) : 0), 0);

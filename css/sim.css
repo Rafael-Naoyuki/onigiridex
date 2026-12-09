@@ -201,3 +201,6 @@
 .sx-sit .sx-opt input{width:64px}
 .sim-kpib{font:inherit;color:inherit;text-align:left;cursor:pointer}
 .sim-kpib:not(.main):hover{border-color:var(--line2)}
+.sx-note.sx-sealnote{display:flex;flex-wrap:wrap;align-items:center;gap:6px 16px}
+.sx-note.sx-sealnote>span{border:0;padding:0;margin:0;background:none}
+.sx-sealnote .sx-chk{display:inline-flex;gap:6px;align-items:center;white-space:nowrap}

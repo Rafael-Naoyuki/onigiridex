@@ -339,7 +339,7 @@ function drawSimResults(){
   const sortTh = (k, label, tip, cls = "r") => `<th class="${cls} s" data-s="${k}" aria-sort="${SIM.sort == k ? "descending" : "none"}">${tip ? `<span class="tip" title="${tip}">${label}</span>` : label}</th>`;
 
   // one hit, step by step (default: the first skill of the rotation, else the best of the list)
-  const stepPool = loadout.length ? loadout.map(id => SKBY[id]) : list.slice(0, 30).map(x => x.sk);
+  const stepPool = loadout.length ? loadout.map(id => SKBY[id]).sort((a, b) => (a.seal ? 1 : 0) - (b.seal ? 1 : 0)) : list.slice(0, 30).map(x => x.sk);
   const stepSk = stepPool.find(s => s.id == SIM.stepSel) || stepPool[0];
   let steps = "";
   if (stepSk){
@@ -367,8 +367,10 @@ function drawSimResults(){
     ${simOptions(tg)}
     ${loadout.length ? `<div class="sx-sub">Your rotation <span class="mute">${loadout.length}/${SIM_SLOTS}</span></div>
       <div class="sim-slots" aria-label="Skills in the rotation">${loadout.map((id, i) => { const sk = SKBY[id];
-      return `<button class="sim-slot on" data-unpick="${id}" style="--c:${colorOf.get(id)}" title="Remove ${esc(sk.n)}"><i>${i + 1}</i><span>${esc(sk.n.replace(/^Ougi /, ""))}</span>${sk.o ? `<em>OUGI</em>` : ""}<b aria-hidden="true">✕</b></button>`; }).join("")}
-      ${full ? "" : `<button class="sim-slot add" id="toList"><i>+</i><span class="mute">Add a skill</span></button>`}</div>` : ""}
+      return `<button class="sim-slot on" data-unpick="${id}" style="--c:${colorOf.get(id)}" title="Remove ${esc(sk.n)}"><i>${i + 1}</i><span>${esc(sk.n.replace(/^Ougi /, ""))}</span>${sk.seal ? `<em>SEAL</em>` : sk.o ? `<em>OUGI</em>` : ""}<b aria-hidden="true">✕</b></button>`; }).join("")}
+      ${full ? "" : `<button class="sim-slot add" id="toList"><i>+</i><span class="mute">Add a skill</span></button>`}</div>
+      ${loadout.some(id => SKBY[id]?.seal) ? `<div class="sx-note sx-sealnote"><span>Seal skills switch the weapon bonuses on. They are not part of the damage rotation.</span>
+        <label class="sx-chk"><input type="checkbox" id="sealDmg" ${SIM.sealDmg ? "checked" : ""}> Count them as damage skills</label></div>` : ""}` : ""}
     ${rot ? rotationView(rot, colorOf) : `<div class="sim-empty">Add the skills you have on your weapon (up to ${SIM_SLOTS}) to see the kill time against ${esc(tg.name)}.
       <div class="sim-btns sx-center"><button class="btn pri" id="toList2">Add skills</button>${rotIds.length ? `<button class="btn" id="useRot">Use my Rotation DPS rotation (${rotIds.length})</button>` : ""}</div></div>`}
   </section>
@@ -412,6 +414,7 @@ function drawSimResults(){
   if ($("#toList2")) $("#toList2").onclick = toList;
   if ($("#useRot")) $("#useRot").onclick = () => { SIM.loadout = [...SIM.loadout.filter(id => SKBY[id]?.c != SIM.cat), ...rotIds.slice(0, SIM_SLOTS)]; saveSim(); redraw(); };
   if ($("#clearLoad")) $("#clearLoad").onclick = () => { SIM.loadout = SIM.loadout.filter(id => SKBY[id]?.c != SIM.cat); saveSim(); redraw(); };
+  if ($("#sealDmg")) $("#sealDmg").onchange = e => { SIM.sealDmg = e.target.checked; saveSim(); redraw(); };
   $$("[data-rotv]").forEach(b => b.onclick = () => { SIM.rotView = b.dataset.rotv; saveSim(); redraw(); });
   $("#sq").oninput = e => { SIM.q = e.target.value; saveSim(); clearTimeout(drawSimResults.t); drawSimResults.t = setTimeout(() => { redraw(); const i = $("#sq"); i.focus({preventScroll: true}); i.setSelectionRange(i.value.length, i.value.length); }, 250); };
   $("#sougi").onchange = e => { SIM.ougi = +e.target.value; saveSim(); redraw(); };
