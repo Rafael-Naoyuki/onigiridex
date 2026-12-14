@@ -60,3 +60,4 @@
 .pt-mini:hover b{color:var(--accent);text-decoration:underline}
 .pt-img.mini{height:34px;width:34px;flex:none;border-radius:8px;align-items:flex-start}
 .pt-img.mini img{max-width:none;max-height:none;height:340%;object-position:top}
+.chip.pt-dp{border-color:color-mix(in srgb,var(--gold) 55%,transparent);color:var(--gold)}

@@ -28,8 +28,11 @@ function ptVariant(v, p){
 }
 // what players confirmed where the game text is wrong
 const PT_HOW = {"0:20": "Obtained from a shop and a quest.", "0:22": "Obtained from a shop and a quest."};
-const ptInTab = (p, tab) => p.t == tab.t && (p.dp != null) == !!tab.dp;
-const ptTabOf = p => PT_TABS.find(x => ptInTab(p, x));
+// the Partners tab lists everyone, Divine Possession deities included (group filter "Possessions"); their own tab lists only them
+const ptInTab = (p, tab) => p.t == tab.t && (!tab.dp || p.dp != null);
+const ptTabOf = p => PT_TABS.find(x => x.t == p.t && !!x.dp == (p.dp != null));
+const PT_DP_GROUP = PT_GROUPS.length;   // group filter value for "Possessions"
+const ptGroupOk = (p, g) => g < 0 || (g == PT_DP_GROUP ? p.dp != null : p.dp == null && p.g == g);
 const ptCount = tab => PARTNERS.filter(p => ptInTab(p, tab)).length;
 // card text: intro lines, then one block per awakening level
 function ptAwaken(text){
@@ -46,7 +49,7 @@ function ptAwaken(text){
 }
 const ptBadges = p => [
   PT_RANKS[p.rk] && p.t < 3 && !(p.t == 0 && p.g == 0) ? `<span class="pt-rk rk${p.rk}">${PT_RANKS[p.rk]}</span>` : "",
-  p.t == 0 && PT_GROUPS[p.g] ? `<span class="chip">${PT_GROUPS[p.g][0]}</span>` : "",
+  p.t == 0 && p.dp != null ? `<span class="chip pt-dp" title="Divine Possession">Possession</span>` : p.t == 0 && PT_GROUPS[p.g] ? `<span class="chip">${PT_GROUPS[p.g][0]}</span>` : "",
   p.t == 2 && p.mc?.length ? `<span class="chip">${p.mc.map(c => esc(CATS[c] || "?")).join(" / ")}</span>` : "",
   p.t == 3 && p.v?.length > 1 ? `<span class="chip">${p.v.length} variants</span>` : "",
 ].join("");
@@ -59,14 +62,14 @@ function viewPartners(tabId){
   <nav class="tabs pt-tabs">${PT_TABS.map(t => `<a href="#/partners/${t.id}" class="${t.id == tab.id ? "on" : ""}">${t.label}<span class="n">${ptCount(t)}</span></a>`).join("")}</nav>
   <div class="toolbar">
     <input type="text" id="ptq" placeholder="Search ${tab.label.toLowerCase()}…" aria-label="Search ${tab.label.toLowerCase()}" value="${esc(st.q)}">
-    ${tab.t == 0 && !tab.dp ? `<div class="seg" id="ptg" role="group" aria-label="Group"><button data-v="-1" class="${st.g == -1 ? "on" : ""}">All</button>${PT_GROUPS.map(([n, tip], i) => `<button data-v="${i}" title="${tip}" class="${st.g == i ? "on" : ""}">${n}</button>`).join("")}</div>` : ""}
+    ${tab.t == 0 && !tab.dp ? `<div class="seg" id="ptg" role="group" aria-label="Group"><button data-v="-1" class="${st.g == -1 ? "on" : ""}">All</button>${PT_GROUPS.map(([n, tip], i) => `<button data-v="${i}" title="${tip}" class="${st.g == i ? "on" : ""}">${n}</button>`).join("")}<button data-v="${PT_DP_GROUP}" title="Divine Possession deities (鬼神降ろし)" class="${st.g == PT_DP_GROUP ? "on" : ""}">Possessions</button></div>` : ""}
     ${tab.t < 3 ? `<div class="seg" id="ptr" role="group" aria-label="Rank"><button data-v="0" class="${!st.rk ? "on" : ""}">Any rank</button><button data-v="1" class="${st.rk == 1 ? "on" : ""}">Platinum</button><button data-v="2" class="${st.rk == 2 ? "on" : ""}">Gold</button></div>` : ""}
     <span class="sp"></span><span class="mute" id="ptn"></span>
   </div>
   <div class="pt-grid" id="ptgrid"></div>`;
   const draw = () => {
     const q = searchNorm(st.q);
-    const list = PARTNERS.filter(p => ptInTab(p, tab) && (tab.t != 0 || tab.dp || st.g < 0 || p.g == st.g) && (tab.t == 3 || !st.rk || p.rk == st.rk)
+    const list = PARTNERS.filter(p => ptInTab(p, tab) && (tab.t != 0 || tab.dp || ptGroupOk(p, st.g)) && (tab.t == 3 || !st.rk || p.rk == st.rk)
       && (!q || searchNorm(p.n + " " + p.j).includes(q)));
     $("#ptn").textContent = `${list.length} of ${ptCount(tab)}`;
     $("#ptgrid").innerHTML = list.map(p => `<a class="pt-card" href="#/partner/${p.t}/${p.id}">${ptPortrait(p)}
