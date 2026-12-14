@@ -13,6 +13,7 @@ function viewFarm(){
       <label style="display:flex;gap:6px;align-items:center">My level <input type="number" id="fmax" min="1" max="200" value="${esc(FARM.maxLv)}" placeholder="any" style="width:80px"></label>
       ${DIFFS.map((n, i) => `<label style="display:flex;gap:5px;align-items:center"><input type="checkbox" data-fd="${i}" ${FARM.diffs.includes(i) ? "checked" : ""}> ${n}</label>`).join("")}
       <label style="display:flex;gap:5px;align-items:center"><input type="checkbox" id="fara" ${FARM.hideAra ? "checked" : ""}> hide Aramitama</label>
+      <label style="display:flex;gap:5px;align-items:center" title="Limited event dungeons whose event is not running now"><input type="checkbox" id="fshowev" ${S.showEv ? "checked" : ""}> show past events</label>
       ${chosen.length ? `<button class="btn sm" id="fclear">Clear items</button>` : ""}
     </div>
   </div>
@@ -31,6 +32,7 @@ function viewFarm(){
   $$("[data-fd]").forEach(c => c.onchange = () => { FARM.diffs = $$("[data-fd]").filter(x => x.checked).map(x => +x.dataset.fd); store("od2-farm", FARM); drawRes(); });
   $("#fmax").oninput = e => { FARM.maxLv = e.target.value; store("od2-farm", FARM); clearTimeout(viewFarm.t); viewFarm.t = setTimeout(drawRes, 250); };
   $("#fara").onchange = e => { FARM.hideAra = e.target.checked; store("od2-farm", FARM); drawRes(); };
+  $("#fshowev").onchange = e => { S.showEv = e.target.checked; saveS(); drawRes(); };
   if ($("#fclear")) $("#fclear").onclick = () => { FARM.items = []; store("od2-farm", FARM); viewFarm(); };
   function drawRes(){
     const out = $("#fres");
@@ -49,7 +51,7 @@ function viewFarm(){
       return;
     }
     const maxLv = +FARM.maxLv || 0;
-    let rows = farmRows(chosen, party).filter(r => FARM.diffs.includes(r.diff) && (!maxLv || !(r.L.lv > 0) || r.L.lv <= maxLv) && !(FARM.hideAra && r.d.ara));
+    let rows = farmRows(chosen, party).filter(r => FARM.diffs.includes(r.diff) && (!maxLv || !(r.L.lv > 0) || r.L.lv <= maxLv) && !(FARM.hideAra && r.d.ara) && (S.showEv || r.d.ev != 1));
     const key = FARM.sort;
     const sorters = {score:(a, b) => (b.score - a.score) || (b.expSum - a.expSum), avg:(a, b) => b.expSum - a.expSum, lv:(a, b) => (a.L.lv || 999) - (b.L.lv || 999)};
     if (key.startsWith("i")){ const k = +key.slice(1); rows.sort((a, b) => ((1 - b.per[k].none) - (1 - a.per[k].none)) || (b.per[k].exp - a.per[k].exp)); } else rows.sort(sorters[key] || sorters.score);
@@ -60,7 +62,7 @@ function viewFarm(){
       ${chosen.map((ci, k) => `<th class="r s" data-k="i${k}" title="${esc(ITEMS[ci][0])}"><span style="display:inline-flex;align-items:center;gap:5px">${icon(ITEMS[ci])}${multi ? "" : " ≥1 / run"}</span></th>`).join("")}
       ${multi ? `<th class="r s" data-k="score"><span class="tip" title="Sum of the ≥1-per-run chances of all items">Combined</span></th>` : `<th class="r s" data-k="avg">Avg / run</th><th class="r">Runs (90%)</th><th>Best source</th>`}
     </tr></thead><tbody>
-    ${top.map(r => `<tr><td class="name"><a href="#/dungeon/${r.d.id}" data-godiff="${r.diff}"><b>${esc(r.d.n)}</b></a> ${r.d.ara ? `<span class="badge b-ara">ARA</span>` : ""}<div class="jp">${esc(r.d.gn || "")}</div></td>
+    ${top.map(r => `<tr><td class="name"><a href="#/dungeon/${r.d.id}" data-godiff="${r.diff}"><b>${esc(r.d.n)}</b></a> ${r.d.ara ? `<span class="badge b-ara">ARA</span>` : ""}${evBadge(r.d)}<div class="jp">${esc(r.d.gn || "")}</div></td>
       <td><span class="chip d${r.diff}"><b>${DIFFS[r.diff]}</b></span></td><td class="r num">${r.L.lv > 0 ? r.L.lv : "—"}</td><td class="r num">${r.L.st || "—"}</td><td class="r num mute">${Math.round(r.kills)}</td>
       ${r.per.map(x => `<td class="r">${x.exp ? pct(1 - x.none) : `<span class="mute">—</span>`}</td>`).join("")}
       ${multi ? `<td class="r"><b>${r.score.toFixed(2)}</b></td>` : (() => { const p = 1 - r.per[0].none; const runs = p >= 1 ? 1 : Math.ceil(Math.log(0.1) / Math.log(1 - p)); const b = r.per[0].best, ex = r.per[0].exp;

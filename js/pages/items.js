@@ -191,7 +191,9 @@ function viewItem(i, qs){
   const rows = [...keyed.values()].filter(r => fdiff < 0 || r.diff == fdiff).sort((a, b) => b.p - a.p);
   const unkContents = it[2] == 13 ? D.unk[it[3]] : null;
   // best places (per full clear)
-  const best = src.length ? farmRows([i], S.party).sort((a, b) => ((1 - b.per[0].none) - (1 - a.per[0].none)) || (b.per[0].exp - a.per[0].exp)).slice(0, 6) : [];
+  // past limited events only count when nothing else drops it (or the user asked to see them)
+  const bestAll = src.length ? farmRows([i], S.party) : [], bestCur = bestAll.filter(r => S.showEv || r.d.ev != 1);
+  const best = (bestCur.length ? bestCur : bestAll).sort((a, b) => ((1 - b.per[0].none) - (1 - a.per[0].none)) || (b.per[0].exp - a.per[0].exp)).slice(0, 6);
   const makes = RCP_MAKE[i] || [], usedIn = [...(RCP_USE[i] || [])], scroll = RCP_SCROLL[i];
   const sells = SHOP_SELL[i] || [], fromBox = BOX_FROM[i] || [], buys = SHOP_CUR[i] || [], boxIdx = BOX_OF[i], miro = MIRO_FROM[i] || [];
   const disFrom = typeof disSources == "function" ? disSources(i, DUI.lv) : [];
@@ -281,7 +283,7 @@ function viewItem(i, qs){
     ${modelOf(i) ? `<div class="item-top">${modelPanel(i)}<div>${itemStatsPanel(i)}</div></div>` : itemStatsPanel(i)}
     ${best.length ? `<h2 style="margin-top:0">Best places to farm <span class="count">one full clear · party of ${S.party}</span></h2>
       <div class="grid" style="grid-template-columns:repeat(auto-fill,minmax(250px,1fr));margin-bottom:6px">${best.map(r => { const p = 1 - r.per[0].none; const runs = p >= 1 ? 1 : Math.ceil(Math.log(0.1) / Math.log(1 - p));
-        return `<a class="dcard" href="#/dungeon/${r.d.id}" data-godiff="${r.diff}"><div class="t">${esc(r.d.n)}</div><div class="boss">${esc(r.d.gn || "")}</div>
+        return `<a class="dcard" href="#/dungeon/${r.d.id}" data-godiff="${r.diff}"><div class="t">${esc(r.d.n)}${evBadge(r.d)}</div><div class="boss">${esc(r.d.gn || "")}</div>
           <div class="lvpills"><span class="lvpill d${r.diff}">${DIFFS[r.diff]}${r.L.lv > 0 ? ` <b>${r.L.lv}</b>` : ""}</span>${(di => di ? `<span class="lvpill" title="Monsters per run that can drop it">${di.mobs ? `${fmt(di.mobs)} mob${di.mobs == 1 ? "" : "s"}` : r.per[0]?.rank ? "clear reward" : "rare spawn"}</span><span class="lvpill" title="Smallest party where it drops">${di.fixed ? `party ${di.minP} (fixed)` : di.minP ? `${di.minP}+ player${di.minP > 1 ? "s" : ""}` : ""}</span>` : "")(dropInfo(r.d.id, r.diff, i))}</div>
           <div style="display:flex;justify-content:space-between;align-items:baseline"><span>${pct(p)} <span class="mute" style="font-size:12px">per run</span></span><span class="mute" style="font-size:12px">${isFinite(runs) ? `~${fmt(runs)} runs for 90%` : ""}</span></div></a>`; }).join("")}</div>` : ""}
     ${makes.length ? `<h2 style="margin-top:0">How to craft <span class="count">${makes.length} recipe${makes.length > 1 ? "s" : ""}</span></h2>
