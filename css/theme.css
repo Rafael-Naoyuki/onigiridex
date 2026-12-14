@@ -204,6 +204,12 @@ input[type=number],input[type=text],select{background-color:var(--card);border-c
 .gear-cats{display:flex;flex-wrap:wrap;margin:-4px 0 12px}
 .gear-cats button{display:inline-flex;align-items:center;gap:5px}
 .gear-cats .ico{transform:scale(.8)}
+.gear-cats .seg-lab{align-self:center;padding:0 8px 0 4px;font-size:12px;color:var(--mute);text-transform:uppercase;letter-spacing:.06em}
+.g-aff{display:inline-flex;align-items:center;gap:5px;white-space:nowrap}
+.g-aff .ico{transform:scale(.8);margin:-2px}
+.g-aff b{font-variant-numeric:tabular-nums}
+.g-aff-c{font-size:12px;color:var(--mute)}
+.g-aff-c em{font-style:normal;color:var(--faint)}
 .gear-tbl td{vertical-align:middle}
 .gear-tbl td.name{min-width:220px}
 .gcat{white-space:nowrap}
