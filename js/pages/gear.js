@@ -45,26 +45,52 @@ const gearFx = (x, max = 3) => {
   return `<div class="gfx" title="${esc(txt.join("\n"))}">${txt.slice(0, max).map(t => `<span>${esc(t)}</span>`).join("")}${txt.length > max ? `<em>+${txt.length - max} more</em>` : ""}</div>`;
 };
 
-// affinity (+% to a weapon type) of a magatama / accessory: always-on total, and what only counts under a condition
-function gearAff(x, w){
-  const r = {v: 0, c: 0, w: w, cond: [], n: 0};
-  if (!x?.o) return r;
+// bonuses a magatama / accessory can be filtered and sorted by
+//   aff = +% affinity to a weapon type · wsf = +% Skill Force for one weapon type · sf = +% Skill Force for every weapon
+const GEAR_BONUS = [["aff", "Affinity"], ["wsf", "Weapon Skill Force"], ["sf", "Skill Force"]];
+const bonusName = m => (GEAR_BONUS.find(x => x[0] == m) || [, ""])[1];
+// -> {v: always-on %, c: % that needs a condition, w: weapon type, rk: ranks it covers (skill force), n: weapon types with it, cond}
+// skill force entries cover rank ranges, so the value is the best total on any one rank
+function gearBonus(x, mode, w){
+  const r = {v: 0, c: 0, w: mode == "sf" ? -1 : w, rk: "", n: 0, cond: []};
+  if (!x?.o || !mode) return r;
   const per = {};
-  for (const o of x.o) if (o.t == "w" && o.w >= 0 && (w < 0 || o.w == w)){
-    const e = per[o.w] || (per[o.w] = {v: 0, c: 0, cond: []});
-    if (o.if){ e.c += o.v; e.cond.push(condText(o.if)); } else e.v += o.v;
+  for (const o of x.o){
+    const ok = mode == "aff" ? o.t == "w" && o.w >= 0 : mode == "wsf" ? o.t == "k" && o.w >= 0 : o.t == "k" && !(o.w >= 0);
+    if (!ok || (mode != "sf" && w >= 0 && o.w != w)) continue;
+    const k = mode == "sf" ? -1 : o.w;
+    (per[k] || (per[k] = [])).push(o);
   }
-  for (const k in per){ const e = per[k]; if (e.v > r.v || (e.v == r.v && e.c > r.c)) Object.assign(r, e, {w: +k}); }
+  // conditional bonuses on the same thing (HP above 80% / HP below 20%) cannot all hold at once: the biggest one per kind of condition
+  const condSum = list => { const by = {}; for (const o of list){ const k = o.if.k + ":" + (o.if.s ?? ""); by[k] = Math.max(by[k] || 0, o.v); } return Object.values(by).reduce((a, b) => a + b, 0); };
+  const score = list => {   // best always-on total over ranks, plus the conditional part on that rank
+    if (mode == "aff"){ let v = 0; for (const o of list) if (!o.if) v += o.v; return {v, c: condSum(list.filter(o => o.if)), rk: ""}; }
+    let best = {v: 0, c: 0, lo: 0, hi: 0};
+    for (let R = 0; R <= 10; R++){
+      const on = list.filter(o => R >= (o.r >= 0 ? o.r : 0) && R <= (o.m >= 0 ? o.m : 10));
+      const v = on.filter(o => !o.if).reduce((a, o) => a + o.v, 0), c = condSum(on.filter(o => o.if));
+      // the ranks where the always-on part is highest (a condition that only adds on some of them does not narrow it)
+      if (v > best.v || (v == best.v && best.hi != R - 1 && c > best.c)) best = {v, c, lo: R, hi: R};
+      else if (v == best.v && best.hi == R - 1){ best.hi = R; best.c = Math.max(best.c, c); }
+    }
+    return {v: best.v, c: best.c, rk: best.lo == 0 && best.hi >= 10 ? "all ranks" : best.lo == best.hi ? `rank ${best.lo}` : best.hi >= 10 ? `rank ${best.lo}+` : `rank ${best.lo}–${best.hi}`};
+  };
+  for (const k in per){
+    const e = score(per[k]);
+    if (e.v > r.v || (e.v == r.v && e.c > r.c)) Object.assign(r, e, {w: +k, cond: per[k].filter(o => o.if).map(o => condText(o.if))});
+  }
   r.n = Object.keys(per).length;
   return r;
 }
-const affCell = a => !a.v && !a.c ? `<span class="faint">—</span>`
-  : `<span class="g-aff">${catIcon(a.w) ? iconOf(catIcon(a.w)) : ""}${a.v ? `<b>+${a.v}%</b>` : ""}${a.c ? `<span class="mute" title="${esc("Only when: " + a.cond.join("; "))}">${a.v ? " " : ""}+${a.c}% if…</span>` : ""}<span class="g-aff-c">${esc(CATS[a.w] || "")}${a.n > 1 ? ` <em>+${a.n - 1} more</em>` : ""}</span></span>`;
+const bonusCell = (b, mode) => !b.v && !b.c ? `<span class="faint">—</span>`
+  : `<span class="g-aff">${b.w >= 0 && catIcon(b.w) ? iconOf(catIcon(b.w)) : ""}${b.v ? `<b>+${b.v}%</b>` : ""}${b.c ? `<span class="mute" title="${esc("Only when: " + [...new Set(b.cond)].join("; "))}">${b.v ? " " : ""}+${b.c}% if…</span>` : ""}<span class="g-aff-c">${b.w >= 0 ? esc(CATS[b.w] || "") : mode == "sf" ? "all weapons" : ""}${b.rk ? `${b.w >= 0 || mode == "sf" ? " · " : ""}${esc(b.rk)}` : ""}${b.n > 1 ? ` <em>+${b.n - 1} more</em>` : ""}</span></span>`;
 
 function viewGear(tabId){
   const tab = GEAR_TABS.find(t => t.id == tabId) || GEAR_TABS[0];
   setCrumbs([["Equipment", "#/gear"], [tab.label]]);
-  const st = load("od2-gear2-" + tab.id, {q:"", src:"any", cat:-1, sort: tab.kind == 8 ? "atk" : tab.kind == 9 ? "lv" : "n"});
+  const st = load("od2-gear2-" + tab.id, {q:"", src:"any", cat:-1, sort: tab.kind == 8 ? "atk" : tab.kind == 9 ? "lv" : "n", bon:"", aff:-1});
+  if (st.bon == null || (!st.bon && st.aff >= 0)) st.bon = st.aff >= 0 ? "aff" : "";
+  if (st.sort == "aff" && !st.bon) st.sort = "lv";
   // candidates: real equipment items with planner data
   const all = ITEMS.map((it, i) => i).filter(i => isRealGear(ITEMS[i], tab.kind));
   const srcOf = new Map(all.map(i => [i, gearSources(i)]));
@@ -78,11 +104,12 @@ function viewGear(tabId){
     <input type="text" id="gq" placeholder="Search ${tab.label.toLowerCase()} (name, or lv 120-133)…" aria-label="Search" value="${esc(st.q)}">
     <span class="lvrange" role="group" aria-label="Level range"><span>Lv</span><input type="number" id="glmin" min="1" max="999" inputmode="numeric" placeholder="min" aria-label="Minimum level" value="${st.lmin || ""}"><span>–</span><input type="number" id="glmax" min="1" max="999" inputmode="numeric" placeholder="max" aria-label="Maximum level" value="${st.lmax || ""}"></span>
     <select id="gsrc" aria-label="Source">${GEAR_SRC.map(([k, n]) => `<option value="${k}" ${st.src == k ? "selected" : ""}>${n}</option>`).join("")}</select>
-    <select id="gsort" aria-label="Sort"><option value="lv" ${st.sort == "lv" ? "selected" : ""}>Highest level</option>${tab.kind == 8 ? `<option value="atk" ${st.sort == "atk" ? "selected" : ""}>Highest ATK</option>` : `<option value="aff" ${st.sort == "aff" ? "selected" : ""}>Highest affinity</option>`}<option value="n" ${st.sort == "n" ? "selected" : ""}>Name</option></select>
+    <select id="gsort" aria-label="Sort"><option value="lv" ${st.sort == "lv" ? "selected" : ""}>Highest level</option>${tab.kind == 8 ? `<option value="atk" ${st.sort == "atk" ? "selected" : ""}>Highest ATK</option>` : `<option value="aff" ${st.sort == "aff" ? "selected" : ""} ${st.bon ? "" : "hidden"}>Highest bonus</option>`}<option value="n" ${st.sort == "n" ? "selected" : ""}>Name</option></select>
     <span class="sp"></span><span class="mute" id="gcount"></span>
   </div>
   ${tab.kind == 8 ? `<div class="seg gear-cats" id="gcat" role="group" aria-label="Weapon type"><button data-c="-1" class="${st.cat < 0 ? "on" : ""}">All</button>${Object.entries(CATS).map(([k, n]) => `<button data-c="${k}" class="${st.cat == k ? "on" : ""}">${catIcon(+k) ? iconOf(catIcon(+k)) : ""}${esc(n)}</button>`).join("")}</div>`
-    : `<div class="seg gear-cats" id="gaff" role="group" aria-label="Affinity for a weapon type"><span class="seg-lab">Affinity</span><button data-a="-1" class="${!(st.aff >= 0) ? "on" : ""}">Any</button>${Object.entries(CATS).map(([k, n]) => `<button data-a="${k}" class="${st.aff == k ? "on" : ""}" title="Gives affinity to ${esc(n)}">${catIcon(+k) ? iconOf(catIcon(+k)) : ""}${esc(n)}</button>`).join("")}</div>`}
+    : `<div class="gear-bonus"><div class="seg gear-cats" id="gbon" role="group" aria-label="Filter by bonus"><span class="seg-lab">Bonus</span><button data-b="" class="${!st.bon ? "on" : ""}">Any</button>${GEAR_BONUS.map(([k, n]) => `<button data-b="${k}" class="${st.bon == k ? "on" : ""}">${esc(n)}</button>`).join("")}</div>
+      <div class="seg gear-cats" id="gaff" role="group" aria-label="Weapon type" ${st.bon == "aff" || st.bon == "wsf" ? "" : "hidden"}><span class="seg-lab">Weapon</span><button data-a="-1" class="${!(st.aff >= 0) ? "on" : ""}">Any</button>${Object.entries(CATS).map(([k, n]) => `<button data-a="${k}" class="${st.aff == k ? "on" : ""}">${catIcon(+k) ? iconOf(catIcon(+k)) : ""}${esc(n)}</button>`).join("")}</div></div>`}
   <div id="gnote"></div>
   <div class="wrap"><table class="tbl gear-tbl"><thead id="ghead"><tr>${
     tab.kind == 8 ? `<th>Weapon</th><th>Type</th><th class="r">Lv</th><th class="r"><span class="tip" title="Grade 100, smelt and refine at max">Max ATK</span></th><th>Effects</th>`
@@ -99,24 +126,24 @@ function viewGear(tabId){
       if (q && !(it[0] + " " + it[1]).toLowerCase().includes(q)) return false;
       if ((L.min || L.max) && !L.ok(lvOf(i))) return false;
       if (tab.kind == 8 && st.cat >= 0 && gearRec(i)?.c != st.cat) return false;
-      if (tab.kind != 8 && st.aff >= 0){ const a = gearAff(gearRec(i), +st.aff); if (!a.v && !a.c) return false; }
+      if (tab.kind != 8 && st.bon){ const a = gearBonus(gearRec(i), st.bon, st.aff >= 0 ? +st.aff : -1); if (!a.v && !a.c) return false; }
       if (st.src == "any") return s.length > 0;
       if (st.src == "all") return true;
       return s.some(x => x.k == st.src);
     });
-    const affW = st.aff >= 0 ? +st.aff : -1, showAff = tab.kind != 8 && (affW >= 0 || st.sort == "aff");
-    const affOf = new Map(showAff ? list.map(i => [i, gearAff(gearRec(i), affW)]) : []);
-    if (st.sort == "aff" && tab.kind != 8) list.sort((a, b) => { const x = affOf.get(a), y = affOf.get(b); return y.v - x.v || y.c - x.c || lvOf(b) - lvOf(a) || ITEMS[a][0].localeCompare(ITEMS[b][0]); });
+    const affW = st.bon != "sf" && st.aff >= 0 ? +st.aff : -1, showAff = tab.kind != 8 && !!st.bon;
+    const affOf = new Map(showAff ? list.map(i => [i, gearBonus(gearRec(i), st.bon, affW)]) : []);
+    if (st.sort == "aff" && showAff) list.sort((a, b) => { const x = affOf.get(a), y = affOf.get(b); return y.v - x.v || y.c - x.c || lvOf(b) - lvOf(a) || ITEMS[a][0].localeCompare(ITEMS[b][0]); });
     else list.sort(st.sort == "n" ? (a, b) => ITEMS[a][0].localeCompare(ITEMS[b][0])
       : st.sort == "atk" ? (a, b) => (atkOf.get(b) || 0) - (atkOf.get(a) || 0)
       : (a, b) => lvOf(b) - lvOf(a) || ITEMS[b][4] - ITEMS[a][4] || ITEMS[a][0].localeCompare(ITEMS[b][0]));
-    if (tab.kind != 8) $("#ghead").innerHTML = `<tr>${tab.kind == 9 ? `<th>Magatama</th><th class="r">Lv</th>${showAff ? `<th>Affinity</th>` : ""}<th class="r">Cost</th><th class="r">P.DEF / M.DEF</th><th class="r">Slots</th><th>Effects</th>`
-      : `<th>Accessory</th><th class="r">Lv</th>${showAff ? `<th>Affinity</th>` : ""}<th>Effects</th>`}<th>How to get</th></tr>`;
-    const affTd = i => showAff ? `<td>${affCell(affOf.get(i))}</td>` : "";
+    if (tab.kind != 8) $("#ghead").innerHTML = `<tr>${tab.kind == 9 ? `<th>Magatama</th><th class="r">Lv</th>${showAff ? `<th>${esc(bonusName(st.bon))}</th>` : ""}<th class="r">Cost</th><th class="r">P.DEF / M.DEF</th><th class="r">Slots</th><th>Effects</th>`
+      : `<th>Accessory</th><th class="r">Lv</th>${showAff ? `<th>${esc(bonusName(st.bon))}</th>` : ""}<th>Effects</th>`}<th>How to get</th></tr>`;
+    const affTd = i => showAff ? `<td>${bonusCell(affOf.get(i), st.bon)}</td>` : "";
     $("#gcount").textContent = `${fmt(list.length)} of ${fmt(all.length)} ${tab.label.toLowerCase()}`;
     // a weapon type picked: say how many more give it but are hidden by the source filter (events, quests, cash shop)
-    const hidAff = tab.kind != 8 && affW >= 0 && st.src != "all" ? all.filter(i => { const a = gearAff(gearRec(i), affW); return (a.v || a.c) && !list.includes(i); }).length : 0;
-    $("#gnote").innerHTML = hidAff ? `<div class="note ev-note">${hidAff} more ${tab.label.toLowerCase()} give ${esc(CATS[affW])} affinity but have no source in the game data (event, quest or cash shop). <button type="button" class="linkbtn" id="gshowall">Show them</button></div>` : "";
+    const hidAff = showAff && st.src != "all" ? all.filter(i => { const a = gearBonus(gearRec(i), st.bon, affW); return (a.v || a.c) && !list.includes(i); }).length : 0;
+    $("#gnote").innerHTML = hidAff ? `<div class="note ev-note">${hidAff} more ${tab.label.toLowerCase()} ${hidAff == 1 ? "gives" : "give"} ${esc(bonusName(st.bon))}${affW >= 0 ? ` (${esc(CATS[affW])})` : ""} but have no source in the game data (event, quest or cash shop). <button type="button" class="linkbtn" id="gshowall">Show them</button></div>` : "";
     $("#gshowall")?.addEventListener("click", () => { st.src = "all"; $("#gsrc").value = "all"; limit = 80; draw(); });
     $("#gbody").innerHTML = list.slice(0, limit).map(i => {
       const it = ITEMS[i], x = gearRec(i), name = `<td class="name">${itemLink(i)}<div class="jp jp-under">${esc(it[1])}</div></td>`, how = `<td><div class="g-how">${gearChips(i, srcOf.get(i))}${RCP_MAKE[i] ? (PLAN.targets.some(t => t.i == i) ? `<a class="g-plan on" href="#/plan" title="Already in your Farm Planner">✓ In plan</a>` : `<button class="g-plan" data-gplan="${i}" title="Add to the Farm Planner (full crafting tree and materials)">+ Plan</button>`) : ""}</div></td>`;
@@ -135,8 +162,14 @@ function viewGear(tabId){
   $("#gsrc").onchange = e => { st.src = e.target.value; limit = 80; draw(); };
   $("#gsort").onchange = e => { st.sort = e.target.value; draw(); };
   $$("#gcat button").forEach(b => b.onclick = () => { st.cat = +b.dataset.c; $$("#gcat button").forEach(x => x.classList.toggle("on", x == b)); limit = 80; draw(); });
-  $$("#gaff button").forEach(b => b.onclick = () => { st.aff = +b.dataset.a;
-    if (st.aff >= 0) st.sort = "aff";   // picking a weapon type: strongest affinity first
+  const sortOpt = $('#gsort option[value="aff"]');
+  $$("#gbon button").forEach(b => b.onclick = () => { st.bon = b.dataset.b;
+    if (st.bon) st.sort = "aff";   // a bonus picked: strongest first
+    else { if (st.sort == "aff") st.sort = "lv"; st.aff = -1; $$("#gaff button").forEach(x => x.classList.toggle("on", x.dataset.a == "-1")); }
+    if (sortOpt) sortOpt.hidden = !st.bon; $("#gsort").value = st.sort;
+    $("#gaff").hidden = !(st.bon == "aff" || st.bon == "wsf");
+    $$("#gbon button").forEach(x => x.classList.toggle("on", x == b)); limit = 80; draw(); });
+  $$("#gaff button").forEach(b => b.onclick = () => { st.aff = +b.dataset.a; if (st.bon) st.sort = "aff";
     $("#gsort").value = st.sort; $$("#gaff button").forEach(x => x.classList.toggle("on", x == b)); limit = 80; draw(); });
   $("#gmore").onclick = () => { limit += 80; draw(); };
   draw();
