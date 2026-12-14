@@ -29,6 +29,14 @@ const modelPanel = i => modelOf(i) ? `<div class="m3d" id="m3d" data-model="${mo
 function addBlend(T, m){ m.blending = T.CustomBlending; m.blendEquation = T.AddEquation; m.blendSrc = T.SrcAlphaFactor; m.blendDst = T.OneFactor;
   m.blendSrcAlpha = T.ZeroFactor; m.blendDstAlpha = T.OneFactor; m.transparent = true; m.depthWrite = false; }
 
+// weapon material lit by its own texture (emissive = colour map), or back to normal
+function selfLit(m, on){
+  const mt = m.mt;
+  if (on){ m.em0 = m.em0 || {map: mt.emissiveMap, c: mt.emissive.clone()}; mt.emissiveMap = mt.map; mt.emissive.setRGB(1, 1, 1); }
+  else if (m.em0){ mt.emissiveMap = m.em0.map; mt.emissive.copy(m.em0.c); }
+  m.self = on; mt.needsUpdate = true;
+}
+
 // ---- script timeline: state of every track at time tau (ms)
 function fxState(fx, tau){
   const st = {d: {}, e: {}, uv: {}, uvto: {}, rot: null, rotto: null, zoom: null, zoomat: null, bb: false};
@@ -211,7 +219,7 @@ function mountModel(){
       for (const o of fxObjs) o.parent?.remove(o);
       for (const ps of systems) for (const g of ps.groups){ scene.remove(g.pts); g.geo.dispose(); g.mat.dispose(); }
       fxObjs = []; systems = []; groups = groups.slice(0, 1);
-      const w0 = groups[0]; if (w0){ w0.fx = null; for (const m of w0.mats){ m.mt.color.copy(m.base); if (m.mt.emissive && !m.mt.emissiveMap) m.mt.emissive.setRGB(0, 0, 0); } }
+      const w0 = groups[0]; if (w0){ w0.fx = null; for (const m of w0.mats){ if (m.self) selfLit(m, false); m.mt.color.copy(m.base); if (m.mt.emissive && !m.mt.emissiveMap) m.mt.emissive.setRGB(0, 0, 0); } }
     }
     // framing: on the weapon alone, or on the character holding it
     let wpos = null, wsize = 1;
@@ -247,6 +255,10 @@ function mountModel(){
             m.mt.opacity = v * f; m.mt.transparent = true;
           } else if (s.d[m.name] || s.d["*"] || gr.tl) m.mt.color.setRGB(m.base.r * d[0] * f, m.base.g * d[1] * f, m.base.b * d[2] * f);
           const e = get(s.e, m.name); if (e && m.mt.emissive && !m.add) m.mt.emissive.setRGB(e[0], e[1], e[2]);
+          // setDiffuse(black) with no glow track (Moonlight "light" variants): in the game the material's white Ke then lights
+          // the texture by itself, so the weapon shines in its own colours instead of turning black
+          if (!gr.tl && !m.add && m.mt.emissive){ const self = !e && !!(s.d[m.name] || s.d["*"]) && Math.max(d[0], d[1], d[2]) < 0.05;
+            if (self !== !!m.self) selfLit(m, self); }
           if (m.mt.map){
             const to = get(s.uvto, m.name); if (to){ m.mt.map.offset.set(to[0], to[1]); }
             const uv = get(s.uv, m.name); if (uv && dt){ m.mt.map.offset.x += uv[0] * dt; m.mt.map.offset.y += uv[1] * dt; }

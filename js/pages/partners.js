@@ -99,6 +99,20 @@ function viewPartner(t, id){
         return rows.length ? rows.map((s, j) => `<tr>${j ? "" : `<td rowspan="${rows.length}"><b>${esc(label)}</b></td>`}<td>${itemLink(s[0])}</td><td class="r num">${s[1]}%</td></tr>`).join("")
           : `<tr><td><b>${esc(label)}</b></td><td class="faint" colspan="2">No summon card in the game files</td></tr>`; }).join("")}
       </tbody></table></div></section>` : "";
+  // presents: affection gained per weapon type given (favoriteItemRateMap; 1.0 = normal)
+  const fav = p.fav && p.fav.some(v => v != 1) ? (() => { const order = p.fav.map((v, c) => [c, v]).sort((x, y) => y[1] - x[1] || x[0] - y[0]), mx = Math.max(...p.fav);
+    return `<section class="card"><h3>Favorite weapon presents</h3><div class="hint" style="margin:0 0 10px">Giving a weapon as a present raises affection by its normal amount × this rate. Weapon types not listed give ×1.</div>
+      <div class="pt-stats pt-fav">${order.map(([c, v]) => `<div class="pt-stat ${v > 1 ? "up" : v < 1 ? "down" : ""}"><span>${esc(CATS[c] || "?")}</span><i><u style="width:${(v / mx * 100).toFixed(1)}%"></u></i><b>×${v}</b></div>`).join("")}</div></section>`; })()
+    : p.fav ? `<section class="card"><h3>Favorite weapon presents</h3><div class="hint">Every weapon type gives the same affection (×1).</div></section>` : "";
+  // vanguard nature rates (enemyNatureRate): damage dealt, damage taken and vanguard gauge per enemy nature
+  const natCell = (v, goodHigh) => { const good = goodHigh ? v > 1 : v < 1, bad = goodHigh ? v < 1 : v > 1, pc = Math.round((v - 1) * 100);
+    return `<td class="r num ${good ? "pt-good" : bad ? "pt-bad" : "faint"}">${pc ? (pc > 0 ? "+" : "−") + Math.abs(pc) + "%" : "—"}</td>`; };
+  const nat = p.nat && p.nat.some(r => r.some(v => v != 1)) ? `<section class="card"><h3>Strong and weak against</h3>
+      <div class="hint" style="margin:0 0 10px">As a vanguard partner, against each enemy nature. Every monster page shows its nature.</div>
+      <div class="wrap"><table class="tbl pt-nat"><thead><tr><th>Enemy nature</th><th class="r"><span class="pt-long">Damage </span>dealt</th><th class="r"><span class="pt-long">Damage </span>taken</th><th class="r"><span class="pt-long">Vanguard </span>gauge</th></tr></thead><tbody>
+      ${p.nat.map((r, k) => { const tag = r[0] > 1 ? `<span class="badge pt-strong">STRONG</span>` : r[0] < 1 ? `<span class="badge pt-weak">WEAK</span>` : "";
+        return `<tr><td><b>${esc(NATURES[k][0])}</b> <span class="jp">${NATURES[k][1]}</span> ${tag}</td>${natCell(r[0], true)}${natCell(r[1], false)}${natCell(r[2], true)}</tr>`; }).join("")}
+      </tbody></table></div></section>` : "";
   const weapon = p.w != null ? `<div class="pt-kv"><span>Starting weapon</span>${itemLink(p.w)}</div>` : "";
   const cats = t == 2 ? `<div class="pt-kv"><span>Main weapon</span><b>${(p.mc || []).map(c => esc(CATS[c] || "?")).join(" / ") || "—"}</b></div><div class="pt-kv"><span>Sub weapon</span><b>${(p.sc2 || []).map(c => esc(CATS[c] || "?")).join(" / ") || "—"}</b></div>` : "";
   const stam = p.st ? `<div class="pt-kv"><span>Base stamina</span><b>${fmt(p.st)}</b></div>` : "";
@@ -106,7 +120,7 @@ function viewPartner(t, id){
     <aside class="pt-side">${ptPortrait(p, "big")}
       <div class="pt-side-meta"><h1>${esc(p.n)}</h1>${p.j && p.j != p.n ? `<div class="jp">${esc(p.j)}</div>` : ""}<div class="pt-badges">${ptBadges(p)}</div>
       ${weapon}${cats}${stam}</div></aside>
-    <div class="pt-body">${unlock}${awaken}${variants}${stats}
+    <div class="pt-body">${unlock}${nat}${fav}${awaken}${variants}${stats}
       ${p.p ? `<section class="card"><h3>Profile</h3><div class="pt-profile">${esc(p.p).split(/\n{2,}/).map(par => `<p>${par.replace(/\n/g, " ")}</p>`).join("")}</div></section>` : ""}</div>
   </div>`;
 }
