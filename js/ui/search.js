@@ -2,7 +2,7 @@
 /* OnigiriDex — global search (Ctrl+K) */
 // ---------------------------------------------------------------- global search (grouped, Ctrl+K)
 const SEARCH = [];
-DUN.forEach(d => { if (d.L.some(Boolean)) SEARCH.push({g:"Dungeons", n:d.n, j:d.j, h:`#/dungeon/${d.id}`, s:(d.n + " " + d.j).toLowerCase(), t:d.gn || "Dungeon"}); });
+DUN.forEach(d => { if (d.L.some(Boolean)) SEARCH.push({g:"Dungeons", n:d.n, j:d.j, h:`#/dungeon/${d.id}`, s:(d.n + " " + d.j).toLowerCase(), t:d.ev == 1 ? "Past event" : d.ev == 2 ? "Event · now" : d.gn || "Dungeon", ev:d.ev}); });
 Object.entries(E).forEach(([id, e]) => { if (e.used) SEARCH.push({g:"Monsters", n:e.n, j:e.j, h:`#/monster/${id}`, s:(e.n + " " + e.j).toLowerCase(), t:NATURES[e.na]?.[0] || "Monster"}); });
 ITEMS.forEach((it, i) => it && !isGhostItem(it) && SEARCH.push({g:"Items", n:it[0], j:it[1], h:`#/item/${i}`, s:(it[0] + " " + it[1]).toLowerCase(), t:KIND[it[2]] || "Item", i}));
 SKILLS.forEach(sk => SEARCH.push({g:"Skills", n:sk.n, j:sk.j, h:`#/skill/${sk.id}`, s:(sk.n + " " + sk.j).toLowerCase(), t:CATS[sk.c] || "Skill"}));
@@ -53,9 +53,11 @@ function runSearch(q){
   if (q.length < 2 && !/[^\x00-\x7f]/.test(q)){ box.classList.remove("show"); return; }   // one kanji is enough
   const toks = searchNorm(q).split(" ").filter(Boolean);
   if (!toks.length){ box.classList.remove("show"); return; }
-  let scored = [], fuzzy = false;
-  for (const x of SEARCH){ const sc = searchScore(x, toks, false); if (sc > 0) scored.push([sc, x]); }
-  if (!scored.length){ fuzzy = true; for (const x of SEARCH){ const sc = searchScore(x, toks, true); if (sc > 0) scored.push([sc, x]); } }
+  let scored = [], fuzzy = false, hiddenEv = 0;
+  const pool = SEARCH.filter(x => S.showEv || x.ev != 1);   // limited events that are not running are hidden unless asked for
+  for (const x of pool){ const sc = searchScore(x, toks, false); if (sc > 0) scored.push([sc, x]); }
+  if (!S.showEv) for (const x of SEARCH) if (x.ev == 1 && searchScore(x, toks, false) > 0) hiddenEv++;
+  if (!scored.length && !hiddenEv){ fuzzy = true; for (const x of pool){ const sc = searchScore(x, toks, true); if (sc > 0) scored.push([sc, x]); } }
   scored.sort((a, b) => b[0] - a[0] || a[1].n.length - b[1].n.length);
   // groups ordered by their best match, so the most likely result is always on top
   const groups = new Map();
@@ -67,7 +69,10 @@ function runSearch(q){
     html += `<div class="sg-h">${g}${o.list.length > max ? ` <span>${fmt(o.list.length)}</span>` : ""}</div>` + gs.map(x => { suggItems.push(x); return `<a href="${x.h}" data-k="${suggItems.length - 1}">${x.i != null ? icon(ITEMS[x.i]) : ""}<span><b>${searchMark(x.n, toks)}</b> <span class="jp">${esc(x.j)}</span></span><span class="tag">${esc(x.t)}</span></a>`; }).join("");
   }
   suggSel = suggItems.length ? 0 : -1;
+  if (hiddenEv && !scored.length) html += `<div class="sg-fuzzy">Only limited event dungeons that are not running now match.</div>`;
+  if (hiddenEv) html += `<button type="button" class="sg-ev" data-showev>Show ${hiddenEv} past event dungeon${hiddenEv > 1 ? "s" : ""}</button>`;
   box.innerHTML = html || `<div class="empty" style="padding:16px">Nothing found</div>`;
+  box.querySelector("[data-showev]")?.addEventListener("mousedown", e => { e.preventDefault(); S.showEv = true; saveS(); runSearch($("#q").value.trim().toLowerCase()); });
   box.querySelector("a")?.classList.add("sel");
   box.classList.add("show");
 }

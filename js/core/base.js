@@ -46,3 +46,15 @@ const SIM = load("od2-sim", {
   loadout:[], sort:"sdps", q:"", ougi:-1, elem:-1, measuredOnly:true, defaultTime:1.5
 });
 const saveS = () => store("od2-state", S), saveSim = () => store("od2-sim", SIM);
+
+// level filter typed into a search box: "lv130", "lv 120-133", "130+", "120-133" -> {q: rest of the text, min, max}
+function lvQuery(text, min, max){
+  let q = String(text || ""), lo = +min || 0, hi = +max || 0;
+  q = q.replace(/\blv\.?\s*(\d{1,3})(?:\s*[-–~]\s*(\d{1,3}))?\b|\b(\d{1,3})\s*[-–~]\s*(\d{1,3})\b|\b(\d{1,3})\s*\+/gi, (m, a, b, c, d, e) => {
+    if (a){ lo = Math.max(lo, +a); hi = b ? (hi ? Math.min(hi, +b) : +b) : (hi ? Math.min(hi, +a) : +a); }
+    else if (c){ lo = Math.max(lo, +c); hi = hi ? Math.min(hi, +d) : +d; }
+    else lo = Math.max(lo, +e);
+    return " ";
+  }).replace(/\s+/g, " ").trim();
+  return {q, min: lo, max: hi, ok: lv => (!lo || lv >= lo) && (!hi || lv <= hi)};
+}

@@ -103,7 +103,7 @@ function makeParticles(T, def, scene){
       vertexShader: "attribute float size; attribute vec4 color; varying vec4 vC; uniform float uScale; void main(){ vC = color; vec4 mv = modelViewMatrix * vec4(position, 1.0); gl_PointSize = size * uScale / max(-mv.z, 0.01); gl_Position = projectionMatrix * mv; }",
       fragmentShader: "uniform sampler2D map; uniform float uHas; varying vec4 vC; void main(){ vec4 t = uHas > 0.5 ? texture2D(map, gl_PointCoord) : vec4(1.0, 1.0, 1.0, 1.0 - smoothstep(0.3, 0.5, length(gl_PointCoord - 0.5))); vec4 c = t * vC; if (c.a < 0.01) discard; gl_FragColor = c; }",
       transparent: true, depthWrite: false, blending: T.NormalBlending});
-    addBlend(T, mat);   // weapon effects only add light
+    if (add) addBlend(T, mat);   // KGL_ADD: adds light; KGL_MIX (dark fire, smoke): drawn over with its own colour and alpha
     if (m.tex) new T.TextureLoader().load(`models/ptc/${m.tex}`, t => { mat.uniforms.map.value = t; mat.uniforms.uHas.value = 1; });
     const pts = new T.Points(geo, mat); pts.frustumCulled = false; pts.renderOrder = 5; scene.add(pts);
     return {m, mat, pts, geo, pos, col, size, live: []};
@@ -177,16 +177,18 @@ function mountModel(){
           const b = new T.MeshBasicMaterial({map: mt.map, color: mt.color.clone(), side: T.DoubleSide, transparent: true, alphaTest: mt.alphaTest});
           b.name = mt.name; mt = b;
         }
-        // effect meshes: the additive ones are the glows seen in game; the normal-blend ones (dark auras, smoke) are left out
-        if (tl && (!x.add || (!x.tex && !mt.map))){ o.visible = false; o.userData.skip = 1; return; }   // also effect meshes whose texture is missing in the game files (they would be solid shells)
-        // in the game the weapon effects only add light (no dark smoke or shadows), so every effect mesh is additive
-        if (x.add || tl) addBlend(T, mt);
+        // effect meshes whose texture is missing in the game files are left out (they would be solid shells)
+        if (tl && !x.tex && !mt.map){ o.visible = false; o.userData.skip = 1; return; }
+        // additive meshes are glows; normal-blend ones (dark auras, smoke) draw with their texture's alpha, tinted by the script colour
+        // (a script colour of black hides them: see apply)
+        if (x.add) addBlend(T, mt);
+        else if (tl){ mt.blending = T.NormalBlending; mt.transparent = true; mt.depthWrite = false; }
         if (tl && x.tex) mt.map = fxTex(x.tex);   // effect textures are shared files, loaded once
         if (mt.map && (fx || tl)){ mt.map = mt.map.clone(); mt.map.wrapS = mt.map.wrapT = T.RepeatWrapping; mt.map.needsUpdate = true; }
         if (mt.emissive && !mt.emissiveMap) mt.emissive.setRGB(0, 0, 0);
         if (tl) o.renderOrder = 2;
         o.material = mt;
-        gr.mats.push({mt, name: mt.name, base: mt.color.clone(), add: !!(x.add || tl)});
+        gr.mats.push({mt, name: mt.name, base: mt.color.clone(), add: !!x.add});
       });
       groups.push(gr); return gr;
     };

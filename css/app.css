@@ -1297,3 +1297,16 @@ a.eid{text-decoration:none}a.eid:hover{color:var(--accent2,var(--gold));text-dec
 #mq{margin-left:auto;width:200px}
 @media (max-width:560px){#mq{width:100%;margin-left:0}.miro-grid{grid-template-columns:1fr}}
 .note.common-drop{margin:0 0 14px;color:var(--ink);border-style:solid}
+/* level range next to a search box (Equipment, planner picker) */
+.lvrange{display:inline-flex;align-items:center;gap:6px;color:var(--mute);font-size:12.5px;white-space:nowrap}
+.lvrange>span:first-child{font-weight:700;letter-spacing:.04em}
+.lvrange input{width:64px;min-width:0;text-align:center;-moz-appearance:textfield}
+.lvrange input::-webkit-outer-spin-button,.lvrange input::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
+/* limited event dungeons */
+.badge.b-ev{background:color-mix(in srgb,var(--mute) 16%,transparent);color:var(--mute)}
+.badge.b-ev.now{background:color-mix(in srgb,var(--jade) 18%,transparent);color:var(--jade)}
+.dcard.past-ev{opacity:.72}
+.note.ev-note{margin:0 0 14px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.note.ev-note .linkbtn{font-size:12.5px;color:var(--accent2)}
+.sg-ev{display:block;width:100%;text-align:left;border:0;border-top:1px solid var(--line);background:none;padding:9px 12px;font-size:12.5px;font-weight:600;color:var(--accent2);cursor:pointer}
+.sg-ev:hover{background:var(--card2)}

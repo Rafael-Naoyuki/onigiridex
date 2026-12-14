@@ -26,7 +26,7 @@ function gearSources(i){
   const df = best(src.filter(r => r.t == "f"));
   if (df) out.push({k:"drop", label:`Field ${fmtPct(df.p)}`, sub: ST[df.sid]?.n, tip:`${E[df.eid]?.n || "monster"} in ${ST[df.sid]?.n || "a field"}`});
   const rw = best(src.filter(r => r.t == "r"));
-  if (rw) out.push({k:"reward", label:"Clear reward", sub: DUNBY[rw.did]?.n, tip:`Rank ${rw.rank} reward in ${DUNBY[rw.did]?.n || ""} (${DIFFS[rw.diff]}): ${fmtPct(rw.p)}`});
+  if (rw) out.push({k:"reward", label:"Clear reward", sub: DUNBY[rw.did]?.n, tip:`${/^Floor/.test(rw.rank) ? rw.rank : "Rank " + rw.rank} reward in ${DUNBY[rw.did]?.n || ""} (${DIFFS[rw.diff]}): ${fmtPct(rw.p)}`});
   if (src.some(r => r.t == "u")) out.push({k:"drop", label:"Appraise", tip:"Comes from appraising an unidentified weapon"});
   const sh = (SHOP_SELL[i] || []).length;
   if (sh) out.push({k:"shop", label:sh > 1 ? `${sh} shops` : "Shop", tip:[...new Set(SHOP_SELL[i].map(([si]) => SHOPS[si].n))].slice(0, 4).join(", ")});
@@ -59,7 +59,8 @@ function viewGear(tabId){
   app.innerHTML = `${ph({title:"Equipment", sub:"Weapons, magatama and accessories with every way to craft or get them."})}
   <nav class="tabs gear-tabs">${GEAR_TABS.map(t => `<a href="#/gear/${t.id}" class="${t.id == tab.id ? "on" : ""}">${iconOf(t.ic)}<span>${t.label}</span><span class="n">${counts[t.id]}</span></a>`).join("")}</nav>
   <div class="toolbar gear-tb">
-    <input type="text" id="gq" placeholder="Search ${tab.label.toLowerCase()}…" aria-label="Search" value="${esc(st.q)}">
+    <input type="text" id="gq" placeholder="Search ${tab.label.toLowerCase()} (name, or lv 120-133)…" aria-label="Search" value="${esc(st.q)}">
+    <span class="lvrange" role="group" aria-label="Level range"><span>Lv</span><input type="number" id="glmin" min="1" max="999" inputmode="numeric" placeholder="min" aria-label="Minimum level" value="${st.lmin || ""}"><span>–</span><input type="number" id="glmax" min="1" max="999" inputmode="numeric" placeholder="max" aria-label="Maximum level" value="${st.lmax || ""}"></span>
     <select id="gsrc" aria-label="Source">${GEAR_SRC.map(([k, n]) => `<option value="${k}" ${st.src == k ? "selected" : ""}>${n}</option>`).join("")}</select>
     <select id="gsort" aria-label="Sort"><option value="lv" ${st.sort == "lv" ? "selected" : ""}>Highest level</option>${tab.kind == 8 ? `<option value="atk" ${st.sort == "atk" ? "selected" : ""}>Highest ATK</option>` : ""}<option value="n" ${st.sort == "n" ? "selected" : ""}>Name</option></select>
     <span class="sp"></span><span class="mute" id="gcount"></span>
@@ -73,16 +74,17 @@ function viewGear(tabId){
 
   let limit = 80;
   const draw = () => {
-    const q = st.q.trim().toLowerCase();
+    const L = lvQuery(st.q, st.lmin, st.lmax), q = L.q.toLowerCase();
+    const lvOf = i => gearRec(i)?.lv || ITEMS[i][6] || 0;
     let list = all.filter(i => {
       const it = ITEMS[i], s = srcOf.get(i);
       if (q && !(it[0] + " " + it[1]).toLowerCase().includes(q)) return false;
+      if ((L.min || L.max) && !L.ok(lvOf(i))) return false;
       if (tab.kind == 8 && st.cat >= 0 && gearRec(i)?.c != st.cat) return false;
       if (st.src == "any") return s.length > 0;
       if (st.src == "all") return true;
       return s.some(x => x.k == st.src);
     });
-    const lvOf = i => gearRec(i)?.lv || ITEMS[i][6] || 0;
     list.sort(st.sort == "n" ? (a, b) => ITEMS[a][0].localeCompare(ITEMS[b][0])
       : st.sort == "atk" ? (a, b) => (atkOf.get(b) || 0) - (atkOf.get(a) || 0)
       : (a, b) => lvOf(b) - lvOf(a) || ITEMS[b][4] - ITEMS[a][4] || ITEMS[a][0].localeCompare(ITEMS[b][0]));
@@ -99,6 +101,8 @@ function viewGear(tabId){
     store("od2-gear2-" + tab.id, st);
   };
   $("#gq").oninput = e => { st.q = e.target.value; limit = 80; draw(); };
+  const lvIn = (k, el) => el.oninput = () => { st[k] = Math.max(0, parseInt(el.value) || 0); limit = 80; draw(); };
+  lvIn("lmin", $("#glmin")); lvIn("lmax", $("#glmax"));
   $("#gsrc").onchange = e => { st.src = e.target.value; limit = 80; draw(); };
   $("#gsort").onchange = e => { st.sort = e.target.value; draw(); };
   $$("#gcat button").forEach(b => b.onclick = () => { st.cat = +b.dataset.c; $$("#gcat button").forEach(x => x.classList.toggle("on", x == b)); limit = 80; draw(); });

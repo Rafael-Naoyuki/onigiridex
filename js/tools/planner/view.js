@@ -16,7 +16,8 @@ function pickerModal(){
     <div class="modal-h"><b>Choose · ${title}</b><button class="xbtn" id="pkclose">✕</button></div>
     ${isW ? `<div class="cattabs"><button data-pkc="-1" class="${P.cat < 0 ? "on" : ""}">All</button>${Object.entries(CATS).map(([c, n]) => `<button data-pkc="${c}" class="${P.cat == c ? "on" : ""}">${catIcon(+c) ? iconOf(catIcon(+c)) : ""}${esc(n)}</button>`).join("")}</div>` : ""}
     <div class="cattabs elf"><button data-pke="-1" class="${P.el == null || P.el < 0 ? "on" : ""}">Any element</button>${[0,1,2,3,4,5,6,7,8,9,10,11,12].map(i => `<button data-pke="${i}" class="${P.el == i ? "on" : ""}"><span class="elb" style="--ec:${ATTR_COLORS[i]}">${ATTRS[i][1]}</span>${ATTRS[i][0]}</button>`).join("")}</div>
-    <div class="pkf"><input type="text" id="pkq" placeholder="Search by name or effect…" value="${esc(P.q || "")}" autocomplete="off">
+    <div class="pkf"><input type="text" id="pkq" placeholder="Search by name, effect or lv 120-133…" value="${esc(P.q || "")}" autocomplete="off">
+      <span class="lvrange" role="group" aria-label="Level range"><span>Lv</span><input type="number" id="pklmin" min="1" max="999" inputmode="numeric" placeholder="min" aria-label="Minimum level" value="${P.lmin || ""}"><span>–</span><input type="number" id="pklmax" min="1" max="999" inputmode="numeric" placeholder="max" aria-label="Maximum level" value="${P.lmax || ""}"></span>
       <select id="pksort"><option value="lv" ${P.sort=="lv"?"selected":""}>Level</option><option value="name" ${P.sort=="name"?"selected":""}>Name</option>${isW ? `<option value="atk" ${P.sort=="atk"?"selected":""}>ATK</option>` : `<option value="cost" ${P.sort=="cost"?"selected":""}>Cost</option>`}</select>
       <label><input type="checkbox" id="pklv" ${UI.lvOk ? "checked" : ""}> up to Lv ${BUILD.lv}</label></div>
     <div class="pklist" id="pklist"></div>
@@ -26,11 +27,12 @@ const wAtkMax = x => BuildCalc.weaponAttack(x, 100, x.enh ? BuildCalc.enhanceCap
 function drawPickList(){
   const P = UI.pick, box = $("#pklist"); if (!P || !box) return;
   const isW = P.t == "w", kind = !isW && P.i >= 4 ? 26 : 9;
-  const q = nrmName(P.q);
+  const L = lvQuery(P.q, P.lmin, P.lmax), q = nrmName(L.q);
   const txt = x => nrmName(x.n + " " + x.j + " " + (q.length > 2 ? x.o.map(o => optText(o).replace(/<[^>]+>/g, "")).join(" ") : ""));
   let list = isW ? BDB.weapons.filter(x => P.cat < 0 || x.c == P.cat) : BDB.crys.filter(x => x.k == kind);
   if (UI.lvOk) list = list.filter(x => x.lv <= BUILD.lv);
   if (q) list = list.filter(x => txt(x).includes(q));
+  if (L.min || L.max) list = list.filter(x => L.ok(x.lv));
   if (P.el >= 0) list = list.filter(x => itemElems(x).includes(P.el));
   const pop = n => POPULAR_ORN.some(p => nrmName(n).startsWith(p));
   const sorters = {lv: (a, b) => b.lv - a.lv || a.n.localeCompare(b.n), name: (a, b) => a.n.localeCompare(b.n),
@@ -454,6 +456,8 @@ function bindBuild(r){
     const q = $("#pkq"); if (q){ q.focus(); q.setSelectionRange(q.value.length, q.value.length);
       q.oninput = () => { UI.pick.q = q.value; clearTimeout(bindBuild.t); bindBuild.t = setTimeout(drawPickList, 120); }; }
     on("#pksort", "onchange", e => { UI.pick.sort = e.target.value; drawPickList(); });
+    on("#pklmin", "oninput", e => { UI.pick.lmin = Math.max(0, parseInt(e.target.value) || 0); drawPickList(); });
+    on("#pklmax", "oninput", e => { UI.pick.lmax = Math.max(0, parseInt(e.target.value) || 0); drawPickList(); });
     on("#pklv", "onchange", e => { UI.lvOk = e.target.checked; saveUI(); drawPickList(); });
     $$("[data-pke]").forEach(b => b.onclick = () => { UI.pick.el = +b.dataset.pke; re(); });
     $$("[data-pkc]").forEach(b => b.onclick = () => { UI.pick.cat = +b.dataset.pkc; re(); });

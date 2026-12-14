@@ -4,9 +4,12 @@
 function dungeonCard(d){
   const L0 = d.L.find(Boolean);
   const bosses = L0 ? [...new Set(L0.b)].map(b => E[b]?.n).filter(Boolean).slice(0, 2).join(", ") : "";
-  return `<a class="dcard" href="#/dungeon/${d.id}"><div class="t">${esc(d.n)} ${d.ara ? `<span class="badge b-ara">ARAMITAMA</span>` : ""}</div>
+  return `<a class="dcard ${d.ev == 1 ? "past-ev" : ""}" href="#/dungeon/${d.id}"><div class="t">${esc(d.n)} ${d.ara ? `<span class="badge b-ara">ARAMITAMA</span>` : ""}${evBadge(d)}</div>
     <div class="jp">${esc(d.j)}</div>${bosses ? `<div class="boss">Boss · ${esc(bosses)}</div>` : ""}<div class="lvpills">${lvPills(d)}</div></a>`;
 }
+// limited event dungeons: 2 = the event is running now, 1 = not running (hidden unless S.showEv)
+const evBadge = d => d.ev == 2 ? ` <span class="badge b-ev now" title="Limited event, running now">EVENT</span>` : d.ev == 1 ? ` <span class="badge b-ev" title="Limited event that is not running now">PAST EVENT</span>` : "";
+const evShown = d => S.showEv || d.ev != 1;
 // endgame tab: groups matched on the Japanese name (stable across translations)
 const ENDGAME = [
   {id:"purg", title:"Purgatorium", jp:"獄", sub:"The -Purgatorium- versions of the raid bosses: Gargoyles, Dragon Arks, Lucifer, Dullahan and Cursect Princess.", test: d => /-獄-$/.test(d.j)},
@@ -32,6 +35,7 @@ function viewDungeons(sub){
   <div class="toolbar">
     <input type="text" id="dq" placeholder="Filter by dungeon or region…" value="${esc(st.q)}">
     <label>Max level <input type="number" id="dlv" min="1" max="200" placeholder="any" value="${esc(st.maxLv)}" style="width:80px"></label>
+    <label title="Limited event dungeons whose event is not running now"><input type="checkbox" id="dshowev" ${S.showEv ? "checked" : ""}> show past events</label>
     <label><input type="checkbox" id="dev" ${st.ev ? "checked" : ""}> include empty / test</label>
     <span class="sp"></span>
     <div class="seg" id="dsort"><button data-s="region" class="${st.sort=="region"?"on":""}">By region</button><button data-s="lv" class="${st.sort=="lv"?"on":""}">By level</button></div>
@@ -41,6 +45,7 @@ function viewDungeons(sub){
     const q = st.q.trim().toLowerCase(), maxLv = +st.maxLv || 0;
     let list = DUN.filter(d => d.L.some(Boolean));
     if (!st.ev) list = list.filter(isPlayable);
+    const nPast = list.filter(d => !evShown(d)).length; list = list.filter(evShown);
     if (q) list = list.filter(d => (d.n + " " + d.j + " " + d.gn + " " + d.gj).toLowerCase().includes(q));
     if (maxLv) list = list.filter(d => d.L.some(L => L && L.lv > 0 && L.lv <= maxLv));
     const minLvOf = d => Math.min(...d.L.filter(L => L && L.lv > 0).map(L => L.lv), 9999);
@@ -59,13 +64,16 @@ function viewDungeons(sub){
         <div>${regs.map(([n, ds], i) => { const ml = minLv(ds); return `<section class="region" id="reg${i}"><div class="region-h"><h2>${esc(n)}</h2><span class="jp">${esc(ds[0].gn ? ds[0].gj : "")}</span><span class="count mute" style="font-size:12px">${ds.length} dungeons${ml < 9999 ? ` · from Lv ${ml}` : ""}</span></div>
           <div class="grid">${ds.map(dungeonCard).join("")}</div></section>`; }).join("")}</div></div>`;
     }
-    $("#dlist").innerHTML = list.length ? html : emptyState("No dungeons match", "Try another name or level.");
+    $("#dlist").innerHTML = (nPast ? `<div class="note ev-note">${nPast} limited event dungeon${nPast > 1 ? "s are" : " is"} hidden because ${nPast > 1 ? "their events are" : "its event is"} not running now. <button type="button" class="linkbtn" id="dshowev2">Show them</button></div>` : "")
+      + (list.length ? html : emptyState("No dungeons match", "Try another name or level."));
+    $("#dshowev2")?.addEventListener("click", () => { S.showEv = true; saveS(); $("#dshowev").checked = true; draw(); });
     $$("[data-jump]").forEach(a => a.onclick = ev => { ev.preventDefault(); document.getElementById(a.dataset.jump)?.scrollIntoView({behavior:"smooth"}); });
     store("od2-dfilter", st);
   };
   $("#dq").oninput = e => { st.q = e.target.value; draw(); };
   $("#dlv").oninput = e => { st.maxLv = e.target.value; draw(); };
   $("#dev").onchange = e => { st.ev = e.target.checked; draw(); };
+  $("#dshowev").onchange = e => { S.showEv = e.target.checked; saveS(); draw(); };
   $$("#dsort button").forEach(b => b.onclick = () => { st.sort = b.dataset.s; $$("#dsort button").forEach(x => x.classList.toggle("on", x == b)); draw(); });
   draw();
 }
@@ -110,7 +118,7 @@ function viewDungeon(id, qs){
   const wide = isWide();
   if (wide) body = pane("Floors & monsters", dFloors(), allMons.length) + `<div class="panes ${L.rr ? "d-panes" : ""}">${pane("Drops", dDrops(), drops.length)}${L.rr ? pane("Clear rewards", dRewards(), Object.keys(L.rr).length) : ""}</div>`;
   else body = tab == "drops" ? dDrops() : tab == "rewards" && L.rr ? dRewards() : dFloors();
-  app.innerHTML = `${ph({k: esc(d.gn || "Dungeon"), title: esc(d.n) + (d.ara ? ` <span class="badge b-ara">ARAMITAMA</span>` : ""), jp: d.j, sub: d.desc ? esc(d.desc) : "",
+  app.innerHTML = `${ph({k: esc(d.gn || "Dungeon"), title: esc(d.n) + (d.ara ? ` <span class="badge b-ara">ARAMITAMA</span>` : "") + evBadge(d), jp: d.j, sub: d.desc ? esc(d.desc) : "",
       actions: `${boss ? `<button class="btn pri" data-sim="${boss.eid}|${esc(boss.vname)}|${d.id}|${diff}">Simulate boss</button>` : ""}`})}
     <div class="ctlbar">${diffSeg(diff, d.L.map((x, i) => x ? i : -1).filter(i => i >= 0), i => `${DIFFS[i]} · ${d.L[i].lv > 0 ? "Lv " + d.L[i].lv : "—"}`)}${fixed ? `<span class="chip">Fixed party of <b>${L.fp}</b></span>` : partySeg()}${weekChips(d.id)}</div>
     <div class="tiles">

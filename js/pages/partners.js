@@ -3,6 +3,7 @@
 const PARTNERS = D.partners || [];
 const PT_TABS = [
   {id:"partners", t:0, label:"Partners", sub:"Characters you swap in with the Vanguard Swap key."},
+  {id:"possession", t:0, dp:1, label:"Divine Possession", sub:"Deities a partner turns into with Divine Possession (鬼神降ろし). Unlock one with its Awakening Book, then press the Vanguard Swap key while that partner is with you."},
   {id:"mounts", t:1, label:"Mounts", sub:"Mounts you ride into battle."},
   {id:"supports", t:2, label:"Supports", sub:"Support characters that fight next to you and level up with gifts."},
   {id:"yokai", t:3, label:"Yokai", sub:"Yokai partners from summon cards, in every colour variant."},
@@ -27,7 +28,9 @@ function ptVariant(v, p){
 }
 // what players confirmed where the game text is wrong
 const PT_HOW = {"0:20": "Obtained from a shop and a quest.", "0:22": "Obtained from a shop and a quest."};
-const ptCount = t => PARTNERS.filter(p => p.t == t).length;
+const ptInTab = (p, tab) => p.t == tab.t && (p.dp != null) == !!tab.dp;
+const ptTabOf = p => PT_TABS.find(x => ptInTab(p, x));
+const ptCount = tab => PARTNERS.filter(p => ptInTab(p, tab)).length;
 // card text: intro lines, then one block per awakening level
 function ptAwaken(text){
   const out = {intro: [], lv: []};
@@ -53,19 +56,19 @@ function viewPartners(tabId){
   setCrumbs(tab.t ? [["Partners", "#/partners"], [tab.label]] : [["Partners"]]);
   const st = load("od2-partners", {q: "", g: -1, rk: 0});
   app.innerHTML = `${ph({title: "Partners", sub: tab.sub})}
-  <nav class="tabs pt-tabs">${PT_TABS.map(t => `<a href="#/partners/${t.id}" class="${t.id == tab.id ? "on" : ""}">${t.label}<span class="n">${ptCount(t.t)}</span></a>`).join("")}</nav>
+  <nav class="tabs pt-tabs">${PT_TABS.map(t => `<a href="#/partners/${t.id}" class="${t.id == tab.id ? "on" : ""}">${t.label}<span class="n">${ptCount(t)}</span></a>`).join("")}</nav>
   <div class="toolbar">
     <input type="text" id="ptq" placeholder="Search ${tab.label.toLowerCase()}…" aria-label="Search ${tab.label.toLowerCase()}" value="${esc(st.q)}">
-    ${tab.t == 0 ? `<div class="seg" id="ptg" role="group" aria-label="Group"><button data-v="-1" class="${st.g == -1 ? "on" : ""}">All</button>${PT_GROUPS.map(([n, tip], i) => `<button data-v="${i}" title="${tip}" class="${st.g == i ? "on" : ""}">${n}</button>`).join("")}</div>` : ""}
+    ${tab.t == 0 && !tab.dp ? `<div class="seg" id="ptg" role="group" aria-label="Group"><button data-v="-1" class="${st.g == -1 ? "on" : ""}">All</button>${PT_GROUPS.map(([n, tip], i) => `<button data-v="${i}" title="${tip}" class="${st.g == i ? "on" : ""}">${n}</button>`).join("")}</div>` : ""}
     ${tab.t < 3 ? `<div class="seg" id="ptr" role="group" aria-label="Rank"><button data-v="0" class="${!st.rk ? "on" : ""}">Any rank</button><button data-v="1" class="${st.rk == 1 ? "on" : ""}">Platinum</button><button data-v="2" class="${st.rk == 2 ? "on" : ""}">Gold</button></div>` : ""}
     <span class="sp"></span><span class="mute" id="ptn"></span>
   </div>
   <div class="pt-grid" id="ptgrid"></div>`;
   const draw = () => {
     const q = searchNorm(st.q);
-    const list = PARTNERS.filter(p => p.t == tab.t && (tab.t != 0 || st.g < 0 || p.g == st.g) && (tab.t == 3 || !st.rk || p.rk == st.rk)
+    const list = PARTNERS.filter(p => ptInTab(p, tab) && (tab.t != 0 || tab.dp || st.g < 0 || p.g == st.g) && (tab.t == 3 || !st.rk || p.rk == st.rk)
       && (!q || searchNorm(p.n + " " + p.j).includes(q)));
-    $("#ptn").textContent = `${list.length} of ${ptCount(tab.t)}`;
+    $("#ptn").textContent = `${list.length} of ${ptCount(tab)}`;
     $("#ptgrid").innerHTML = list.map(p => `<a class="pt-card" href="#/partner/${p.t}/${p.id}">${ptPortrait(p)}
       <div class="pt-meta"><b>${esc(p.n)}</b>${p.j && p.j != p.n ? `<span class="jp">${esc(p.j)}</span>` : ""}<div class="pt-badges">${ptBadges(p)}</div></div></a>`).join("")
       || emptyState("Nothing found", "Try another name or filter.");
@@ -78,9 +81,9 @@ function viewPartners(tabId){
 }
 
 function viewPartner(t, id){
-  const p = PT_BY[t + ":" + id], tab = PT_TABS.find(x => x.t == t);
+  const p = PT_BY[t + ":" + id], tab = p && ptTabOf(p);
   if (!p || !tab) return notFound();
-  setCrumbs(t ? [["Partners", "#/partners"], [tab.label, `#/partners/${tab.id}`], [p.n]] : [["Partners", "#/partners"], [p.n]]);
+  setCrumbs(tab.id != "partners" ? [["Partners", "#/partners"], [tab.label, `#/partners/${tab.id}`], [p.n]] : [["Partners", "#/partners"], [p.n]]);
   remember(`#/partner/${t}/${id}`, p.n, tab.label);
   const aw = ptAwaken(p.cd);
   const card = p.c != null ? ITEMS[p.c] : null;
@@ -115,11 +118,15 @@ function viewPartner(t, id){
       </tbody></table></div></section>` : "";
   const weapon = p.w != null ? `<div class="pt-kv"><span>Starting weapon</span>${itemLink(p.w)}</div>` : "";
   const cats = t == 2 ? `<div class="pt-kv"><span>Main weapon</span><b>${(p.mc || []).map(c => esc(CATS[c] || "?")).join(" / ") || "—"}</b></div><div class="pt-kv"><span>Sub weapon</span><b>${(p.sc2 || []).map(c => esc(CATS[c] || "?")).join(" / ") || "—"}</b></div>` : "";
+  // Divine Possession: the deity and the partner it comes through link to each other
+  const ptLink = q => q ? `<a class="pt-mini" href="#/partner/0/${q.id}">${ptPortrait(q, "mini")}<b>${esc(q.n)}</b></a>` : "";
+  const dp = p.dp != null ? `<div class="pt-kv"><span>Summoned through</span>${ptLink(PT_BY["0:" + p.dp])}</div>`
+    : p.tf != null && PT_BY["0:" + p.tf] ? `<div class="pt-kv"><span>Divine Possession</span>${ptLink(PT_BY["0:" + p.tf])}</div>` : "";
   const stam = p.st ? `<div class="pt-kv"><span>Base stamina</span><b>${fmt(p.st)}</b></div>` : "";
   app.innerHTML = `<div class="pt-detail">
     <aside class="pt-side">${ptPortrait(p, "big")}
       <div class="pt-side-meta"><h1>${esc(p.n)}</h1>${p.j && p.j != p.n ? `<div class="jp">${esc(p.j)}</div>` : ""}<div class="pt-badges">${ptBadges(p)}</div>
-      ${weapon}${cats}${stam}</div></aside>
+      ${dp}${weapon}${cats}${stam}</div></aside>
     <div class="pt-body">${unlock}${nat}${fav}${awaken}${variants}${stats}
       ${p.p ? `<section class="card"><h3>Profile</h3><div class="pt-profile">${esc(p.p).split(/\n{2,}/).map(par => `<p>${par.replace(/\n/g, " ")}</p>`).join("")}</div></section>` : ""}</div>
   </div>`;
