@@ -39,6 +39,36 @@ function capBuffPicker(attr, chosen, mine = []){
 // ---------------------------------------------------------------- persistent state
 function load(k, def){ try{ const v = JSON.parse(localStorage.getItem(k) || "null"); return v ? Object.assign({}, def, v) : Object.assign({}, def); }catch(e){ return Object.assign({}, def); } }
 function store(k, v){ try{ localStorage.setItem(k, JSON.stringify(v)); }catch(e){} }
+
+// Saved item references (Farm Planner, Farm Finder, Dissolution, recent pages) are indices into D.items. A data update can
+// insert items and shift them, so the item list they were saved with is kept (kind:id) and they are remapped when it changes.
+(function migrateItemRefs(){
+  try {
+    const keys = D.items.map(it => it[2] + ":" + it[3]), sig = keys.join(",");
+    const prev = localStorage.getItem("od2-ikeys");
+    if (prev == sig) return;
+    let to = null;   // old index -> new index (-1 = gone)
+    if (prev){ const pos = new Map(keys.map((k, i) => [k, i])); const old = prev.split(","); to = i => old[i] != null && pos.has(old[i]) ? pos.get(old[i]) : -1; }
+    else {
+      // first visit with this code: state saved before the 2026-12-14 update used the earlier item list ([start, count, shift])
+      let h = 2166136261; for (let i = 0; i < sig.length; i++){ h ^= sig.charCodeAt(i); h = Math.imul(h, 16777619) >>> 0; }
+      const RUNS = [[2991, 1019, 6], [4010, 1, -1018], [4011, 307, 5], [4318, 1, -1325], [4319, 49, 4], [4368, 1, -1374], [4369, 3436, 3], [7805, 1, -4809], [7806, 158, 2], [7964, 42, 4], [8006, 82, 6], [8088, 19, 8]];
+      if (h == 227667212) to = i => { for (const [s, n, d] of RUNS) if (i >= s && i < s + n) return i + d; return i; };
+    }
+    if (to){
+      const get = k => { try { return JSON.parse(localStorage.getItem(k) || "null"); } catch(e){ return null; } };
+      const put = (k, v) => localStorage.setItem(k, JSON.stringify(v));
+      const re = o => { const r = {}; for (const k in o){ const n = to(+k); if (n >= 0) r[n] = o[k]; } return r; };
+      const farm = get("od2-farm"); if (farm && Array.isArray(farm.items)){ farm.items = farm.items.map(to).filter(i => i >= 0); put("od2-farm", farm); }
+      const plan = get("od2-plan");
+      if (plan){ if (Array.isArray(plan.targets)) plan.targets = plan.targets.map(t => Object.assign(t, {i: to(t.i)})).filter(t => t.i >= 0);
+        for (const k of ["own", "nocraft", "rsel"]) if (plan[k]) plan[k] = re(plan[k]); put("od2-plan", plan); }
+      const dis = get("od2-dis"); if (dis && dis.sel != null){ dis.sel = to(dis.sel); if (dis.sel < 0) dis.sel = null; put("od2-dis", dis); }
+      const rec = get("od2-recent"); if (Array.isArray(rec)) put("od2-recent", rec.map(x => { const m = /^#\/item\/(\d+)(.*)$/.exec(x.h || ""); if (!m) return x; const n = to(+m[1]); return n >= 0 ? Object.assign(x, {h: "#/item/" + n + m[2]}) : null; }).filter(Boolean));
+    }
+    localStorage.setItem("od2-ikeys", sig);
+  } catch(e){}
+})();
 const S = load("od2-state", {diff:0, party:1, theme:null});
 const SIM = load("od2-sim", {
   cat:0, atk:150000, sf:500, el:[250,250,250,250,250,250,250,250,250,250,250,0,0], cri:100, crd:300, cdc:0,

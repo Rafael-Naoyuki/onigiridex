@@ -6,6 +6,7 @@
        [t, "d", mat, rgb, ms] diffuse fade · [t, "e", mat, from, to, ms] glow · [t, "uv", mat, u, v] scroll per second
        [t, "uvto", mat, u, v, ms] scroll to · [t, "rot", h, p, b] spin deg/s · [t, "rotto", h, p, b] turn to
        [t, "zoom", x, y, z, ms] scale to · [t, "zoomat", x, y, z] scale per second · [t, "bb"] faces the camera
+       [t, "mv", x, y, z, local] drift per second · [t, "mvto", x, y, z, ms, local] move to an offset
        [t, "add"|"unlit"|"nodepth", mat] material mode
    - scene extras.fx: the weapon's own script
    - node extras.efx: an effect mesh from the weapon's .kfx {t0, t1, speed, fin, fout, per, fx}
@@ -39,7 +40,7 @@ function selfLit(m, on){
 
 // ---- script timeline: state of every track at time tau (ms)
 function fxState(fx, tau){
-  const st = {d: {}, e: {}, uv: {}, uvto: {}, rot: null, rotto: null, zoom: null, zoomat: null, bb: false};
+  const st = {d: {}, e: {}, uv: {}, uvto: {}, rot: null, rotto: null, zoom: null, zoomat: null, bb: false, mv: null, mvto: null};
   const lerp = (a, b, k) => a.map((x, n) => x + (b[n] - x) * k);
   const at = (tr, t) => tr ? (tr.ms > 0 ? lerp(tr.from, tr.to, Math.min(1, Math.max(0, (t - tr.t) / tr.ms))) : tr.to) : null;
   const run = (list, t, shift) => { for (const e of list){ const te = e[0] + shift; if (te > t) break;
@@ -53,6 +54,10 @@ function fxState(fx, tau){
       case "zoom": st.zoom = {t: te, from: at(st.zoom, te) || [1, 1, 1], to: [e[2], e[3], e[4]], ms: e[5]}; break;
       case "zoomat": st.zoomat = [e[2], e[3], e[4]]; break;
       case "bb": st.bb = true; break;
+      case "mv": { const o = st.mvto ? at(st.mvto, te) : null, base = st.mv ? mvAt(st.mv, te) : [0, 0, 0];
+        st.mv = {t: te, from: o ? o.map((x, n) => x + base[n]) : base, v: [e[2], e[3], e[4]], local: e[5]}; st.mvto = null; break; }
+      case "mvto": { const cur = st.mv ? mvAt(st.mv, te) : (st.mvto ? at(st.mvto, te) : [0, 0, 0]);
+        st.mvto = {t: te, from: cur, to: [e[2], e[3], e[4]], ms: e[5], local: e[6]}; st.mv = null; break; }
     } } };
   run(fx.init || [], 0, 0);
   const ev = fx.ev || [], L = fx.loop;
@@ -64,12 +69,15 @@ function fxState(fx, tau){
     run(lap, local + k * len, k * len);
     tau = local + k * len;
   } else run(ev, tau, 0);
-  const out = {d: {}, e: {}, uv: st.uv, uvto: {}, rot: st.rot, rotto: st.rotto, zoom: at(st.zoom, tau), zoomat: st.zoomat, bb: st.bb};
+  const out = {d: {}, e: {}, uv: st.uv, uvto: {}, rot: st.rot, rotto: st.rotto, zoom: at(st.zoom, tau), zoomat: st.zoomat, bb: st.bb,
+    mv: st.mv ? mvAt(st.mv, tau) : st.mvto ? at(st.mvto, tau) : null, mvLocal: (st.mv || st.mvto)?.local};
   for (const k in st.d) out.d[k] = at(st.d[k], tau);
   for (const k in st.e) out.e[k] = at(st.e[k], tau);
   for (const k in st.uvto) out.uvto[k] = at(st.uvto[k], tau);
   return out;
 }
+// offset reached by a drift (units per second) at time t (ms)
+function mvAt(mv, t){ const k = Math.max(0, t - mv.t) / 1000; return mv.from.map((x, n) => x + mv.v[n] * k); }
 // where an effect is in its .kfx at weapon time t: null = not showing
 function efxTime(tl, t){
   const kt = tl.per > 0 ? t % tl.per : t;
@@ -77,7 +85,17 @@ function efxTime(tl, t){
   let a = 1;
   if (tl.fin && kt < tl.t0 + tl.fin) a = (kt - tl.t0) / tl.fin;
   if (kt > tl.t1) a = tl.fout ? 1 - (kt - tl.t1) / tl.fout : 0;
-  return {st: (kt - tl.t0) * (tl.speed || 1), a: Math.max(0, Math.min(1, a))};
+  return {st: (kt - tl.t0) * (tl.speed || 1), a: Math.max(0, Math.min(1, a)), c: fadeTint(tl, kt)};
+}
+const WHITE = {r: 1, g: 1, b: 1};
+// .kfx colour fade (FADE_RGB/RGBA): tinted by fc from the start (over fci ms) and again toward the end of the life (last fco ms)
+function fadeTint(tl, kt){
+  if (!tl.fc) return null;
+  let f = 0;
+  if (tl.fci >= 0) f = tl.fci > 0 ? Math.max(0, 1 - (kt - tl.t0) / tl.fci) : (kt <= tl.t0 ? 1 : 0);
+  if (tl.fco > 0) f = Math.max(f, Math.min(1, (kt - (tl.t1 - tl.fco)) / tl.fco));
+  f = Math.max(0, Math.min(1, f));
+  return tl.fc.map(x => 1 + (x - 1) * f);
 }
 
 // ---- particles (.pt2): bursts of textured points, simulated on the CPU, drawn as one THREE.Points per system
@@ -111,7 +129,7 @@ function makeParticles(T, def, scene){
   return {def, groups, fired: new Set(), lastSt: -1};
 }
 const rnd = r => (Math.random() * 2 - 1) * r;
-function stepParticles(T, ps, t, dt, world, alpha){
+function stepParticles(T, ps, t, dt, world, alpha, tint){
   const tl = efxTime(ps.def, t);
   if (tl){
     if (tl.st < ps.lastSt) ps.fired.clear();             // the .kfx looped: the bursts can fire again
@@ -138,7 +156,8 @@ function stepParticles(T, ps, t, dt, world, alpha){
       q.v.y -= q.g * dt; q.p.addScaledVector(q.v, dt);
       const k = q.age / q.life, c = curve(g.m.color, k, true) || [1, 1, 1, 1], sc = curve(g.m.scale, k, false) ?? 1;
       g.pos[n * 3] = q.p.x; g.pos[n * 3 + 1] = q.p.y; g.pos[n * 3 + 2] = q.p.z;
-      g.col[n * 4] = c[0]; g.col[n * 4 + 1] = c[1]; g.col[n * 4 + 2] = c[2]; g.col[n * 4 + 3] = c[3] * alpha;
+      const k4 = tint || [1, 1, 1, 1];
+      g.col[n * 4] = c[0] * k4[0]; g.col[n * 4 + 1] = c[1] * k4[1]; g.col[n * 4 + 2] = c[2] * k4[2]; g.col[n * 4 + 3] = c[3] * alpha * k4[3];
       g.size[n] = q.size * sc; n++;
     }
     g.geo.setDrawRange(0, n);
@@ -204,7 +223,7 @@ function mountModel(){
       if (!man || !fxOn || !alive) return;
       groups[0].fx = man.fx || null;
       await Promise.all((man.e || []).map(async e => {
-        const tl = {t0: e.t0, t1: e.t1, speed: e.speed, fin: e.fin, fout: e.fout, per: e.per};
+        const tl = {t0: e.t0, t1: e.t1, speed: e.speed, fin: e.fin, fout: e.fout, per: e.per, fc: e.fc, fci: e.fci, fco: e.fco};
         const a = await asset(e.src).catch(() => null);
         if (!a || !fxOn || !alive) return;
         if (e.src.endsWith(".json")){ systems.push(makeParticles(T, Object.assign({}, a, tl, {m: e.m}), scene)); return; }
@@ -245,17 +264,20 @@ function mountModel(){
     }, undefined, () => { stage.innerHTML = `<div class="m3d-load">Could not load the model.</div>`; });
     function apply(t, dt){
       for (const gr of groups){
-        let st = t, a = 1;
-        if (gr.tl){ const et = efxTime(gr.tl, t); gr.obj.visible = !!et; if (!et) continue; st = et.st; a = et.a; }
-        if (!gr.fx){ if (gr.tl) for (const m of gr.mats){ if (m.add) m.mt.color.setRGB(m.base.r * a, m.base.g * a, m.base.b * a); else { m.mt.opacity = a; m.mt.transparent = true; } } continue; }
+        let st = t, a = 1, k = [1, 1, 1, 1];
+        if (gr.tl){ const et = efxTime(gr.tl, t); gr.obj.visible = !!et; if (!et) continue; st = et.st; a = et.a; if (et.c) k = et.c; }
+        if (!gr.fx){ if (gr.tl) for (const m of gr.mats){ if (m.add) m.mt.color.setRGB(m.base.r * a * k[0] * k[3], m.base.g * a * k[1] * k[3], m.base.b * a * k[2] * k[3]);
+          else { m.mt.color.setRGB(m.base.r * k[0], m.base.g * k[1], m.base.b * k[2]); m.mt.opacity = a * k[3]; m.mt.transparent = true; } } continue; }
         const s = fxState(gr.fx, st), get = (o, n) => o[n] !== undefined ? o[n] : o["*"];
         for (const m of gr.mats){
           const d = get(s.d, m.name) || [1, 1, 1], f = gr.tl ? a : 1;
+          // an effect's setDiffuse replaces its material colour (the fire Meditation aura's material is cyan, the script makes it orange)
+          const B = gr.tl && (s.d[m.name] || s.d["*"]) ? WHITE : m.base;
           if (gr.tl && !m.add){   // blended effect mesh: the script colour is how visible it is (black = gone), not a tint
             const v = Math.max(d[0], d[1], d[2]);
-            m.mt.color.setRGB(m.base.r * Math.min(1, d[0] / (v || 1)), m.base.g * Math.min(1, d[1] / (v || 1)), m.base.b * Math.min(1, d[2] / (v || 1)));
-            m.mt.opacity = v * f; m.mt.transparent = true;
-          } else if (s.d[m.name] || s.d["*"] || gr.tl) m.mt.color.setRGB(m.base.r * d[0] * f, m.base.g * d[1] * f, m.base.b * d[2] * f);
+            m.mt.color.setRGB(B.r * Math.min(1, d[0] / (v || 1)) * k[0], B.g * Math.min(1, d[1] / (v || 1)) * k[1], B.b * Math.min(1, d[2] / (v || 1)) * k[2]);
+            m.mt.opacity = v * f * k[3]; m.mt.transparent = true;
+          } else if (s.d[m.name] || s.d["*"] || gr.tl){ const g = m.add ? k[3] : 1; m.mt.color.setRGB(B.r * d[0] * f * k[0] * g, B.g * d[1] * f * k[1] * g, B.b * d[2] * f * k[2] * g); }
           const e = get(s.e, m.name); if (e && m.mt.emissive && !m.add) m.mt.emissive.setRGB(e[0], e[1], e[2]);
           // setDiffuse(black) with no glow track (Moonlight "light" variants): in the game the material's white Ke then lights
           // the texture by itself, so the weapon shines in its own colours instead of turning black
@@ -272,6 +294,10 @@ function mountModel(){
           if (s.zoomat && dt){ gr.za = (gr.za || [0, 0, 0]).map((x, i) => x + s.zoomat[i] * dt); } else if (!dt) gr.za = [0, 0, 0];
           const za = gr.za || [0, 0, 0];
           o.scale.set(gr.base.scale.x * Math.max(z[0] + za[0], 0.001), gr.base.scale.y * Math.max(z[1] + za[1], 0.001), gr.base.scale.z * Math.max(z[2] + za[2], 0.001));
+          // drift (smoveAt / smoveTo): along the effect's own axes, or the parent's for moveAt / moveTo
+          const off = new T.Vector3(...(s.mv || [0, 0, 0]));
+          if (s.mvLocal) off.multiply(gr.base.scale).applyQuaternion(gr.base.quat);
+          o.position.copy(gr.base.pos).add(off);
         }
         if (s.rot && dt){ gr.spin.y += s.rot[0] * Math.PI / 180 * dt; gr.spin.x += s.rot[1] * Math.PI / 180 * dt; gr.spin.z += s.rot[2] * Math.PI / 180 * dt; }
         if (s.rot || s.rotto){
@@ -288,7 +314,7 @@ function mountModel(){
       if (root) root.updateMatrixWorld(true);
       for (const ps of systems){
         const et = efxTime(ps.def, t);
-        stepParticles(T, ps, t, dt, root.matrixWorld.clone().multiply(new T.Matrix4().fromArray(ps.def.m)), et ? et.a : 1);
+        stepParticles(T, ps, t, dt, root.matrixWorld.clone().multiply(new T.Matrix4().fromArray(ps.def.m)), et ? et.a : 1, et && et.c);
       }
     }
     function warm(t){   // run the particles up to time t so a still frame has particles in it
