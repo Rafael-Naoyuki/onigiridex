@@ -26,6 +26,7 @@ const simSecOpen = (k, def) => SIM.secs && k in SIM.secs ? SIM.secs[k] : def;
 //   boss resistance down (Lady Daruma), and buffs on you: ATK % and element. Same kind of effect does not stack: the biggest counts.
 const PARTY_EL = {slash:0, strike:1, pierce:2, thrust:2, impact:1, fire:3, ice:4, elec:5, dark:6, water:7, earth:8, wind:9, holy:10, poison:11, fly:12};
 const rkRoman = r => ["", "I", "II", "III", "IV", "V"][r] || "";
+const enBase = n => (n || "").replace(/\s*-?\s*(I|II|III|IV|V|[1-5])\s*-?\s*$/, "").trim();
 const PSUP_BY = new Map((D.psup || []).map(p => [p.id, p]));
 // one row per skill family; label in English from what it does
 function psupFams(pid){
@@ -34,10 +35,10 @@ function psupFams(pid){
   for (const sk of p.sk){
     const e = sk.e.filter(e => PARTY_EL[e.s] != null || e.s == "atk" || e.s == "conv"); if (!e.length) continue;
     if (e[0].s == "conv"){   // element conversions: one row, one of them active at a time (the game keeps a single enchant)
-      const f = fams.get("conv") || {k: "conv", j: sk.f.replace(/\s*\S+・\S+$/, ""), boss: false, conv: true, opts: []}; fams.set("conv", f);
-      f.opts.push({id: String(sk.i), rk: 0, e, t: sk.t, d: sk.d}); continue;
+      const f = fams.get("conv") || {k: "conv", j: sk.f.replace(/\s*\S+・\S+$/, ""), en: (sk.n || "").replace(/:.*$/, ""), boss: false, conv: true, opts: []}; fams.set("conv", f);
+      f.opts.push({id: String(sk.i), rk: 0, e, t: sk.t, d: sk.d, n: sk.n}); continue;
     }
-    const f = fams.get(sk.f) || {k: sk.f, j: sk.f, boss: e[0].tg == "boss", opts: []}; fams.set(sk.f, f);
+    const f = fams.get(sk.f) || {k: sk.f, j: sk.f, en: enBase(sk.n), boss: e[0].tg == "boss", opts: []}; fams.set(sk.f, f);
     f.opts.push({id: String(sk.i), rk: sk.rk, e, t: sk.t, d: sk.d});
   }
   const what = e => e.map(x => x.s == "conv" ? `${ATTRS[PARTY_EL[x.r]][0]} → ${ATTRS[PARTY_EL[x.w]][0]}` : x.s == "atk" ? `ATK +${x.v}%` : `${ATTRS[PARTY_EL[x.s]][0]} ${x.v > 0 ? "+" : "−"}${Math.abs(x.v)}`).join(", ");
@@ -95,7 +96,7 @@ function partyTarget(tg){
 function partyBody(){
   const on = SIM.psup || {}, pid = +on.p || 0, fams = psupFams(pid);
   const pname = id => (D.partners.find(p => p.id == id) || {}).n || "#" + id;
-  const row = f => `<label class="pty-row"><span class="pty-n"><span>${esc(f.n)}</span><span class="jp">${esc(f.j)}</span></span>
+  const row = f => `<label class="pty-row"><span class="pty-n"><span>${esc(f.en || f.j)}</span><span class="mute pty-what">${esc(f.n)}</span></span>
     <select data-psk="${esc(f.k)}" aria-label="${esc(f.n)}"><option value="">Off</option>${f.opts.map(o => `<option value="${o.id}" ${on.s && on.s[f.k] == o.id ? "selected" : ""} title="${esc(o.d || "")}">${esc(o.label)}</option>`).join("")}</select></label>`;
   return `<div class="hint">Your support partner's own skills. Switched on = kept up the whole fight. The same kind of effect doesn't stack in the game, so only the biggest one counts.</div>
     <label class="sim-f"><span>Support partner</span><select id="psupP" aria-label="Support partner"><option value="">None</option>${(D.psup || []).map(p => `<option value="${p.id}" ${p.id == pid ? "selected" : ""}>${esc(pname(p.id))}</option>`).join("")}</select></label>
