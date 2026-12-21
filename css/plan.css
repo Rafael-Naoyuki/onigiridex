@@ -280,3 +280,4 @@ details.pn[open]>summary .pn-row::before{transform:rotate(90deg)}
 @media (max-width:700px){.dtabs{flex-wrap:wrap;overflow-x:visible}}
 .su-raw{list-style:none;margin:0;padding:0}
 .su-raw li{display:flex;flex-wrap:wrap;gap:6px;align-items:baseline;padding:6px 0;border-bottom:1px dashed var(--line)}
+.sf-max{display:inline-block;margin-left:3px;padding:0 6px;border-radius:999px;font-size:10px;font-weight:800;letter-spacing:.6px;line-height:16px;vertical-align:1px;color:#fff;background:var(--jade);cursor:help}

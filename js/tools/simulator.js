@@ -380,7 +380,7 @@ function drawSimResults(){
     ${simOptions(tg)}
     ${loadout.length ? `<div class="sx-sub">Your rotation <span class="mute">${loadout.length}/${SIM_SLOTS}</span></div>
       <div class="sim-slots" aria-label="Skills in the rotation">${loadout.map((id, i) => { const sk = SKBY[id];
-      return `<button class="sim-slot on" data-unpick="${id}" style="--c:${colorOf.get(id)}" title="Remove ${esc(sk.n)}"><i>${i + 1}</i><span>${esc(sk.n.replace(/^Ougi /, ""))}</span>${sk.seal ? `<em>SEAL</em>` : sk.o ? `<em>OUGI</em>` : ""}<b aria-hidden="true">✕</b></button>`; }).join("")}
+      return `<button class="sim-slot on" data-unpick="${i}" style="--c:${colorOf.get(id)}" title="Remove ${esc(sk.n)}"><i>${i + 1}</i><span>${esc(sk.n.replace(/^Ougi /, ""))}</span>${sk.seal ? `<em>SEAL</em>` : sk.o ? `<em>OUGI</em>` : ""}<b aria-hidden="true">✕</b></button>`; }).join("")}
       ${full ? "" : `<button class="sim-slot add" id="toList"><i>+</i><span class="mute">Add a skill</span></button>`}</div>
       ${loadout.some(id => SKBY[id]?.seal) ? `<div class="sx-note sx-sealnote"><span>Seal skills switch the weapon bonuses on. They are not part of the damage rotation.</span>
         <label class="sx-chk"><input type="checkbox" id="sealDmg" ${SIM.sealDmg ? "checked" : ""}> Count them as damage skills</label></div>` : ""}` : ""}
@@ -418,11 +418,17 @@ function drawSimResults(){
   $$("#stbl th.s").forEach(th => { th.classList.toggle("sorted", th.dataset.s == SIM.sort); th.onclick = () => { SIM.sort = th.dataset.s; saveSim(); redraw(); }; });
   $$("[data-pick]").forEach(c => c.onclick = () => {
     const id = +c.dataset.pick;
-    if (SIM.loadout.includes(id)) SIM.loadout = SIM.loadout.filter(x => x != id);
-    else { if (loadout.length >= SIM_SLOTS) return; SIM.loadout = [...new Set([...SIM.loadout, id])]; }
+    // a skill can sit in the rotation more than once (copies): clicking a picked row removes one copy, never the others
+    if (SIM.loadout.includes(id)) SIM.loadout.splice(SIM.loadout.lastIndexOf(id), 1);
+    else { if (loadout.length >= SIM_SLOTS) return; SIM.loadout = [...SIM.loadout, id]; }
     saveSim(); redraw();
   });
-  $$("[data-unpick]").forEach(c => c.onclick = () => { SIM.loadout = SIM.loadout.filter(x => x != c.dataset.unpick); saveSim(); redraw(); });
+  // remove exactly the clicked slot (the n-th skill of this weapon type in SIM.loadout)
+  $$("[data-unpick]").forEach(c => c.onclick = () => {
+    let n = +c.dataset.unpick;
+    const at = SIM.loadout.findIndex(id => SKBY[id] && SKBY[id].c == SIM.cat && n-- == 0);
+    if (at >= 0) SIM.loadout.splice(at, 1);
+    saveSim(); redraw(); });
   if ($("#toList")) $("#toList").onclick = toList;
   if ($("#toList2")) $("#toList2").onclick = toList;
   if ($("#useRot")) $("#useRot").onclick = () => { SIM.loadout = [...SIM.loadout.filter(id => SKBY[id]?.c != SIM.cat), ...rotIds.slice(0, SIM_SLOTS)]; saveSim(); redraw(); };

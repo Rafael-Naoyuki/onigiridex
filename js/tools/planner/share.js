@@ -110,6 +110,12 @@ function shareAfterRender(r){
 // ---------------------------------------------------------------- damage of the active weapon's skills (Damage tab)
 // Same formula as the Boss Simulator (calcSkillServer), against a test target, so gear changes show up as damage.
 // "Set as base" keeps today's numbers to compare the next changes with.
+// Skill Force with the game's cap (SKILL_POWER_MAX): "500% MAX" badge instead of the raw sum
+function sfCapped(v){
+  const cap = META.skillPowerMax || 500;
+  if (v <= cap) return fmt(v) + "%";
+  return `${cap}% <span class="sf-max" title="Skill Force is capped at ${cap}%. Your items give ${fmt(v)}%, so ${fmt(v - cap)}% is wasted and could go to another stat.">MAX</span>`;
+}
 let DMG_BASE = (() => { try { return JSON.parse(localStorage.getItem("od2-dmgbase") || "null"); } catch(e){ return null; } })();
 function buildDamageRows(r){
   const W = BUILD.weapons[BUILD.active];
@@ -129,8 +135,9 @@ function buildDamageRows(r){
 function buildDamagePanel(r){
   const T = UI.dmgT || {def: 0, res: 50};
   const rows = buildDamageRows(r);
-  const base = DMG_BASE && DMG_BASE.w == (BUILD.weapons[BUILD.active] || {}).id ? DMG_BASE : null;
-  const delta = row => { const b0 = base?.v?.[row.id]; if (!b0 || !row.total) return "";
+  const base = DMG_BASE && DMG_BASE.v && rows.some(x => DMG_BASE.v[x.id]) ? DMG_BASE : null;
+  const baseW = base && base.w != (BUILD.weapons[BUILD.active] || {}).id && WBY[base.w] ? WBY[base.w].n : "";
+  const delta = row => { const b0 = base?.v?.[row.id]; if (!b0 || !row.total) return `<span class="mute" title="This skill was not in the base">—</span>`;
     const p = (row.total / b0 - 1) * 100; if (Math.abs(p) < 0.05) return `<span class="dm-d">±0%</span>`;
     return `<span class="dm-d ${p > 0 ? "up" : "down"}">${p > 0 ? "+" : "−"}${Math.abs(p).toFixed(1)}%</span>`; };
   return `<div class="dm-tgt">
@@ -139,10 +146,10 @@ function buildDamagePanel(r){
       ${rows.length ? `<button class="btn sm" id="dmbase" title="Keep these numbers to compare your next changes with">${base ? "Update base" : "Set as base"}</button>` : ""}
     </div>
     ${rows.length ? `<table class="dm-tbl"><thead><tr><th>Skill</th><th class="r">Hits</th><th class="r">Per use</th>${base ? `<th class="r">vs base</th>` : ""}</tr></thead><tbody>
-      ${rows.map(x => `<tr><td><a href="#/skill/${x.id}">${esc(x.sk.n)}</a>${x.ougi ? ` <span class="badge b-elite">OUGI</span>` : ""}<div class="mute dm-sub">Skill Force ${x.sf > (META.skillPowerMax || 500) ? `${META.skillPowerMax || 500}% <span title="Capped at ${META.skillPowerMax || 500}% (items give ${fmt(x.sf)}%)">(${fmt(x.sf)})</span>` : fmt(x.sf) + "%"}${x.capHits ? ` · ${x.capHits} hit${x.capHits > 1 ? "s" : ""} at the damage cap` : ""}</div></td>
+      ${rows.map(x => `<tr><td><a href="#/skill/${x.id}">${esc(x.sk.n)}</a>${x.ougi ? ` <span class="badge b-elite">OUGI</span>` : ""}<div class="mute dm-sub">Skill Force ${sfCapped(x.sf)}${x.capHits ? ` · ${x.capHits} hit${x.capHits > 1 ? "s" : ""} at the damage cap` : ""}</div></td>
         <td class="r num">${x.hits}</td><td class="r num"><b>${fmtM(x.total)}</b><div class="mute dm-sub">${fmtM(x.perHit)} / hit</div></td>${base ? `<td class="r">${delta(x)}</td>` : ""}</tr>`).join("")}
     </tbody></table>` : `<div class="mute" style="padding:10px 2px">${!r.weapon ? "Pick a weapon first." : [...(BUILD.weapons[BUILD.active]?.skills || []), ...(BUILD.weapons[BUILD.active]?.ougi || [])].some(id => SKBY[id]?.nd) ? "These skills heal or buff instead of dealing damage: see the Support tab." : "Give the active weapon some skills or ougi to see their damage."}</div>`}
-    <div class="hint">Average per use (crit chance included) against a test target with the DEF and resistance above, damage cap ${fmtM(MAX_DMG + r.extraDmgLimit + capBuffSum(buildCaps()))}. Same formula as the Boss Simulator, which also handles real bosses.${base ? ` Base set ${esc(base.when)}.` : ""}</div>`;
+    <div class="hint">Average per use (crit chance included) against a test target with the DEF and resistance above, damage cap ${fmtM(MAX_DMG + r.extraDmgLimit + capBuffSum(buildCaps()))}. Same formula as the Boss Simulator, which also handles real bosses.${base ? ` Base${baseW ? `: <b>${esc(baseW)}</b>,` : ""} set ${esc(base.when)}.` : ""}</div>`;
 }
 function bindDamagePanel(re){
   const set = () => { UI.dmgT = {def: +($("#dmdef")?.value || 0), res: +($("#dmres")?.value || 0)}; store("od2-bui", UI); };
