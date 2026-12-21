@@ -88,6 +88,8 @@ function condGroups(list){
 function fxValue(x){
   if (x.count) return x.n > 1 ? "×" + x.n : "";
   if (x.grp == "Elements" && x.total > 250) return `+250%<small class="capd" title="Elements cap at 250% (items give ${x.total}%)"> (${x.total})</small>`;
+  const sfCap = META.skillPowerMax || 500;
+  if (x.grp == "Skill Force" && x.total > sfCap) return `+${sfCap}%<small class="capd" title="Skill Force caps at ${sfCap}% per weapon type and rank (items give ${x.total}%)"> (${x.total})</small>`;
   return signed(x.total) + x.unit;
 }
 function effectPanel(r){
