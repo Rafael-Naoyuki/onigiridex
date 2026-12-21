@@ -95,8 +95,16 @@ function supRow(sk, st, opts){
     lines.push(`<div class="su-l"><span class="su-k heal">Revive</span><b>${hp != null ? supNum(hp) + " HP" : e.hpr + "% HP"}</b><span class="mute">${e.sp ? ` · SP ${e.sp}%` : ""} · ${Math.round(ch * land)}% success</span>
       ${e.mnd ? `<span class="su-m ${land < 1 ? "bad" : ""}">MND ${st.mnd}/${e.mnd}</span>` : ""}</div>`);
   }
-  for (const e of su.e.filter(e => e.k == "regen" || e.k == "spregen")){
-    lines.push(`<div class="su-l"><span class="su-k heal">${e.k == "regen" ? "HP regen" : "SP regen"}</span><b>+${fmt(e.h || 0)}</b><span class="mute"> every second${e.t ? ` for ${supSec(e.t)}` : ""}${e.self ? " (on you)" : ""}</span>${e.k == "regen" ? `<span class="su-m" title="Raw value from the skill file; not checked in game yet">unconfirmed unit</span>` : ""}</div>`);
+  for (const e of su.e.filter(e => e.k == "regen")){
+    lines.push(`<div class="su-l"><span class="su-k heal">HP regen</span><b>+${fmt(e.h || 0)}</b><span class="mute"> every second${e.t ? ` for ${supSec(e.t)}` : ""}${e.self ? " (on you)" : ""}</span><span class="su-m" title="Raw value from the skill file; not checked in game yet">unconfirmed unit</span></div>`);
+  }
+  for (const e of su.e.filter(e => e.k == "spregen")){
+    // server (AttackEffect SP_HEALING): heal + 10 x (max ATK - base ATK) / 9999 per tick, at least 2; one tick every second
+    const per = e.bp ? Math.max((e.h || 0) + 10 * (st.maxAtk - e.bp) / 9999, 2) : (e.h || 0);
+    const ticks = e.t ? Math.floor(e.t / 1000) : 0, land = supMndChance(e.mnd, st.mnd);
+    const n1 = v => { const r = Math.round(v * 10) / 10; return Number.isInteger(r) ? fmt(r) : r.toFixed(1); };
+    lines.push(`<div class="su-l"><span class="su-k heal">SP regen</span><b>+${ticks ? fmt(Math.round(per * ticks)) : n1(per)}</b> SP${ticks ? " total" : "/s"} <span class="mute">${ticks ? `(+${n1(per)} every second for ${supSec(e.t)}${e.bp ? ` · ${fmt(e.h || 0)} base + ${n1(per - (e.h || 0))} from ATK` : ""})` : ""}${e.self ? " (on you)" : ""}</span>
+      ${e.mnd ? `<span class="su-m ${land < 1 ? "bad" : ""}">${land < 1 ? `${Math.round(land * 100)}% to land · ` : ""}MND ${st.mnd}/${e.mnd}</span>` : ""}</div>`);
   }
   return `<tr><td class="su-n"><a href="#/skill/${sk.id}">${esc(sk.n)}</a>${sk.o ? ` <span class="badge b-elite">OUGI</span>` : ""}
       <div class="mute dm-sub">${SUP_TG[su.tg] || esc(su.tg)} · ${cd.toFixed(1)}s cooldown${opts.own ? "" : ` · rank ${sk.r}`}</div></td>
