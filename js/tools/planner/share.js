@@ -106,3 +106,52 @@ function shareAfterRender(r){
       BUILD = b; saveBuild(); history.replaceState(null, "", "#/build"); viewBuild(); };
   }).catch(() => { const box = $("#bshare"); if (box) box.innerHTML = `<div class="note">That shared build link is broken or incomplete.</div>`; });
 }
+
+// ---------------------------------------------------------------- damage of the active weapon's skills (Damage tab)
+// Same formula as the Boss Simulator (calcSkillServer), against a test target, so gear changes show up as damage.
+// "Set as base" keeps today's numbers to compare the next changes with.
+let DMG_BASE = (() => { try { return JSON.parse(localStorage.getItem("od2-dmgbase") || "null"); } catch(e){ return null; } })();
+function buildDamageRows(r){
+  const W = BUILD.weapons[BUILD.active];
+  const ids = W ? [...(W.skills || []), ...(W.ougi || [])].filter(id => SKBY[id]) : [];
+  if (!ids.length || !r.weapon) return [];
+  const T = UI.dmgT || {def: 0, res: 50};
+  const tg = {name: "Test target", hp: 1e12, def: +T.def || 0, res: Array(13).fill(+T.res || 0), cav: 0, atkCut: 0, mhc: 0, crc: 90, dummy: true};
+  const FB = {cat: r.cat, sfRank: r.skillPow[r.cat], dexCrit: r.dexCrit, extraCap: r.extraDmgLimit, defIgnore: !!r.defIgnore, hpPct: r.ctx ? r.ctx.hpPct : 100,
+    onHit: r.onHit.map(h => ({k: h.k, attr: ATTR_ENUM[h.attr], proc: h.proc, procUp: h.procUp, procDown: h.procDown, procPer: h.procPer, rate: h.rate, limit: h.limit, value: r.sec[ATTR_SEC[ATTR_ENUM[h.attr]]] || 0})),
+    minAtk: r.minAtk, maxAtk: r.maxAtk, vsCard: []};
+  const b = {useBuild: true, fromBuild: FB, cat: r.cat, atk: r.maxAtk, sf: 0, lvMax: true, cri: r.sec[12], crd: r.sec[13], cdc: r.sec[18],
+    el: ATTR_SEC.map(i => r.sec[i] || 0), bdaP: 0, bdaL: 0, capBuffs: buildCaps()};
+  const capBuff = capBuffSum(buildCaps());
+  return ids.map(id => { const sk = SKBY[id], d = calcSkillServer(sk, tg, b, capBuff, {cap: MAX_DMG, atkMode: "avg", decay: false});
+    return {id, sk, total: d.total, hits: d.hits.length, perHit: d.hits.length ? d.total / d.hits.length : 0, capHits: d.capHits, ougi: (W.ougi || []).includes(id), sf: d.sf}; });
+}
+function buildDamagePanel(r){
+  const T = UI.dmgT || {def: 0, res: 50};
+  const rows = buildDamageRows(r);
+  const base = DMG_BASE && DMG_BASE.w == (BUILD.weapons[BUILD.active] || {}).id ? DMG_BASE : null;
+  const delta = row => { const b0 = base?.v?.[row.id]; if (!b0 || !row.total) return "";
+    const p = (row.total / b0 - 1) * 100; if (Math.abs(p) < 0.05) return `<span class="dm-d">±0%</span>`;
+    return `<span class="dm-d ${p > 0 ? "up" : "down"}">${p > 0 ? "+" : "−"}${Math.abs(p).toFixed(1)}%</span>`; };
+  return `<div class="dm-tgt">
+      <label>Target DEF <input type="number" id="dmdef" min="0" max="65535" value="${+T.def || 0}"></label>
+      <label>Resistance <input type="number" id="dmres" min="-100" max="100" value="${+T.res || 0}">%</label>
+      ${rows.length ? `<button class="btn sm" id="dmbase" title="Keep these numbers to compare your next changes with">${base ? "Update base" : "Set as base"}</button>` : ""}
+    </div>
+    ${rows.length ? `<table class="dm-tbl"><thead><tr><th>Skill</th><th class="r">Hits</th><th class="r">Per use</th>${base ? `<th class="r">vs base</th>` : ""}</tr></thead><tbody>
+      ${rows.map(x => `<tr><td><a href="#/skill/${x.id}">${esc(x.sk.n)}</a>${x.ougi ? ` <span class="badge b-elite">OUGI</span>` : ""}<div class="mute dm-sub">Skill Force ${fmt(x.sf)}%${x.capHits ? ` · ${x.capHits} hit${x.capHits > 1 ? "s" : ""} at the damage cap` : ""}</div></td>
+        <td class="r num">${x.hits}</td><td class="r num"><b>${fmtM(x.total)}</b><div class="mute dm-sub">${fmtM(x.perHit)} / hit</div></td>${base ? `<td class="r">${delta(x)}</td>` : ""}</tr>`).join("")}
+    </tbody></table>` : `<div class="mute" style="padding:10px 2px">${r.weapon ? "Give the active weapon some skills or ougi to see their damage." : "Pick a weapon first."}</div>`}
+    <div class="hint">Average per use (crit chance included) against a test target with the DEF and resistance above, damage cap ${fmtM(MAX_DMG + r.extraDmgLimit + capBuffSum(buildCaps()))}. Same formula as the Boss Simulator, which also handles real bosses.${base ? ` Base set ${esc(base.when)}.` : ""}</div>`;
+}
+function bindDamagePanel(re){
+  const set = () => { UI.dmgT = {def: +($("#dmdef")?.value || 0), res: +($("#dmres")?.value || 0)}; store("od2-bui", UI); };
+  const t = fn => { clearTimeout(bindDamagePanel.t); bindDamagePanel.t = setTimeout(fn, 350); };
+  if ($("#dmdef")) $("#dmdef").oninput = () => t(() => { set(); re(); });
+  if ($("#dmres")) $("#dmres").oninput = () => t(() => { set(); re(); });
+  if ($("#dmbase")) $("#dmbase").onclick = () => { const rows = buildDamageRows(calcBuild());
+    const v = {}; rows.forEach(x => v[x.id] = x.total);
+    const nb = {w: (BUILD.weapons[BUILD.active] || {}).id, v, when: new Date().toLocaleString("en-US", {month: "short", day: "numeric", hour: "2-digit", minute: "2-digit"})};
+    try { localStorage.setItem("od2-dmgbase", JSON.stringify(nb)); } catch(e){}
+    DMG_BASE = nb; re(); };
+}
