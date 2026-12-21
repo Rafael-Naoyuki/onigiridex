@@ -23,6 +23,9 @@ function simSfText(linked){
 // open/closed state of the folding sections survives re-renders
 const simSecOpen = (k, def) => SIM.secs && k in SIM.secs ? SIM.secs[k] : def;
 // ---- party & partner support: boss resistance down and ATK buffs cast by you, a party member or a partner (skill data: su effects)
+// Support-tab partners (assist characters) that cast these skills; only their skills are listed for now
+const PARTY_OWN = {"Ougi Servant Toss Barrage": "Lady Daruma", "Flame Pillar Blast": "Gargoyle / Parvus Gargoyle", "Ice Pillar Blast": "Rumi the Gargoyle", "Lightning Pillar Blast": "Elle the Gargoyle", "Dark Pillar Twin Blast": "Gargoyle sisters"};
+const PARTY_ATK = false;   // ATK buffs from Staff players (Strike Boost…): off until asked for
 const PARTY_EL = {slash:0, strike:1, pierce:2, thrust:2, fire:3, ice:4, elec:5, dark:6, water:7, earth:8, wind:9, holy:10, poison:11, fly:12};
 let PARTY_FAMS = null;
 function partyFams(){
@@ -33,11 +36,11 @@ function partyFams(){
     const tg = sk.su.tg, es = sk.su.e.filter(e => e.k == "buff");
     if (tg == "ENEMY"){
       const res = {}; for (const e of es) if (e.v < 0 && PARTY_EL[e.s] != null) res[PARTY_EL[e.s]] = (res[PARTY_EL[e.s]] || 0) - e.v;
-      if (!Object.keys(res).length) continue;
+      if (!Object.keys(res).length || !PARTY_OWN[roman(sk.n)]) continue;
       const k = "r:" + roman(sk.n), t = es.find(e => e.t)?.t || 0;
       const f = fams.get(k) || {k, kind: "res", n: roman(sk.n), opts: new Map(), ex: sk.id}; fams.set(k, f);
       const ok = "r" + sk.r; if (!f.opts.has(ok)) f.opts.set(ok, {r: sk.r, res, t, label: `${rkRoman(sk.r)} · ${Object.entries(res).map(([a, v]) => `${ATTRS[a][0]} −${v}`).join(", ")}${t ? ` · ${t / 1000}s` : ""}`});
-    } else {
+    } else if (PARTY_ATK){
       for (const e of es.filter(e => e.s == "atk" && e.v > 0)){
         const k = "a:" + roman(sk.n), f = fams.get(k) || {k, kind: "atk", n: roman(sk.n), opts: new Map(), ex: sk.id}; fams.set(k, f);
         const ok = "r" + sk.r + ":" + (e.mnd || 0) + ":" + e.v;
@@ -70,11 +73,11 @@ function partyTarget(tg){
 }
 function partyBody(){
   const on = SIM.party || {}, fams = partyFams(), inRot = new Set(SIM.loadout.map(id => SKBY[id] && SKBY[id].n.replace(/\s*[-–]?\s*[IVX]+$/, "")));
-  const row = f => `<label class="pty-row"><span class="pty-n"><a href="#/skill/${f.ex}">${esc(f.n)}</a>${inRot.has(f.n) ? ` <span class="chip" title="This skill is in your rotation: switch it on to count its debuff">in your rotation</span>` : ""}</span>
+  const row = f => `<label class="pty-row"><span class="pty-n"><span class="pty-own">${esc(PARTY_OWN[f.n] || "")}</span><a href="#/skill/${f.ex}">${esc(f.n)}</a>${inRot.has(f.n) ? ` <span class="chip" title="This skill is in your rotation: switch it on to count its debuff">in your rotation</span>` : ""}</span>
     <select data-party="${esc(f.k)}" aria-label="${esc(f.n)}"><option value="">Off</option>${f.opts.map(o => `<option value="${esc(o.id)}" ${on[f.k] == o.id ? "selected" : ""}>${esc(o.label)}</option>`).join("")}</select></label>`;
-  return `<div class="hint">Skills you, a party member or a partner (Lady Daruma's Servant Toss Barrage, a Staff partner's Strike Boost…) keep up on the boss. Switched on = active the whole fight. Different skills add up.</div>
+  return `<div class="hint">Support partners' skills that lower the boss's resistance. Switched on = kept up the whole fight. Different skills add up.</div>
     <h4 class="pty-h">Boss resistance down</h4>${fams.filter(f => f.kind == "res").map(row).join("")}
-    <h4 class="pty-h">ATK buffs on you</h4>${fams.filter(f => f.kind == "atk").map(row).join("")}`;
+    ${fams.some(f => f.kind == "atk") ? `<h4 class="pty-h">ATK buffs on you</h4>${fams.filter(f => f.kind == "atk").map(row).join("")}` : ""}`;
 }
 function partyBadge(){
   const fx = partyFx(); if (!fx.n) return "";
@@ -272,14 +275,14 @@ function viewSim(){
   <div class="bp-top sim-top">
     <div class="bp-title"><h1>Boss Simulator <span class="badge b-wip">WIP</span></h1>
       <details class="sim-wip"><summary>Server damage formula (checked in game) and the hit data from ikzki's Onigiri Skill Database. What's not modeled yet?</summary>
-        <div>Kill time splits the boss HP between the players in the party and uses basic combos while skills are on cooldown. Party & partner support (boss resistance down, ATK buffs) counts only what you switch on, as active the whole fight. Movement and boss invulnerability phases are not modeled yet. Use it mainly to compare skills and builds.</div></details></div>
+        <div>Kill time splits the boss HP between the players in the party and uses basic combos while skills are on cooldown. Support partners (boss resistance down) count only what you switch on, as active the whole fight. Movement and boss invulnerability phases are not modeled yet. Use it mainly to compare skills and builds.</div></details></div>
   </div>
   <div class="sx-setup">
     <section class="card sx-card sx-foe" aria-labelledby="sx-boss">
       <div class="sx-h"><span class="sx-step">1</span><h2 id="sx-boss">Boss</h2>${!isDummy ? `<button class="linkbtn" id="toDummy">Use test dummy</button>` : `<span class="mute">Test dummy</span>`}</div>
       ${simTargetPicker(tg)}
       ${simTargetSummary(tg)}
-      ${simSec("party", "Party & partner support", false, partyBody(), partyBadge())}
+      ${simSec("party", "Support partners", false, partyBody(), partyBadge())}
     </section>
     <section class="card sx-card sx-me" aria-labelledby="sx-you">
       <div class="sx-h"><span class="sx-step">2</span><h2 id="sx-you">Your build</h2><a class="linkbtn" href="#/build">Build Planner</a></div>
