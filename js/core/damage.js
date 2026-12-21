@@ -249,7 +249,7 @@ function calcSkillServer(sk, tg, b, capBuff, L){
   let mix = 0, allImmune = true;
   for (const [a, ratio] of sk.a){
     const def = tg.res[a] || 0; if (def < 100) allImmune = false;
-    mix += ratio / 100 * Math.max(1 + (+b.el[a]||0) / 100, 0.1) * Math.max(1 - def / 100, 0.005);
+    mix += ratio / 100 * Math.max(1 + ((+b.el[a]||0) + (b._pa && b._pa.el ? b._pa.el[a] || 0 : 0)) / 100, 0.1) * Math.max(1 - def / 100, 0.005);
   }
   if (allImmune) mix = 0;
   const covF = tg.cov ? covenantFactor(sk.a, tg.res) : 1;

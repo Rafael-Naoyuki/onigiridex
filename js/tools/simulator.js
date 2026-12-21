@@ -22,68 +22,66 @@ function simSfText(linked){
 }
 // open/closed state of the folding sections survives re-renders
 const simSecOpen = (k, def) => SIM.secs && k in SIM.secs ? SIM.secs[k] : def;
-// ---- party & partner support: boss resistance down and ATK buffs cast by you, a party member or a partner (skill data: su effects)
-// Support-tab partners (assist characters) that cast these skills; only their skills are listed for now
-const PARTY_OWN = {"Ougi Servant Toss Barrage": "Lady Daruma", "Flame Pillar Blast": "Gargoyle / Parvus Gargoyle", "Ice Pillar Blast": "Rumi the Gargoyle", "Lightning Pillar Blast": "Elle the Gargoyle", "Dark Pillar Twin Blast": "Gargoyle sisters"};
-const PARTY_ATK = false;   // ATK buffs from Staff players (Strike Boost…): off until asked for
+// ---- support partner (assist character): its own skills from the game data (D.psup, enemySettings 1500_supportpartner)
+//   boss resistance down (Lady Daruma), and buffs on you: ATK % and element. Same kind of effect does not stack: the biggest counts.
 const PARTY_EL = {slash:0, strike:1, pierce:2, thrust:2, fire:3, ice:4, elec:5, dark:6, water:7, earth:8, wind:9, holy:10, poison:11, fly:12};
-let PARTY_FAMS = null;
-function partyFams(){
-  if (PARTY_FAMS) return PARTY_FAMS;
-  const fams = new Map(), roman = n => n.replace(/\s*[-–]?\s*[IVX]+$/, "");
-  for (const sk of SKILLS){
-    if (!sk.su) continue;
-    const tg = sk.su.tg, es = sk.su.e.filter(e => e.k == "buff");
-    if (tg == "ENEMY"){
-      const res = {}; for (const e of es) if (e.v < 0 && PARTY_EL[e.s] != null) res[PARTY_EL[e.s]] = (res[PARTY_EL[e.s]] || 0) - e.v;
-      if (!Object.keys(res).length || !PARTY_OWN[roman(sk.n)]) continue;
-      const k = "r:" + roman(sk.n), t = es.find(e => e.t)?.t || 0;
-      const f = fams.get(k) || {k, kind: "res", n: roman(sk.n), opts: new Map(), ex: sk.id}; fams.set(k, f);
-      const ok = "r" + sk.r; if (!f.opts.has(ok)) f.opts.set(ok, {r: sk.r, res, t, label: `${rkRoman(sk.r)} · ${Object.entries(res).map(([a, v]) => `${ATTRS[a][0]} −${v}`).join(", ")}${t ? ` · ${t / 1000}s` : ""}`});
-    } else if (PARTY_ATK){
-      for (const e of es.filter(e => e.s == "atk" && e.v > 0)){
-        const k = "a:" + roman(sk.n), f = fams.get(k) || {k, kind: "atk", n: roman(sk.n), opts: new Map(), ex: sk.id}; fams.set(k, f);
-        const ok = "r" + sk.r + ":" + (e.mnd || 0) + ":" + e.v;
-        if (!f.opts.has(ok)) f.opts.set(ok, {r: sk.r, add: e.m == "mult" ? 0 : e.v, mul: e.m == "mult" ? e.v : 0, mnd: e.mnd || 0,
-          label: `${rkRoman(sk.r)}${e.mnd ? ` · caster MND ${e.mnd}` : ""} · ATK ${e.m == "mult" ? "+" + e.v + "%" : "+" + fmt(e.v)}`});
-      }
-    }
+const rkRoman = r => ["", "I", "II", "III", "IV", "V"][r] || "";
+const PSUP_BY = new Map((D.psup || []).map(p => [p.id, p]));
+// one row per skill family; label in English from what it does
+function psupFams(pid){
+  const p = PSUP_BY.get(pid); if (!p) return [];
+  const fams = new Map();
+  for (const sk of p.sk){
+    const e = sk.e.filter(e => PARTY_EL[e.s] != null || e.s == "atk"); if (!e.length) continue;
+    const f = fams.get(sk.f) || {k: sk.f, j: sk.f, boss: e[0].tg == "boss", opts: []}; fams.set(sk.f, f);
+    f.opts.push({id: String(sk.i), rk: sk.rk, e, t: sk.t, d: sk.d});
   }
-  PARTY_FAMS = [...fams.values()].map(f => Object.assign(f, {opts: [...f.opts.entries()].map(([id, o]) => Object.assign(o, {id})).sort((a, b) => b.r - a.r || (b.mnd || 0) - (a.mnd || 0))}))
-    .sort((a, b) => (a.kind == "res" ? 0 : 1) - (b.kind == "res" ? 0 : 1) || a.n.localeCompare(b.n));
-  return PARTY_FAMS;
+  const what = e => e.map(x => x.s == "atk" ? `ATK +${x.v}%` : `${ATTRS[PARTY_EL[x.s]][0]} ${x.v > 0 ? "+" : "−"}${Math.abs(x.v)}`).join(", ");
+  for (const f of fams.values()){
+    const e0 = f.opts[f.opts.length - 1].e;
+    f.n = f.boss ? `Boss ${e0.map(x => ATTRS[PARTY_EL[x.s]][0]).join(" & ")} resistance down` : e0[0].s == "atk" ? "ATK buff on you" : `${ATTRS[PARTY_EL[e0[0].s]][0]} buff on you`;
+    for (const o of f.opts) o.label = `${o.rk ? rkRoman(o.rk) : "Special"} · ${what(o.e)}${o.t ? ` · ${o.t / 1000}s` : ""}`;
+    f.opts.sort((a, b) => b.rk - a.rk || +b.id - +a.id);
+  }
+  return [...fams.values()].sort((a, b) => (b.boss - a.boss) || a.n.localeCompare(b.n));
 }
-const rkRoman = r => ["0","I","II","III","IV","V","VI","VII","VIII","IX","X"][r] || r;
-// what is switched on: {res: [13 resistance cuts], add: flat ATK, mul: ATK %}
+// what is switched on: {res: boss resistance cuts, el: your element, mul: ATK %}
 function partyFx(){
-  const fx = {res: Array(13).fill(0), add: 0, mul: 0, n: 0}, on = SIM.party || {};
-  for (const f of partyFams()){
-    const o = on[f.k] && f.opts.find(x => x.id == on[f.k]); if (!o) continue;
+  const fx = {res: Array(13).fill(0), el: Array(13).fill(0), mul: 0, n: 0}, on = SIM.psup || {};
+  for (const f of psupFams(+on.p)){
+    const o = on.s && on.s[f.k] && f.opts.find(x => x.id == on.s[f.k]); if (!o) continue;
     fx.n++;
-    if (o.res) for (const a in o.res) fx.res[a] += o.res[a];
-    fx.add += o.add || 0; fx.mul += o.mul || 0;
+    for (const e of o.e){
+      if (e.s == "atk") fx.mul = Math.max(fx.mul, e.v);
+      else if (e.tg == "boss") fx.res[PARTY_EL[e.s]] = Math.max(fx.res[PARTY_EL[e.s]], -e.v);
+      else fx.el[PARTY_EL[e.s]] = Math.max(fx.el[PARTY_EL[e.s]], e.v);
+    }
   }
   return fx;
 }
-// the boss with the resistance cuts applied
+// the boss with the resistance cuts applied; your buffs go to SIM._pa (read by calcSkillServer, never saved)
 function partyTarget(tg){
-  const fx = partyFx(); Object.defineProperty(SIM, "_pa", {value: fx.add || fx.mul ? {add: fx.add, mul: fx.mul} : null, writable: true, configurable: true, enumerable: false});
+  const fx = partyFx();
+  Object.defineProperty(SIM, "_pa", {value: fx.mul || fx.el.some(v => v) ? {add: 0, mul: fx.mul, el: fx.el} : null, writable: true, configurable: true, enumerable: false});
   if (!fx.res.some(v => v)) return tg;
   return Object.assign({}, tg, {res: tg.res.map((v, i) => (v || 0) >= 100 ? v : (v || 0) - fx.res[i]), resCut: fx.res});
 }
 function partyBody(){
-  const on = SIM.party || {}, fams = partyFams(), inRot = new Set(SIM.loadout.map(id => SKBY[id] && SKBY[id].n.replace(/\s*[-–]?\s*[IVX]+$/, "")));
-  const row = f => `<label class="pty-row"><span class="pty-n"><span class="pty-own">${esc(PARTY_OWN[f.n] || "")}</span><a href="#/skill/${f.ex}">${esc(f.n)}</a>${inRot.has(f.n) ? ` <span class="chip" title="This skill is in your rotation: switch it on to count its debuff">in your rotation</span>` : ""}</span>
-    <select data-party="${esc(f.k)}" aria-label="${esc(f.n)}"><option value="">Off</option>${f.opts.map(o => `<option value="${esc(o.id)}" ${on[f.k] == o.id ? "selected" : ""}>${esc(o.label)}</option>`).join("")}</select></label>`;
-  return `<div class="hint">Support partners' skills that lower the boss's resistance. Switched on = kept up the whole fight. Different skills add up.</div>
-    <h4 class="pty-h">Boss resistance down</h4>${fams.filter(f => f.kind == "res").map(row).join("")}
-    ${fams.some(f => f.kind == "atk") ? `<h4 class="pty-h">ATK buffs on you</h4>${fams.filter(f => f.kind == "atk").map(row).join("")}` : ""}`;
+  const on = SIM.psup || {}, pid = +on.p || 0, fams = psupFams(pid);
+  const pname = id => (D.partners.find(p => p.id == id) || {}).n || "#" + id;
+  const row = f => `<label class="pty-row"><span class="pty-n"><span>${esc(f.n)}</span><span class="jp">${esc(f.j)}</span></span>
+    <select data-psk="${esc(f.k)}" aria-label="${esc(f.n)}"><option value="">Off</option>${f.opts.map(o => `<option value="${o.id}" ${on.s && on.s[f.k] == o.id ? "selected" : ""} title="${esc(o.d || "")}">${esc(o.label)}</option>`).join("")}</select></label>`;
+  return `<div class="hint">Your support partner's own skills. Switched on = kept up the whole fight. The same kind of effect doesn't stack in the game, so only the biggest one counts.</div>
+    <label class="sim-f"><span>Support partner</span><select id="psupP" aria-label="Support partner"><option value="">None</option>${(D.psup || []).map(p => `<option value="${p.id}" ${p.id == pid ? "selected" : ""}>${esc(pname(p.id))}</option>`).join("")}</select></label>
+    ${fams.length ? `${fams.some(f => f.boss) ? `<h4 class="pty-h">On the boss</h4>${fams.filter(f => f.boss).map(row).join("")}` : ""}
+      <h4 class="pty-h">On you</h4>${fams.filter(f => !f.boss).map(row).join("")}` : ""}`;
 }
 function partyBadge(){
   const fx = partyFx(); if (!fx.n) return "";
-  const parts = []; const cut = fx.res.map((v, i) => v ? `${ATTRS[i][0]} −${v}` : "").filter(Boolean);
-  if (cut.length) parts.push(cut.join(" "));
-  if (fx.add) parts.push("ATK +" + fmt(fx.add)); if (fx.mul) parts.push("ATK +" + fx.mul + "%");
+  const parts = [];
+  fx.res.forEach((v, i) => { if (v) parts.push(`${ATTRS[i][0]} res −${v}`); });
+  if (fx.mul) parts.push("ATK +" + fx.mul + "%");
+  fx.el.forEach((v, i) => { if (v) parts.push(`${ATTRS[i][0]} +${v}`); });
   return `<span class="pos">${esc(parts.join(" · "))}</span>`;
 }
 const simSec = (k, title, def, body, extra = "") => `<details class="sim-sec" data-sec="${k}" ${simSecOpen(k, def) ? "open" : ""}><summary><span>${title}</span>${extra}</summary><div class="sim-sec-b">${body}</div></details>`;
@@ -275,14 +273,14 @@ function viewSim(){
   <div class="bp-top sim-top">
     <div class="bp-title"><h1>Boss Simulator <span class="badge b-wip">WIP</span></h1>
       <details class="sim-wip"><summary>Server damage formula (checked in game) and the hit data from ikzki's Onigiri Skill Database. What's not modeled yet?</summary>
-        <div>Kill time splits the boss HP between the players in the party and uses basic combos while skills are on cooldown. Support partners (boss resistance down) count only what you switch on, as active the whole fight. Movement and boss invulnerability phases are not modeled yet. Use it mainly to compare skills and builds.</div></details></div>
+        <div>Kill time splits the boss HP between the players in the party and uses basic combos while skills are on cooldown. Support partner skills (boss resistance down, ATK % and element buffs) count only what you switch on, as active the whole fight. Movement and boss invulnerability phases are not modeled yet. Use it mainly to compare skills and builds.</div></details></div>
   </div>
   <div class="sx-setup">
     <section class="card sx-card sx-foe" aria-labelledby="sx-boss">
       <div class="sx-h"><span class="sx-step">1</span><h2 id="sx-boss">Boss</h2>${!isDummy ? `<button class="linkbtn" id="toDummy">Use test dummy</button>` : `<span class="mute">Test dummy</span>`}</div>
       ${simTargetPicker(tg)}
       ${simTargetSummary(tg)}
-      ${simSec("party", "Support partners", false, partyBody(), partyBadge())}
+      ${simSec("party", "Support partner", false, partyBody(), partyBadge())}
     </section>
     <section class="card sx-card sx-me" aria-labelledby="sx-you">
       <div class="sx-h"><span class="sx-step">2</span><h2 id="sx-you">Your build</h2><a class="linkbtn" href="#/build">Build Planner</a></div>
@@ -336,7 +334,8 @@ function bindSimPanel(){
     const k = inp.dataset.b; SIM[k] = k == "lvMax" ? inp.value == "1" : +inp.value; saveSim();
     clearTimeout(bindSimPanel.t); bindSimPanel.t = setTimeout(drawSimResults, 200);
   });
-  $$("[data-party]").forEach(sel => sel.onchange = () => { SIM.party = Object.assign({}, SIM.party, {[sel.dataset.party]: sel.value}); if (!sel.value) delete SIM.party[sel.dataset.party]; saveSim(); simRedraw(); });
+  if ($("#psupP")) $("#psupP").onchange = e => { SIM.psup = {p: +e.target.value || 0, s: {}}; saveSim(); simRedraw(); };
+  $$("[data-psk]").forEach(sel => sel.onchange = () => { const ps = SIM.psup || {p: 0, s: {}}; ps.s = Object.assign({}, ps.s, {[sel.dataset.psk]: sel.value}); if (!sel.value) delete ps.s[sel.dataset.psk]; SIM.psup = ps; saveSim(); simRedraw(); });
   $$("[data-scap]").forEach(b => b.onclick = () => { const id = +b.dataset.scap, l = capList(SIM); SIM.capBuffs = l.includes(id) ? l.filter(x => x != id) : [...l, id]; delete SIM.capBuff; saveSim(); simRedraw(); });
   $$("[data-el]").forEach(inp => inp.oninput = () => { SIM.el[+inp.dataset.el] = +inp.value; saveSim(); clearTimeout(bindSimPanel.t); bindSimPanel.t = setTimeout(drawSimResults, 200); });
   $("#elAllBtn").onclick = () => { const v = +$("#elAll").value; for (let i = 0; i < 11; i++) SIM.el[i] = v; saveSim(); simRedraw(); };
