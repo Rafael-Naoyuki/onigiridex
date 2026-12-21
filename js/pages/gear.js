@@ -98,12 +98,19 @@ function viewGear(tabId){
   const smeltN = BDB.smelt.length;
   const atkOf = new Map(tab.kind == 8 ? all.filter(i => gearRec(i)).map(i => { const w = gearRec(i); return [i, BuildCalc.weaponAttack(w, 100, w.enh ? BuildCalc.enhanceCap(w, smeltN) : 0, w.enh ? smeltN : 0, BDB.smelt).max]; }) : []);
 
+  // "Have" marks share the Farm Planner inventory (PLAN.own), so both pages agree on what you own
+  // pieces saved in the Build Planner's "My gear" count as owned too
+  const myKeys = new Set((typeof MYGEAR != "undefined" ? MYGEAR : []).map(g => g.t == "w" ? "8:" + g.id : g.k + ":" + g.id));
+  const inMyGear = i => myKeys.has(ITEMS[i][2] + ":" + ITEMS[i][3]);
+  const owned = i => !!PLAN.own[i] || inMyGear(i);
+  const haveLabel = () => { const n = all.filter(owned).length; return `Only the ones I have${n ? ` (${n})` : ""}`; };
+  const haveBtn = i => inMyGear(i) && !PLAN.own[i] ? `<a class="g-have on" href="#/build" title="Saved in the Build Planner's My gear">✓ My gear</a>` : PLAN.own[i] ? `<button class="g-have on" data-ghave="${i}" aria-pressed="true" title="You have this. Click to unmark">✓ Have</button>` : `<button class="g-have" data-ghave="${i}" aria-pressed="false" title="Mark as owned (shared with the Farm Planner)">+ Have</button>`;
   app.innerHTML = `${ph({title:"Equipment", sub:"Weapons, magatama and accessories with every way to craft or get them."})}
   <nav class="tabs gear-tabs">${GEAR_TABS.map(t => `<a href="#/gear/${t.id}" class="${t.id == tab.id ? "on" : ""}">${iconOf(t.ic)}<span>${t.label}</span><span class="n">${counts[t.id]}</span></a>`).join("")}</nav>
   <div class="toolbar gear-tb">
     <input type="text" id="gq" placeholder="Search ${tab.label.toLowerCase()} (name, or lv 120-133)…" aria-label="Search" value="${esc(st.q)}">
     <span class="lvrange" role="group" aria-label="Level range"><span>Lv</span><input type="number" id="glmin" min="1" max="999" inputmode="numeric" placeholder="min" aria-label="Minimum level" value="${st.lmin || ""}"><span>–</span><input type="number" id="glmax" min="1" max="999" inputmode="numeric" placeholder="max" aria-label="Maximum level" value="${st.lmax || ""}"></span>
-    <select id="gsrc" aria-label="Source">${GEAR_SRC.map(([k, n]) => `<option value="${k}" ${st.src == k ? "selected" : ""}>${n}</option>`).join("")}</select>
+    <select id="gsrc" aria-label="Source">${GEAR_SRC.map(([k, n]) => `<option value="${k}" ${st.src == k ? "selected" : ""}>${n}</option>`).join("")}<option value="mine" ${st.src == "mine" ? "selected" : ""}>${haveLabel()}</option></select>
     <select id="gsort" aria-label="Sort"><option value="lv" ${st.sort == "lv" ? "selected" : ""}>Highest level</option>${tab.kind == 8 ? `<option value="atk" ${st.sort == "atk" ? "selected" : ""}>Highest ATK</option>` : `<option value="aff" ${st.sort == "aff" ? "selected" : ""} ${st.bon ? "" : "hidden"}>Highest bonus</option>`}<option value="n" ${st.sort == "n" ? "selected" : ""}>Name</option></select>
     <span class="sp"></span><span class="mute" id="gcount"></span>
   </div>
@@ -127,6 +134,7 @@ function viewGear(tabId){
       if ((L.min || L.max) && !L.ok(lvOf(i))) return false;
       if (tab.kind == 8 && st.cat >= 0 && gearRec(i)?.c != st.cat) return false;
       if (tab.kind != 8 && st.bon){ const a = gearBonus(gearRec(i), st.bon, st.aff >= 0 ? +st.aff : -1); if (!a.v && !a.c) return false; }
+      if (st.src == "mine") return owned(i);
       if (st.src == "any") return s.length > 0;
       if (st.src == "all") return true;
       return s.some(x => x.k == st.src);
@@ -142,16 +150,16 @@ function viewGear(tabId){
     const affTd = i => showAff ? `<td>${bonusCell(affOf.get(i), st.bon)}</td>` : "";
     $("#gcount").textContent = `${fmt(list.length)} of ${fmt(all.length)} ${tab.label.toLowerCase()}`;
     // a weapon type picked: say how many more give it but are hidden by the source filter (events, quests, cash shop)
-    const hidAff = showAff && st.src != "all" ? all.filter(i => { const a = gearBonus(gearRec(i), st.bon, affW); return (a.v || a.c) && !list.includes(i); }).length : 0;
+    const hidAff = showAff && st.src != "all" && st.src != "mine" ? all.filter(i => { const a = gearBonus(gearRec(i), st.bon, affW); return (a.v || a.c) && !list.includes(i); }).length : 0;
     $("#gnote").innerHTML = hidAff ? `<div class="note ev-note">${hidAff} more ${tab.label.toLowerCase()} ${hidAff == 1 ? "gives" : "give"} ${esc(bonusName(st.bon))}${affW >= 0 ? ` (${esc(CATS[affW])})` : ""} but have no source in the game data (event, quest or cash shop). <button type="button" class="linkbtn" id="gshowall">Show them</button></div>` : "";
     $("#gshowall")?.addEventListener("click", () => { st.src = "all"; $("#gsrc").value = "all"; limit = 80; draw(); });
     $("#gbody").innerHTML = list.slice(0, limit).map(i => {
-      const it = ITEMS[i], x = gearRec(i), name = `<td class="name">${itemLink(i)}<div class="jp jp-under">${esc(it[1])}</div>${x ? cmpBtn(i) : ""}</td>`, how = `<td><div class="g-how">${gearChips(i, srcOf.get(i))}${RCP_MAKE[i] ? (PLAN.targets.some(t => t.i == i) ? `<a class="g-plan on" href="#/plan" title="Already in your Farm Planner">✓ In plan</a>` : `<button class="g-plan" data-gplan="${i}" title="Add to the Farm Planner (full crafting tree and materials)">+ Plan</button>`) : ""}</div></td>`;
+      const it = ITEMS[i], x = gearRec(i), name = `<td class="name">${itemLink(i)}<div class="jp jp-under">${esc(it[1])}</div><div class="g-btns">${haveBtn(i)}${x ? cmpBtn(i) : ""}</div></td>`, how = `<td><div class="g-how">${gearChips(i, srcOf.get(i))}${RCP_MAKE[i] ? (PLAN.targets.some(t => t.i == i) ? `<a class="g-plan on" href="#/plan" title="Already in your Farm Planner">✓ In plan</a>` : `<button class="g-plan" data-gplan="${i}" title="Add to the Farm Planner (full crafting tree and materials)">+ Plan</button>`) : ""}</div></td>`;
       if (!x) return `<tr>${name}${tab.kind == 8 ? `<td class="faint">—</td><td class="r num">${it[6] || "—"}</td><td class="r faint">—</td><td class="faint">no stats in the game data</td>` : tab.kind == 9 ? `<td class="r num">${it[6] || "—"}</td>${showAff ? `<td class="faint">—</td>` : ""}<td class="r faint">—</td><td class="r faint">—</td><td class="r faint">—</td><td class="faint">no stats in the game data</td>` : `<td class="r num">${it[6] || "—"}</td>${showAff ? `<td class="faint">—</td>` : ""}<td class="faint">no stats in the game data</td>`}${how}</tr>`;
       if (tab.kind == 8) return `<tr>${name}<td class="gcat">${catIcon(x.c) ? iconOf(catIcon(x.c)) : ""}${esc(CATS[x.c] || "")} <span class="gel">${elemBadge(x)}</span></td><td class="r num">${x.lv}</td><td class="r num">${atkOf.get(i) > 0 ? `<b title="Grade 100 with smelt and refine at max">${fmt(atkOf.get(i))}</b>` : `<span class="faint">—</span>`}</td><td>${gearFx(x, 2)}</td>${how}</tr>`;
       if (tab.kind == 9) return `<tr>${name}<td class="r num">${x.lv}</td>${affTd(i)}<td class="r num">${x.cost}</td><td class="r num">${fmt(x.pd)} / ${fmt(x.md)}</td><td class="r num">${x.sl}</td><td>${gearFx(x)}</td>${how}</tr>`;
       return `<tr>${name}<td class="r num">${x.lv}</td>${affTd(i)}<td>${gearFx(x)}</td>${how}</tr>`;
-    }).join("") || `<tr><td colspan="8">${emptyState("Nothing matches", "Try another name or source.")}</td></tr>`;
+    }).join("") || `<tr><td colspan="8">${st.src == "mine" && !all.some(owned) ? emptyState("Nothing marked yet", "Press <b>+ Have</b> on the ones you own, then pick a Bonus to sort them by what your weapon uses.") : emptyState("Nothing matches", "Try another name or source.")}</td></tr>`;
     $("#gmore").style.display = list.length > limit ? "" : "none";
     bindCmpBtns($("#gbody"));
     $$("[data-gplan]").forEach(btn => btn.onclick = () => { planAdd(+btn.dataset.gplan); btn.outerHTML = `<a class="g-plan on" href="#/plan" title="Open the Farm Planner">✓ In plan</a>`; });
@@ -173,5 +181,13 @@ function viewGear(tabId){
   $$("#gaff button").forEach(b => b.onclick = () => { st.aff = +b.dataset.a; if (st.bon) st.sort = "aff";
     $("#gsort").value = st.sort; $$("#gaff button").forEach(x => x.classList.toggle("on", x == b)); limit = 80; draw(); });
   $("#gmore").onclick = () => { limit += 80; draw(); };
+  $("#gbody").addEventListener("click", e => {
+    const btn = e.target.closest("[data-ghave]"); if (!btn) return;
+    const i = +btn.dataset.ghave;
+    if (PLAN.own[i]) delete PLAN.own[i]; else PLAN.own[i] = 1;
+    savePlan();
+    $('#gsrc option[value="mine"]').textContent = haveLabel();
+    if (st.src == "mine") draw(); else btn.outerHTML = haveBtn(i);
+  });
   draw();
 }
