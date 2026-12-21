@@ -45,7 +45,7 @@ function labSteps(sk, tg, b, r, hitIdx, atkRoll, crit){
   {   // bonus damage works on Covenant monsters too (checked in game)
     if (!nodes) st.push(["Bonus damage (BDA)", fmt(Math.round(d9)), FB ? "no bonus damage on the linked gear" : "link a build in step 2 to read the bonus damage of your gear"]);
     const KL = {crit:"on crit", hit:"on hit", up:"on hit (low HP)", down:"on hit (high HP)", back:"from behind"};
-    const res = bdaCalc(FB, d8, crit, decay, +LAB.rear);
+    const res = bdaCalc(FB, d8, crit, tg.decayBda ? decay : null, +LAB.rear);
     for (const x of res.lines){
       const h = x.h; d9 += x.avg;
       const chance = x.k == "crit" ? (crit ? "every crit" : "crits only") : x.k == "back" && !x.on ? "only from behind (set Rear %)" : `${Math.round(x.p * 100)}% chance${x.k == "up" || x.k == "down" ? ` at ${FB.hpPct == null ? 100 : FB.hpPct}% HP` : ""}`;

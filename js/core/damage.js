@@ -38,7 +38,7 @@ function targetStats(){
       const d = t.did != null ? DUNBY[t.did] : null, L = d && t.diff != null ? d.L[t.diff] : null;
       const fix = {}; (L?.rules || []).forEach(o => { if (o.p == "SecondaryStatusFixed") fix[o.statusType] = o.fixedValue; });
       const sub = d ? `${d.n} · ${DIFFS[t.diff]} · Lv ${v[0]}` : `${describeVar(t.vname)} · Lv ${v[0]}`;
-      return {name:e.n, sub, hp:v[1], def:Math.min(v[3], 65535), defRaw:v[3], res:v[5], cov:!!v[18], wcut:v[19]||null, decay:v[20]||null, cav:v[14]||0, atkCut:v[15]||0, mhc:v[16]||0, crc:v[17]||0, phases:v[10], eid:t.eid, vname:t.vname,
+      return {name:e.n, sub, hp:v[1], def:Math.min(v[3], 65535), defRaw:v[3], res:v[5], cov:!!v[18], wcut:v[19]||null, decay:v[20]||null, decayBda:!!v[21], cav:v[14]||0, atkCut:v[15]||0, mhc:v[16]||0, crc:v[17]||0, phases:v[10], eid:t.eid, vname:t.vname,
         did:t.did, diff:t.diff, fix, rules:L?.rules || [], timeLimit:L ? (L.tl || d.tl || 0) : 0};
     }
   }
@@ -205,7 +205,8 @@ function decayDamage(dmg, tab){
 }
 // Bonus damage (BDA) from gear, after the cap, in the server order (stageCharaModel): on crit -> on hit -> HP-scaled
 // (full HP: base chance) -> from behind. Each group reads the hit plus the groups before it. One effect adds
-// min(max(hit x rate% x your element value, 100), limit), shrunk by the boss decay with thresholds x0.1.
+// min(max(hit x rate% x your element value, 100), limit). Only bosses whose decay is set with latestDecay=true
+// (DamageDecayParameter(t, true)) also shrink it, with thresholds x0.1; the others leave bonus damage whole.
 const BDA_ORDER = ["crit", "hit", "up", "down", "back"];
 function bdaCalc(FB, d, crit, decay, rear){
   const lines = []; let tot = d;
@@ -292,7 +293,8 @@ function calcSkillServer(sk, tg, b, capBuff, L){
       if (N.capped) capN++; if (C.capped) capC++;
     }
     const k = samples.length; nc /= k; cr /= k; rawN /= k; rawC /= k; lost /= k;
-    nc = bdaCalc(FB, nc, false, decay, L.rear).d; cr = bdaCalc(FB, cr, true, decay, L.rear).d;   // Covenant monsters get it too (checked in game)
+    const bdec = tg.decayBda ? decay : null;
+    nc = bdaCalc(FB, nc, false, bdec, L.rear).d; cr = bdaCalc(FB, cr, true, bdec, L.rear).d;   // Covenant monsters get it too (checked in game)
     let dmg = cri * cr + (1 - cri) * nc;
     if (b.bdaP && b.bdaL) dmg += (+b.bdaP / 100) * Math.min(dmg, +b.bdaL);
     const decayShare = (1 - cri) * decN / k + cri * decC / k, capShare = (1 - cri) * capN / k + cri * capC / k;
