@@ -42,9 +42,7 @@ function labSteps(sk, tg, b, r, hitIdx, atkRoll, crit){
   // bonus damage (BDA) after the cap, same order as calcSkillServer; shown as the average (chance × amount)
   let d9 = d8;
   const nodes = FB && FB.onHit ? FB.onHit.length : 0;
-  if (tg.cov){
-    st.push(["Bonus damage (BDA)", fmt(Math.round(d9)), "Covenant monsters ignore bonus damage"]);
-  } else {
+  {   // bonus damage works on Covenant monsters too (checked in game)
     if (!nodes) st.push(["Bonus damage (BDA)", fmt(Math.round(d9)), FB ? "no bonus damage on the linked gear" : "link a build in step 2 to read the bonus damage of your gear"]);
     const KL = {crit:"on crit", hit:"on hit", up:"on hit (low HP)", down:"on hit (high HP)", back:"from behind"};
     const res = bdaCalc(FB, d8, crit, decay, +LAB.rear);

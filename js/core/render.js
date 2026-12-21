@@ -51,7 +51,7 @@ const chgLong = c => c == null ? "Immune" : c < 0 ? `resists ${-c}% (takes ${100
 // elements sorted from best to worst for the player (physical ones excluded on Covenant monsters)
 const bestElems = (res, cov, n = 3) => res.map((val, i) => [i, elemChange(val, cov, i)])
   .filter(([i, c]) => c != null && !(cov && PHYS_ATTRS.includes(i))).sort((a, b) => b[1] - a[1]).slice(0, n);
-const COV_TEXT = "Covenant (聖約): a hit with only one element (Slash / Strike / Pierce don't count) deals just 10%. Use skills with 2+ elements — low-resist elements get boosted, high-resist ones cut further. On-hit bonus damage doesn't work.";
+const COV_TEXT = "Covenant (聖約): a hit with only one element (Slash / Strike / Pierce don't count) deals just 10%. Use skills with 2+ elements — low-resist elements get boosted, high-resist ones cut further..";
 // compact strip for tables: every element, kanji + English name + change
 function resStrip(res, cov){
   if (!res || !res.length) return `<span class="mute">—</span>`;
@@ -67,7 +67,7 @@ function resPanel(res, cov){
   const best = bestElems(res, cov);
   return `<div class="rpanel ${cov ? "cov" : ""}">
     <div class="rpanel-h"><span class="ph-k tip" title="Same words as the in-game Monster Guide. The % is its resistance: +90% = takes 90% less damage, −50% = takes 50% more.">Elemental resistances</span>${cov ? covBadge() : ""}${best.length ? `<span class="rbest">${best[0][1] > 0 ? "Weakest to" : "Least resisted"}: ${best.map(([i, c]) => `<b style="color:${ATTR_COLORS[i]}">${ATTRS[i][0]}</b> <span class="band-${resBand(-c)}">${attrLevel(-c)}</span>`).join(" · ")}</span>` : ""}</div>
-    ${cov ? `<div class="covnote"><b>Covenant monster.</b> Hits with only one element (Slash, Strike and Pierce don't count) deal <b>10%</b>. Use skills with <b>2+ elements</b>: values below already include the Covenant multiplier. On-hit bonus damage doesn't work.</div>` : ""}
+    ${cov ? `<div class="covnote"><b>Covenant monster.</b> Hits with only one element (Slash, Strike and Pierce don't count) deal <b>10%</b>. Use skills with <b>2+ elements</b>: values below already include the Covenant multiplier..</div>` : ""}
     <div class="rgrid">${res.map((val, i) => { const c = elemChange(val, cov, i), er = c == null ? 100 : -c; return `<div class="rcell ${resBand(er)}" style="--ec:${ATTR_COLORS[i]}" title="${esc(ATTRS[i][0])}: ${attrLevel(er)}, ${chgLong(c)} (resistance ${val})">
       <i>${ATTRS[i][1]}</i><span>${ATTRS[i][0]}</span><b>${attrLevel(er)}</b><small>${c == null ? "takes 0%" : chgLabel(c) + "%"}</small><em style="--w:${Math.min(100, Math.abs(c == null ? 100 : c))}%"></em></div>`; }).join("")}</div>
   </div>`;

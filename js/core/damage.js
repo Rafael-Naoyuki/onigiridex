@@ -80,9 +80,9 @@ function calcSkillLegacy(sk, tg, b, capBuff){
     const ac = cutAttack(atk + dexCrit, tg.atkCut||0, tg.mhc||0, sk.mh ?? 50, i);
     const baseC = Math.floor(ac * atten(ac, tg.def)) * hr * power * mix;
     let nc = Math.min(base * covF, cap), cr = Math.min(baseC * critF * covF, cap);
-    if (!tg.cov){ nc += bonusOnHit(nc); cr += bonusOnHit(cr); }   // covenant monsters ignore on-hit bonus damage
+    nc += bonusOnHit(nc); cr += bonusOnHit(cr);   // on-hit bonus damage works on Covenant monsters too (checked in game by ikzki)
     let dmg = cri * cr + (1 - cri) * nc;
-    if (!tg.cov && b.bdaP && b.bdaL) dmg += (+b.bdaP / 100) * Math.min(dmg, +b.bdaL);
+    if (b.bdaP && b.bdaL) dmg += (+b.bdaP / 100) * Math.min(dmg, +b.bdaL);
     hits.push({rate:hr, atk:a, att, dmg});
     total += dmg;
   });
@@ -292,9 +292,9 @@ function calcSkillServer(sk, tg, b, capBuff, L){
       if (N.capped) capN++; if (C.capped) capC++;
     }
     const k = samples.length; nc /= k; cr /= k; rawN /= k; rawC /= k; lost /= k;
-    if (!tg.cov){ nc = bdaCalc(FB, nc, false, decay, L.rear).d; cr = bdaCalc(FB, cr, true, decay, L.rear).d; }
+    nc = bdaCalc(FB, nc, false, decay, L.rear).d; cr = bdaCalc(FB, cr, true, decay, L.rear).d;   // Covenant monsters get it too (checked in game)
     let dmg = cri * cr + (1 - cri) * nc;
-    if (!tg.cov && b.bdaP && b.bdaL) dmg += (+b.bdaP / 100) * Math.min(dmg, +b.bdaL);
+    if (b.bdaP && b.bdaL) dmg += (+b.bdaP / 100) * Math.min(dmg, +b.bdaL);
     const decayShare = (1 - cri) * decN / k + cri * decC / k, capShare = (1 - cri) * capN / k + cri * capC / k;
     hits.push({rate:hr, nc, cr, rawN, rawC, dmg, lost, decayShare, capShare});
     total += dmg; rawTotal += cri * rawC + (1 - cri) * rawN; decayLost += lost;
