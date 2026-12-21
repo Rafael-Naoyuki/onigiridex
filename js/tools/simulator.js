@@ -131,7 +131,21 @@ function simDunMons(d, diff){
     const cur = by.get(m.eid);
     if (!cur || m.v[1] > cur.v[1]) by.set(m.eid, cur && cur.boss ? Object.assign({}, m, {boss:true}) : m);
   }
+  // monsters the boss script calls in (Delirium flies, vines, clones): not placed on any floor,
+  // but they share the boss's exact version name
+  // only on boss-only levels (one monster placed in the whole level), else shared version names pull in strangers
+  if (by.size == 1 && d.L[diff].f.length == 1) for (const b of [...by.values()]) for (const eid of (s => s.length <= 12 ? s : [])(simSummons()[b.vname] || [])){
+    if (by.has(eid)) continue; const e = E[eid];
+    by.set(eid, {eid, e, vname:b.vname, v:e.v[b.vname], pops:0, places:0, boss:false, summon:true});
+  }
   return [...by.values()].sort((a, b) => (b.boss || 0) - (a.boss || 0) || b.v[1] - a.v[1]);
+}
+let SIM_SUMMONS = null;
+function simSummons(){   // version name -> monsters that are never placed in a stage
+  if (SIM_SUMMONS) return SIM_SUMMONS;
+  SIM_SUMMONS = {};
+  for (const eid in E){ if (enemyLoc[eid]) continue; for (const vn in E[eid].v || {}) (SIM_SUMMONS[vn] ||= []).push(+eid); }
+  return SIM_SUMMONS;
 }
 // dungeons a monster is placed in (playable ones)
 function simEnemyDuns(eid){
@@ -190,7 +204,7 @@ function simTargetPicker(tg){
       <div class="sx-row"><span class="sx-k">Dungeon</span>${duns.length > 1
         ? `<div class="sx-chips">${duns.slice(0, 10).map(x => `<button class="sx-chip ${x.id == d.id ? "on" : ""}" data-sdun="${x.id}" aria-pressed="${x.id == d.id}">${esc(x.n)}</button>`).join("")}${duns.length > 10 ? `<span class="mute">+${duns.length - 10} more</span>` : ""}</div>`
         : `<a class="sx-val" href="#/dungeon/${d.id}">${esc(d.n)}</a>`}</div>
-      <div class="sx-row"><span class="sx-k">Monster</span><div class="sx-chips">${mons.map(m => `<button class="sx-chip ${m.eid == t.eid ? "on" : ""}" data-smon="${m.eid}" aria-pressed="${m.eid == t.eid}">${esc(m.e.n)}${dup.get(m.e.n) > 1 ? ` <span class="eid">#${m.eid}</span>` : ""}${m.boss ? ` <span class="badge b-boss">BOSS</span>` : ""}</button>`).join("")}</div></div>
+      <div class="sx-row"><span class="sx-k">Monster</span><div class="sx-chips">${mons.map(m => `<button class="sx-chip ${m.eid == t.eid ? "on" : ""}" data-smon="${m.eid}" aria-pressed="${m.eid == t.eid}">${esc(m.e.n)}${dup.get(m.e.n) > 1 ? ` <span class="eid">#${m.eid}</span>` : ""}${m.boss ? ` <span class="badge b-boss">BOSS</span>` : m.summon ? ` <span class="badge b-sum" title="Called in by the boss during the fight">SUMMON</span>` : ""}</button>`).join("")}</div></div>
       <div class="sx-row"><span class="sx-k">Difficulty</span><div class="seg" role="group" aria-label="Difficulty">${simDiffs(d).map(i => `<button class="${i == t.diff ? "on" : ""}" data-sdiff="${i}" aria-pressed="${i == t.diff}">${DIFFS[i]}${d.L[i].lv > 0 ? ` <small>${d.L[i].lv}</small>` : ""}</button>`).join("")}</div></div>
       ${partyRow(L)}
     </div>`;
