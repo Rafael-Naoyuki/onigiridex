@@ -111,6 +111,16 @@ function supRow(sk, st, opts){
     <td>${lines.join("")}</td></tr>`;
 }
 
+// a skill someone can really have: in ikzki's sheet, on a weapon, or its skill card drops / is sold somewhere.
+// Higher ranks that only exist in the game files (Rapid Storm VII / IX…) fail all three.
+let SK_KNOWN = null;
+function skKnown(sk){
+  if (!SK_KNOWN){
+    SK_KNOWN = new Set(BDB.weapons.flatMap(w => [...(w.sk || []), ...(w.ek || [])]));
+    for (const it of ITEMS) if (it[2] == 22) SK_KNOWN.add(it[3]);
+  }
+  return !!sk.x || SK_KNOWN.has(sk.id);
+}
 function buildSupportPanel(r){
   const W = BUILD.weapons[BUILD.active];
   if (!r.weapon) return `<div class="mute" style="padding:10px 2px">Pick a weapon first.</div>`;
@@ -119,16 +129,20 @@ function buildSupportPanel(r){
   const ownIds = new Set(own.map(s => s.id));
   const showAll = !!UI.supAll;
   // other support skills of this weapon type: highest rank of each skill line (same name without the roman numeral)
-  let others = [];
+  let others = [], unknown = [];
+  const showUnk = !!UI.supUnk;
   if (showAll){
-    const best = new Map();
+    const best = new Map(), bestU = new Map();
     for (const sk of SKILLS){
-      if (sk.c != r.cat || !sk.su || ownIds.has(sk.id) || /^SA /.test(sk.n)) continue;
+      if (sk.c != r.cat || !sk.su || ownIds.has(sk.id) || /^SA /.test(sk.n) || / - 0$/.test(sk.n)) continue;
       if (!sk.su.e.some(e => e.k != "buff" || e.v > 0 || sk.su.tg != "ENEMY")) continue;   // skip pure enemy slows/debuffs of damage skills
-      const line = sk.n.replace(/\s*-\s*[IVX]+$/, "");
-      const cur = best.get(line); if (!cur || sk.r > cur.r || (sk.r == cur.r && sk.p1 > cur.p1)) best.set(line, sk);
+      const line = sk.n.replace(/\s*-\s*[IVX]+$/, ""), m = skKnown(sk) ? best : bestU;
+      const cur = m.get(line); if (!cur || sk.r > cur.r || (sk.r == cur.r && sk.p1 > cur.p1)) m.set(line, sk);
     }
-    others = [...best.values()].sort((a, b) => (a.o - b.o) || (b.r - a.r) || a.n.localeCompare(b.n));
+    // ranks with no known source: only the ones above the best known rank of their line
+    for (const [line, sk] of bestU) if (!best.has(line) || best.get(line).r < sk.r) unknown.push(sk);
+    const ord = (a, b) => (a.o - b.o) || (b.r - a.r) || a.n.localeCompare(b.n);
+    others = [...best.values()].sort(ord); unknown.sort(ord);
   }
   const head = `<div class="su-stats">
       <span><i>MND</i><b>${st.mnd}</b></span><span><i>ATK</i><b>${fmt(st.minAtk)}–${fmt(st.maxAtk)}</b></span><span><i>Max HP</i><b>${fmt(st.hp)}</b></span><span><i>CT cut</i><b>${st.cdc}%</b></span>
@@ -137,12 +151,16 @@ function buildSupportPanel(r){
   const tbl = list => `<table class="dm-tbl su-tbl"><thead><tr><th>Skill</th><th>Effect with this build</th></tr></thead><tbody>${list.map(sk => supRow(sk, st, {own: ownIds.has(sk.id)})).join("")}</tbody></table>`;
   return `${head}
     ${own.length ? tbl(own) : `<div class="mute" style="padding:10px 2px">None of the active weapon's skills heal, buff or revive.${showAll ? "" : " Tick the box above to see every one this weapon type has."}</div>`}
-    ${showAll ? `<h4 class="su-h">Other ${esc(CATS[r.cat])} support skills <span class="count">${others.length}</span></h4>${others.length ? tbl(others) : `<div class="mute">None.</div>`}` : ""}
+    ${showAll ? `<h4 class="su-h">Other ${esc(CATS[r.cat])} support skills <span class="count">${others.length}</span></h4>${others.length ? tbl(others) : `<div class="mute">None.</div>`}
+      ${unknown.length ? `<label class="chk su-unk"><input type="checkbox" id="supunk" ${showUnk ? "checked" : ""}> Also show ${unknown.length} higher rank${unknown.length == 1 ? "" : "s"} with no known way to get ${unknown.length == 1 ? "it" : "them"} <span class="mute">(only in the game files, like Rapid Storm IX)</span></label>
+        ${showUnk ? tbl(unknown) : ""}` : ""}` : ""}
     <div class="hint">Numbers use the game server's formulas with your MND, ATK, Skill Force and cooldown cut. Heals grow with ATK above the skill's base ATK, with diminishing returns. Buff tiers need MND: 1–4 short lands 40% of the time, 5–9 short 80%, 10+ short never.</div>`;
 }
 function bindSupportPanel(re){
   const c = $("#supall");
   if (c) c.onchange = () => { UI.supAll = c.checked; store("od2-bui", UI); re(); };
+  const u = $("#supunk");
+  if (u) u.onchange = () => { UI.supUnk = u.checked; store("od2-bui", UI); re(); };
 }
 
 // skill page: the raw effects (no build needed)

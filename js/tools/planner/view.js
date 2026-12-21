@@ -18,7 +18,7 @@ function pickerModal(){
     <div class="cattabs elf"><button data-pke="-1" class="${P.el == null || P.el < 0 ? "on" : ""}">Any element</button>${[0,1,2,3,4,5,6,7,8,9,10,11,12].map(i => `<button data-pke="${i}" class="${P.el == i ? "on" : ""}"><span class="elb" style="--ec:${ATTR_COLORS[i]}">${ATTRS[i][1]}</span>${ATTRS[i][0]}</button>`).join("")}</div>
     <div class="pkf"><input type="text" id="pkq" placeholder="Search by name, effect or lv 120-133…" value="${esc(P.q || "")}" autocomplete="off">
       <span class="lvrange" role="group" aria-label="Level range"><span>Lv</span><input type="number" id="pklmin" min="1" max="999" inputmode="numeric" placeholder="min" aria-label="Minimum level" value="${P.lmin || ""}"><span>–</span><input type="number" id="pklmax" min="1" max="999" inputmode="numeric" placeholder="max" aria-label="Maximum level" value="${P.lmax || ""}"></span>
-      <select id="pksort"><option value="lv" ${P.sort=="lv"?"selected":""}>Level</option><option value="name" ${P.sort=="name"?"selected":""}>Name</option>${isW ? `<option value="atk" ${P.sort=="atk"?"selected":""}>ATK</option>` : `<option value="cost" ${P.sort=="cost"?"selected":""}>Cost</option><option value="def" ${P.sort=="def"?"selected":""}>P.DEF + M.DEF</option><option value="aff" ${P.sort=="aff"?"selected":""}>Affinity${pkCatName()}</option><option value="wsf" ${P.sort=="wsf"?"selected":""}>Weapon Skill Force${pkCatName()}</option><option value="sf" ${P.sort=="sf"?"selected":""}>Skill Force</option>`}</select>
+      <select id="pksort"><option value="lv" ${P.sort=="lv"?"selected":""}>Level</option><option value="name" ${P.sort=="name"?"selected":""}>Name</option>${isW ? `<option value="atk" ${P.sort=="atk"?"selected":""}>ATK</option>` : `<option value="cost" ${P.sort=="cost"?"selected":""}>Cost</option><option value="def" ${P.sort=="def"?"selected":""}>P.DEF + M.DEF</option><option value="aff" ${P.sort=="aff"?"selected":""}>Affinity${pkCatName()}</option><option value="wsf" ${P.sort=="wsf"?"selected":""}>Weapon Skill Force${pkCatName()}</option><option value="sf" ${P.sort=="sf"?"selected":""}>Skill Force</option><option value="gain" ${P.sort=="gain"?"selected":""}>Damage gain (swap it in)</option>`}</select>
       <label><input type="checkbox" id="pklv" ${UI.lvOk ? "checked" : ""}> up to Lv ${BUILD.lv}</label></div>
     <div class="pklist" id="pklist"></div>
   </div></div>`;
@@ -27,6 +27,14 @@ function pickerModal(){
 const pkCat = () => { const w = BUILD.weapons[BUILD.active]; return w && WBY[w.id] ? WBY[w.id].c : -1; };
 const pkCatName = () => pkCat() >= 0 ? ` (${CATS[pkCat()]})` : "";
 const PK_BON = {aff: 1, wsf: 1, sf: 1};
+// damage of the active weapon's skills with item `id` in slot i instead of the current one (the whole build is recalculated)
+function pkGainBase(){ return buildDamageRows(calcBuild()).reduce((a, x) => a + x.total, 0); }
+function pkGain(i, kind, id){
+  const old = BUILD.crys[i];
+  BUILD.crys[i] = {k: kind, id, grade: 100, extra: [], cost: 0, orn: []};
+  try { return buildDamageRows(calcBuild()).reduce((a, x) => a + x.total, 0); }
+  finally { BUILD.crys[i] = old; }
+}
 const wAtkMax = x => BuildCalc.weaponAttack(x, 100, x.enh ? BuildCalc.enhanceCap(x, 0) : 0, 0, BDB.smelt);
 function drawPickList(){
   const P = UI.pick, box = $("#pklist"); if (!P || !box) return;
@@ -42,19 +50,29 @@ function drawPickList(){
   const sorters = {lv: (a, b) => b.lv - a.lv || a.n.localeCompare(b.n), name: (a, b) => a.n.localeCompare(b.n),
     atk: (a, b) => wAtkMax(b).max - wAtkMax(a).max, cost: (a, b) => b.cost - a.cost, def: (a, b) => (b.pd + b.md) - (a.pd + a.md) || b.lv - a.lv};
   const bon = !isW && PK_BON[P.sort] ? new Map(list.map(x => [x.id, gearBonus(x, P.sort, P.sort == "sf" ? -1 : pkCat())])) : null;
-  if (bon){
+  let gain = null, gainBase = 0;
+  if (!isW && P.sort == "gain"){
+    gainBase = pkGainBase();
+    if (gainBase > 0){
+      gain = new Map(list.map(x => [x.id, pkGain(P.i, kind, x.id) / gainBase - 1]));
+      list.sort((a, b) => gain.get(b.id) - gain.get(a.id) || b.lv - a.lv);
+    }
+  }
+  if (gain){}
+  else if (bon){
     list = list.filter(x => { const b = bon.get(x.id); return b.v || b.c; });   // only the ones that have that bonus
     list.sort((a, b) => { const A = bon.get(a.id), B = bon.get(b.id); return B.v - A.v || B.c - A.c || b.lv - a.lv; });
   } else list.sort(sorters[P.sort] || sorters.lv);
   const curId = isW ? BUILD.weapons[P.i]?.id : BUILD.crys[P.i]?.id;
-  box.innerHTML = list.slice(0, 150).map(x => {
+  const gainNote = gain ? `<div class="mute pk-note">vs. ${BUILD.crys[P.i] && CBY[kind + ":" + BUILD.crys[P.i].id] ? `<b>${esc(CBY[kind + ":" + BUILD.crys[P.i].id].n)}</b> (in the slot now)` : "the empty slot"} · damage of your active weapon's skills, whole build recalculated (capacity, set effects, conditions). Ornaments are not carried over.</div>` : !isW && P.sort == "gain" && !gainBase ? `<div class="mute pk-note">Put damage skills on your active weapon to compare by damage.</div>` : "";
+  box.innerHTML = gainNote + (list.slice(0, 150).map(x => {
     const a = isW ? wAtkMax(x) : null;
     const prev = x.o.slice(0, 3).map(o => `<li class="${optClass(o)}">${optText(o)}</li>`).join("");
     return `<button class="pkrow ${x.id == curId ? "cur" : ""}" data-pkid="${x.id}">
       ${iconOf(x.ic)}<span class="nm"><b class="rk-${x.r}">${elemBadge(x)}${esc(x.n)}</b><span class="jp">${esc(x.j)}</span>${prev ? `<ul class="optl">${prev}${x.o.length > 3 ? `<li class="neu">+${x.o.length - 3} more</li>` : ""}</ul>` : ""}</span>
-      <span class="meta">${bon ? bonusCell(bon.get(x.id), P.sort) : ""}${isW ? `<span class="chip">${esc(CATS[x.c])}</span>` : `<span class="chip">cost ${x.cost}</span>${x.sl ? `<span class="chip" title="Ornament slots">◇${x.sl}</span>` : ""}`}<span class="chip">Lv ${x.lv}</span>
+      <span class="meta">${gain ? (() => { const g = gain.get(x.id); return `<b class="pk-gain ${g > 0.0005 ? "pos" : g < -0.0005 ? "neg" : "mute"}" title="Damage of your active weapon's skills with this one instead of what is in the slot now">${Math.abs(g) < 0.0005 ? "±0%" : (g > 0 ? "+" : "−") + Math.abs(g * 100).toFixed(1) + "%"}</b>`; })() : ""}${bon ? bonusCell(bon.get(x.id), P.sort) : ""}${isW ? `<span class="chip">${esc(CATS[x.c])}</span>` : `<span class="chip">cost ${x.cost}</span>${x.sl ? `<span class="chip" title="Ornament slots">◇${x.sl}</span>` : ""}`}<span class="chip">Lv ${x.lv}</span>
         ${isW ? `<b class="num">${fmt(a.min)}–${fmt(a.max)}</b>` : `<b class="num" title="P.DEF / M.DEF">${fmt(x.pd)} / ${fmt(x.md)}</b>`}</span></button>`;
-  }).join("") + (list.length > 150 ? `<div class="mute" style="padding:8px 12px">Showing 150 of ${list.length} — type to narrow down.</div>` : "") || `<div class="empty" style="padding:16px">${bon ? "Nothing here has that bonus" + (P.sort != "sf" && pkCat() >= 0 ? " for " + esc(CATS[pkCat()]) : "") + (UI.lvOk ? ` up to Lv ${BUILD.lv}` : "") + "." : "Nothing found."}</div>`;
+  }).join("") + (list.length > 150 ? `<div class="mute" style="padding:8px 12px">Showing 150 of ${list.length} — type to narrow down.</div>` : "") || `<div class="empty" style="padding:16px">${P.sort == "gain" && !gainBase ? "Damage gain needs damage skills on your active weapon." : bon ? "Nothing here has that bonus" + (P.sort != "sf" && pkCat() >= 0 ? " for " + esc(CATS[pkCat()]) : "") + (UI.lvOk ? ` up to Lv ${BUILD.lv}` : "") + "." : "Nothing found."}</div>`);
   box.querySelectorAll("[data-pkid]").forEach(b => b.onclick = () => {
     const id = +b.dataset.pkid;
     if (isW){
