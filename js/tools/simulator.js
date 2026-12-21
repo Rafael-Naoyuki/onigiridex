@@ -24,7 +24,7 @@ function simSfText(linked){
 const simSecOpen = (k, def) => SIM.secs && k in SIM.secs ? SIM.secs[k] : def;
 // ---- support partner (assist character): its own skills from the game data (D.psup, enemySettings 1500_supportpartner)
 //   boss resistance down (Lady Daruma), and buffs on you: ATK % and element. Same kind of effect does not stack: the biggest counts.
-const PARTY_EL = {slash:0, strike:1, pierce:2, thrust:2, fire:3, ice:4, elec:5, dark:6, water:7, earth:8, wind:9, holy:10, poison:11, fly:12};
+const PARTY_EL = {slash:0, strike:1, pierce:2, thrust:2, impact:1, fire:3, ice:4, elec:5, dark:6, water:7, earth:8, wind:9, holy:10, poison:11, fly:12};
 const rkRoman = r => ["", "I", "II", "III", "IV", "V"][r] || "";
 const PSUP_BY = new Map((D.psup || []).map(p => [p.id, p]));
 // one row per skill family; label in English from what it does
@@ -32,37 +32,63 @@ function psupFams(pid){
   const p = PSUP_BY.get(pid); if (!p) return [];
   const fams = new Map();
   for (const sk of p.sk){
-    const e = sk.e.filter(e => PARTY_EL[e.s] != null || e.s == "atk"); if (!e.length) continue;
+    const e = sk.e.filter(e => PARTY_EL[e.s] != null || e.s == "atk" || e.s == "conv"); if (!e.length) continue;
+    if (e[0].s == "conv"){   // element conversions: one row, one of them active at a time (the game keeps a single enchant)
+      const f = fams.get("conv") || {k: "conv", j: sk.f.replace(/\s*\S+・\S+$/, ""), boss: false, conv: true, opts: []}; fams.set("conv", f);
+      f.opts.push({id: String(sk.i), rk: 0, e, t: sk.t, d: sk.d}); continue;
+    }
     const f = fams.get(sk.f) || {k: sk.f, j: sk.f, boss: e[0].tg == "boss", opts: []}; fams.set(sk.f, f);
     f.opts.push({id: String(sk.i), rk: sk.rk, e, t: sk.t, d: sk.d});
   }
-  const what = e => e.map(x => x.s == "atk" ? `ATK +${x.v}%` : `${ATTRS[PARTY_EL[x.s]][0]} ${x.v > 0 ? "+" : "−"}${Math.abs(x.v)}`).join(", ");
+  const what = e => e.map(x => x.s == "conv" ? `${ATTRS[PARTY_EL[x.r]][0]} → ${ATTRS[PARTY_EL[x.w]][0]}` : x.s == "atk" ? `ATK +${x.v}%` : `${ATTRS[PARTY_EL[x.s]][0]} ${x.v > 0 ? "+" : "−"}${Math.abs(x.v)}`).join(", ");
   for (const f of fams.values()){
     const e0 = f.opts[f.opts.length - 1].e;
-    f.n = f.boss ? `Boss ${e0.map(x => ATTRS[PARTY_EL[x.s]][0]).join(" & ")} resistance down` : e0[0].s == "atk" ? "ATK buff on you" : `${ATTRS[PARTY_EL[e0[0].s]][0]} buff on you`;
-    for (const o of f.opts) o.label = `${o.rk ? rkRoman(o.rk) : "Special"} · ${what(o.e)}${o.t ? ` · ${o.t / 1000}s` : ""}`;
-    f.opts.sort((a, b) => b.rk - a.rk || +b.id - +a.id);
+    f.n = f.conv ? "Element change on your skills" : f.boss ? `Boss ${e0.map(x => ATTRS[PARTY_EL[x.s]][0]).join(" & ")} resistance down` : e0[0].s == "atk" ? "ATK buff on you" : `${ATTRS[PARTY_EL[e0[0].s]][0]} buff on you`;
+    for (const o of f.opts) o.label = f.conv ? `${what(o.e)}${o.t ? ` · ${o.t / 1000}s` : ""}` : `${o.rk ? rkRoman(o.rk) : "Special"} · ${what(o.e)}${o.t ? ` · ${o.t / 1000}s` : ""}`;
+    if (!f.conv) f.opts.sort((a, b) => b.rk - a.rk || +b.id - +a.id);
   }
-  return [...fams.values()].sort((a, b) => (b.boss - a.boss) || a.n.localeCompare(b.n));
+  return [...fams.values()].sort((a, b) => (b.boss - a.boss) || (a.conv - b.conv) || a.n.localeCompare(b.n));
+}
+// your own (or a party member's) skills that lower the boss's resistance: Dark Pillar Twin Blast, Flame Pillar Blast…
+let MY_RES = null;
+function myResFams(){
+  if (MY_RES) return MY_RES;
+  const fams = new Map(), base = n => n.replace(/\s*[-–]?\s*[IVX]+$/, "");
+  for (const sk of SKILLS){
+    if (!sk.su || sk.su.tg != "ENEMY") continue;
+    const res = {}; for (const e of sk.su.e) if (e.k == "buff" && e.v < 0 && PARTY_EL[e.s] != null) res[PARTY_EL[e.s]] = Math.max(res[PARTY_EL[e.s]] || 0, -e.v);
+    if (!Object.keys(res).length) continue;
+    const k = base(sk.n), f = fams.get(k) || {k, n: k, ex: sk.id, opts: new Map()}; fams.set(k, f);
+    const t = sk.su.e.find(e => e.t)?.t || 0;
+    if (!f.opts.has(sk.r)) f.opts.set(sk.r, {id: String(sk.r), rk: sk.r, res, t, label: `${["", "I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X"][sk.r] || sk.r} · ${Object.entries(res).map(([a, v]) => `${ATTRS[a][0]} −${v}`).join(", ")}${t ? ` · ${t / 1000}s` : ""}`});
+  }
+  MY_RES = [...fams.values()].map(f => Object.assign(f, {opts: [...f.opts.values()].sort((a, b) => b.rk - a.rk)})).sort((a, b) => a.n.localeCompare(b.n));
+  return MY_RES;
 }
 // what is switched on: {res: boss resistance cuts, el: your element, mul: ATK %}
 function partyFx(){
-  const fx = {res: Array(13).fill(0), el: Array(13).fill(0), mul: 0, n: 0}, on = SIM.psup || {};
+  const fx = {res: Array(13).fill(0), el: Array(13).fill(0), mul: 0, n: 0, conv: null}, on = SIM.psup || {};
   for (const f of psupFams(+on.p)){
     const o = on.s && on.s[f.k] && f.opts.find(x => x.id == on.s[f.k]); if (!o) continue;
     fx.n++;
     for (const e of o.e){
-      if (e.s == "atk") fx.mul = Math.max(fx.mul, e.v);
+      if (e.s == "conv") fx.conv = {r: PARTY_EL[e.r], w: PARTY_EL[e.w]};
+      else if (e.s == "atk") fx.mul = Math.max(fx.mul, e.v);
       else if (e.tg == "boss") fx.res[PARTY_EL[e.s]] = Math.max(fx.res[PARTY_EL[e.s]], -e.v);
       else fx.el[PARTY_EL[e.s]] = Math.max(fx.el[PARTY_EL[e.s]], e.v);
     }
+  }
+  // elemental reductions do not stack (game text): the biggest per element, partner and your skills together
+  for (const f of myResFams()){
+    const o = on.my && on.my[f.k] && f.opts.find(x => x.id == on.my[f.k]); if (!o) continue;
+    fx.n++; for (const a in o.res) fx.res[a] = Math.max(fx.res[a], o.res[a]);
   }
   return fx;
 }
 // the boss with the resistance cuts applied; your buffs go to SIM._pa (read by calcSkillServer, never saved)
 function partyTarget(tg){
   const fx = partyFx();
-  Object.defineProperty(SIM, "_pa", {value: fx.mul || fx.el.some(v => v) ? {add: 0, mul: fx.mul, el: fx.el} : null, writable: true, configurable: true, enumerable: false});
+  Object.defineProperty(SIM, "_pa", {value: fx.mul || fx.conv || fx.el.some(v => v) ? {add: 0, mul: fx.mul, el: fx.el, conv: fx.conv} : null, writable: true, configurable: true, enumerable: false});
   if (!fx.res.some(v => v)) return tg;
   return Object.assign({}, tg, {res: tg.res.map((v, i) => (v || 0) >= 100 ? v : (v || 0) - fx.res[i]), resCut: fx.res});
 }
@@ -74,7 +100,12 @@ function partyBody(){
   return `<div class="hint">Your support partner's own skills. Switched on = kept up the whole fight. The same kind of effect doesn't stack in the game, so only the biggest one counts.</div>
     <label class="sim-f"><span>Support partner</span><select id="psupP" aria-label="Support partner"><option value="">None</option>${(D.psup || []).map(p => `<option value="${p.id}" ${p.id == pid ? "selected" : ""}>${esc(pname(p.id))}</option>`).join("")}</select></label>
     ${fams.length ? `${fams.some(f => f.boss) ? `<h4 class="pty-h">On the boss</h4>${fams.filter(f => f.boss).map(row).join("")}` : ""}
-      <h4 class="pty-h">On you</h4>${fams.filter(f => !f.boss).map(row).join("")}` : ""}`;
+      <h4 class="pty-h">On you</h4>${fams.filter(f => !f.boss).map(row).join("")}` : ""}
+    <h4 class="pty-h">Your skills on the boss</h4>
+    <div class="hint">Resistance down from your own skills (or a party member's). Elemental reductions don't stack: the biggest one per element counts, partner included.</div>
+    ${myResFams().map(f => { const inRot = SIM.loadout.some(id => SKBY[id] && SKBY[id].n.replace(/\s*[-–]?\s*[IVX]+$/, "") == f.k);
+      return `<label class="pty-row"><span class="pty-n"><a href="#/skill/${f.ex}">${esc(f.n)}</a>${inRot ? `<span class="chip pty-rot">in your rotation</span>` : ""}</span>
+      <select data-pmy="${esc(f.k)}" aria-label="${esc(f.n)}"><option value="">Off</option>${f.opts.map(o => `<option value="${o.id}" ${on.my && on.my[f.k] == o.id ? "selected" : ""}>${esc(o.label)}</option>`).join("")}</select></label>`; }).join("")}`;
 }
 function partyBadge(){
   const fx = partyFx(); if (!fx.n) return "";
@@ -82,6 +113,7 @@ function partyBadge(){
   fx.res.forEach((v, i) => { if (v) parts.push(`${ATTRS[i][0]} res −${v}`); });
   if (fx.mul) parts.push("ATK +" + fx.mul + "%");
   fx.el.forEach((v, i) => { if (v) parts.push(`${ATTRS[i][0]} +${v}`); });
+  if (fx.conv) parts.push(`${ATTRS[fx.conv.r][0]} → ${ATTRS[fx.conv.w][0]}`);
   return `<span class="pos">${esc(parts.join(" · "))}</span>`;
 }
 const simSec = (k, title, def, body, extra = "") => `<details class="sim-sec" data-sec="${k}" ${simSecOpen(k, def) ? "open" : ""}><summary><span>${title}</span>${extra}</summary><div class="sim-sec-b">${body}</div></details>`;
@@ -334,7 +366,8 @@ function bindSimPanel(){
     const k = inp.dataset.b; SIM[k] = k == "lvMax" ? inp.value == "1" : +inp.value; saveSim();
     clearTimeout(bindSimPanel.t); bindSimPanel.t = setTimeout(drawSimResults, 200);
   });
-  if ($("#psupP")) $("#psupP").onchange = e => { SIM.psup = {p: +e.target.value || 0, s: {}}; saveSim(); simRedraw(); };
+  if ($("#psupP")) $("#psupP").onchange = e => { SIM.psup = {p: +e.target.value || 0, s: {}, my: (SIM.psup || {}).my || {}}; saveSim(); simRedraw(); };
+  $$("[data-pmy]").forEach(sel => sel.onchange = () => { const ps = SIM.psup || {p: 0, s: {}}; ps.my = Object.assign({}, ps.my, {[sel.dataset.pmy]: sel.value}); if (!sel.value) delete ps.my[sel.dataset.pmy]; SIM.psup = ps; saveSim(); simRedraw(); });
   $$("[data-psk]").forEach(sel => sel.onchange = () => { const ps = SIM.psup || {p: 0, s: {}}; ps.s = Object.assign({}, ps.s, {[sel.dataset.psk]: sel.value}); if (!sel.value) delete ps.s[sel.dataset.psk]; SIM.psup = ps; saveSim(); simRedraw(); });
   $$("[data-scap]").forEach(b => b.onclick = () => { const id = +b.dataset.scap, l = capList(SIM); SIM.capBuffs = l.includes(id) ? l.filter(x => x != id) : [...l, id]; delete SIM.capBuff; saveSim(); simRedraw(); });
   $$("[data-el]").forEach(inp => inp.oninput = () => { SIM.el[+inp.dataset.el] = +inp.value; saveSim(); clearTimeout(bindSimPanel.t); bindSimPanel.t = setTimeout(drawSimResults, 200); });

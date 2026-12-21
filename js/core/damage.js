@@ -239,6 +239,8 @@ function labAtkSamples(lo, hi, mode){
 }
 function calcSkillServer(sk, tg, b, capBuff, L){
   L = L || {};
+  // support partner element change (ENCHANT): the first attribute of the skill that matches becomes the new one
+  if (b._pa && b._pa.conv){ const c = b._pa.conv, i = sk.a.findIndex(([a]) => a == c.r); if (i >= 0){ const a2 = sk.a.map(x => x.slice()); a2[i][0] = c.w; sk = Object.assign({}, sk, {a: a2}); } }
   const measured = skillRates(sk);
   const rates = measured || [1];
   const FB = b.useBuild && b.fromBuild && b.cat == sk.c ? b.fromBuild : null;
