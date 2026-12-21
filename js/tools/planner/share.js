@@ -113,7 +113,7 @@ function shareAfterRender(r){
 let DMG_BASE = (() => { try { return JSON.parse(localStorage.getItem("od2-dmgbase") || "null"); } catch(e){ return null; } })();
 function buildDamageRows(r){
   const W = BUILD.weapons[BUILD.active];
-  const ids = W ? [...(W.skills || []), ...(W.ougi || [])].filter(id => SKBY[id]) : [];
+  const ids = W ? [...(W.skills || []), ...(W.ougi || [])].filter(id => SKBY[id] && !SKBY[id].nd) : [];
   if (!ids.length || !r.weapon) return [];
   const T = UI.dmgT || {def: 0, res: 50};
   const tg = {name: "Test target", hp: 1e12, def: +T.def || 0, res: Array(13).fill(+T.res || 0), cav: 0, atkCut: 0, mhc: 0, crc: 90, dummy: true};
@@ -141,7 +141,7 @@ function buildDamagePanel(r){
     ${rows.length ? `<table class="dm-tbl"><thead><tr><th>Skill</th><th class="r">Hits</th><th class="r">Per use</th>${base ? `<th class="r">vs base</th>` : ""}</tr></thead><tbody>
       ${rows.map(x => `<tr><td><a href="#/skill/${x.id}">${esc(x.sk.n)}</a>${x.ougi ? ` <span class="badge b-elite">OUGI</span>` : ""}<div class="mute dm-sub">Skill Force ${fmt(x.sf)}%${x.capHits ? ` · ${x.capHits} hit${x.capHits > 1 ? "s" : ""} at the damage cap` : ""}</div></td>
         <td class="r num">${x.hits}</td><td class="r num"><b>${fmtM(x.total)}</b><div class="mute dm-sub">${fmtM(x.perHit)} / hit</div></td>${base ? `<td class="r">${delta(x)}</td>` : ""}</tr>`).join("")}
-    </tbody></table>` : `<div class="mute" style="padding:10px 2px">${r.weapon ? "Give the active weapon some skills or ougi to see their damage." : "Pick a weapon first."}</div>`}
+    </tbody></table>` : `<div class="mute" style="padding:10px 2px">${!r.weapon ? "Pick a weapon first." : [...(BUILD.weapons[BUILD.active]?.skills || []), ...(BUILD.weapons[BUILD.active]?.ougi || [])].some(id => SKBY[id]?.nd) ? "These skills heal or buff instead of dealing damage: see the Support tab." : "Give the active weapon some skills or ougi to see their damage."}</div>`}
     <div class="hint">Average per use (crit chance included) against a test target with the DEF and resistance above, damage cap ${fmtM(MAX_DMG + r.extraDmgLimit + capBuffSum(buildCaps()))}. Same formula as the Boss Simulator, which also handles real bosses.${base ? ` Base set ${esc(base.when)}.` : ""}</div>`;
 }
 function bindDamagePanel(re){

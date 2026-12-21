@@ -71,7 +71,7 @@ function viewLab(){
   const nPh = tg.wcut ? tg.wcut.length : 0;
   if (LAB.phase >= Math.max(nPh, 1)) LAB.phase = 0;
   const loadout = SIM.loadout.filter(id => SKBY[id] && SKBY[id].c == SIM.cat);
-  let sks = (loadout.length && !LAB.all ? loadout.map(id => SKBY[id]) : SKILLS.filter(s => s.c == SIM.cat && !s.b && (!SIM.measuredOnly || skillRates(s))));
+  let sks = (loadout.length && !LAB.all ? loadout.map(id => SKBY[id]) : SKILLS.filter(s => s.c == SIM.cat && !s.b && !s.nd && (!SIM.measuredOnly || skillRates(s))));
   const rows = sks.map(sk => ({sk, a: calcSkillLegacy(sk, tg, b), s: labServer(sk, tg, b)}));
   if (!loadout.length || LAB.all) rows.sort((x, y) => y.s.sustained - x.s.sustained);
   const shown = rows.slice(0, 60);

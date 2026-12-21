@@ -334,7 +334,7 @@ function simOptions(tg){
 function drawSimResults(){
   const out = $("#simOut"); if (!out) return;
   const tg = targetStats();
-  const sks = SKILLS.filter(s => s.c == SIM.cat && !s.b);
+  const sks = SKILLS.filter(s => s.c == SIM.cat && !s.b && !s.nd);
   const res = sks.map(sk => ({sk, r: calcSkill(sk, tg, SIM)}));
   const q = (SIM.q || "").toLowerCase();
   let list = res.filter(x => (!q || (x.sk.n + " " + x.sk.j).toLowerCase().includes(q)) && (SIM.ougi < 0 || (SIM.ougi == 1 ? x.sk.o > 0 : x.sk.o == 0)) && (SIM.elem < 0 || x.sk.a.some(([a]) => a == SIM.elem)) && (!SIM.measuredOnly || x.r.measured));

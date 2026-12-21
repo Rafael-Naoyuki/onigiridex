@@ -68,7 +68,7 @@ function drawPickList(){
 //   summary bar · [character | equipment | details tabs] · editor drawer
 // =====================================================================
 const STAT_GAME = ["Pow","Vit","Wis","Mnd","Dex"];
-const DTABS = [["fx","Effects"],["stats","Stats"],["elem","Elements"],["sf","Skill Force"],["wp","Affinity"],["dmg","Damage"]];
+const DTABS = [["fx","Effects"],["stats","Stats"],["elem","Elements"],["sf","Skill Force"],["wp","Affinity"],["dmg","Damage"],["sup","Support"]];
 const buildCaps = () => buildOugi().filter(id => SKBY[id].dl);
 const buildOugi = () => [...new Set(BUILD.weapons.flatMap(w => w ? (w.ougi || []) : []).filter(id => SKBY[id]))];
 
@@ -216,6 +216,8 @@ function detailsPanel(r){
       <div class="hint">Skill Force % by weapon type and skill rank (Sublime ougi = rank 8). Green = at the 500% cap. ★ = your active weapon.</div>`;
   } else if (tab == "dmg"){
     body = buildDamagePanel(r);
+  } else if (tab == "sup"){
+    body = buildSupportPanel(r);
   } else if (tab == "wp"){
     body = `<div class="wpgrid">${Object.keys(CATS).map(c => { const v = r.wp[c], on = +c == cat;
       return `<div class="wpr ${on ? "on" : ""}" title="${esc(CATS[c])} affinity">${catIcon(+c) ? iconOf(catIcon(+c)) : ""}<span class="wpn">${esc(CATS[c])}</span><b class="${v >= r.wpLimit ? "ok" : ""}">${fmt(v)}</b></div>`; }).join("")}</div>
@@ -383,6 +385,7 @@ function bindBuild(r){
   $$("[data-fxg]").forEach(b => b.onclick = () => { UI.fxClosed ||= {}; const g = b.dataset.fxg; UI.fxClosed[g] = !UI.fxClosed[g]; re(); });
   $$("[data-dtab]").forEach(b => b.onclick = () => { UI.dtab = b.dataset.dtab; re(); });
   if (typeof bindDamagePanel == "function") bindDamagePanel(re);
+  if (typeof bindSupportPanel == "function") bindSupportPanel(re);
   // equipment cards
   $$("[data-open]").forEach(el => {
     el.onclick = ev => { if (ev.target.closest("button")) return; const [tp, i] = el.dataset.open.split("|"); UI.drawer = {t:tp, i:+i}; UI.skp = null; re(); };

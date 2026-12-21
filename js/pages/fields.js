@@ -7,13 +7,13 @@ function viewSkill(id){
   remember(`#/skill/${id}`, sk.n, "Skill");
   const tg = targetStats(), r = calcSkill(sk, tg, SIM), x = sk.x || {};
   app.innerHTML = `${ph({k: `${esc(CATS[sk.c])} ${sk.o ? "ougi" : "skill"}`, title: esc(sk.n) + (sk.o ? ` <span class="badge b-ougi">OUGI</span>` : ""), jp: sk.j + " · ID " + sk.id, sub: sk.d ? esc(sk.d) : "", chips: skillAttrChips(sk.a)})}
-    <div class="tiles">${tile("Rank", sk.r, "", "hl")}${tile("Skill power", fmt(sk.p1), `Lv 1: ${fmt(sk.p0)}`)}${tile("Cooldown", (sk.ct / 1000).toFixed(1) + "s")}${tile("SP", sk.sp)}${tile("MHC rate", sk.mh)}${tile("Hits", x.rates?.length ? x.rates.length : "?", x.rateText ? `<span title="${esc(x.rateText)}">${esc(x.rateText.length > 26 ? x.rateText.slice(0, 26) + "…" : x.rateText)}</span>` : "no hit data")}${tile("Cast time", x.time ? x.time + "s" : "?")}${x.rDmg ? tile("Rating", esc(x.rDmg)) : ""}</div>
+    <div class="tiles">${tile("Rank", sk.r, "", "hl")}${sk.nd ? "" : tile("Skill power", fmt(sk.p1), `Lv 1: ${fmt(sk.p0)}`)}${tile("Cooldown", (sk.ct / 1000).toFixed(1) + "s")}${tile("SP", sk.sp)}${sk.nd ? "" : `${tile("MHC rate", sk.mh)}${tile("Hits", x.rates?.length ? x.rates.length : "?", x.rateText ? `<span title="${esc(x.rateText)}">${esc(x.rateText.length > 26 ? x.rateText.slice(0, 26) + "…" : x.rateText)}</span>` : "no hit data")}${tile("Cast time", x.time ? x.time + "s" : "?")}`}${x.rDmg ? tile("Rating", esc(x.rDmg)) : ""}</div>
     <div class="two">
-      <div><h2 style="margin-top:0">Vs ${esc(tg.name)} <span class="count">${esc(tg.sub)}</span></h2>
+      ${sk.nd ? `<div>${supRawHtml(sk)}</div>` : `<div>${sk.su ? supRawHtml(sk) + "<br>" : ""}<h2 style="margin-top:0">Vs ${esc(tg.name)} <span class="count">${esc(tg.sub)}</span></h2>
         <div class="wrap"><table class="tbl"><thead><tr><th>Hit</th><th class="r">Rate</th><th class="r">ATK after cuts</th><th class="r">Defense eff.</th><th class="r">Damage</th></tr></thead><tbody>
         ${r.hits.map((h, i) => `<tr><td>#${i + 1}</td><td class="r num">${h.rate}</td><td class="r num">${fmt(h.atk)}</td><td class="r num">${(h.att * 100).toFixed(1)}%</td><td class="r num"><b>${fmt(h.dmg)}</b></td></tr>`).join("")}
         <tr><td colspan="4"><b>Total per cast</b></td><td class="r num"><b>${fmt(r.total)}</b></td></tr></tbody></table></div>
-        <div class="note">Skill Force +${r.sf}% (rank ${sk.r}) · skill power ×${r.power.toFixed(2)} · element ×${r.mix.toFixed(3)} · crit ${(r.cri * 100).toFixed(0)}% × ${r.critF.toFixed(2)} · cooldown ${r.cd.toFixed(1)}s</div></div>
+        <div class="note">Skill Force +${r.sf}% (rank ${sk.r}) · skill power ×${r.power.toFixed(2)} · element ×${r.mix.toFixed(3)} · crit ${(r.cri * 100).toFixed(0)}% × ${r.critF.toFixed(2)} · cooldown ${r.cd.toFixed(1)}s</div></div>`}
       <div><h2 style="margin-top:0">Community data <span class="count">by ikzki</span></h2>
         ${sk.x ? `<div class="wrap"><table class="tbl"><tbody>
           ${x.rDmg ? `<tr><td class="mute">Damage rating</td><td><b>${esc(x.rDmg)}</b></td></tr>` : ""}${x.rDps ? `<tr><td class="mute">DPS rating</td><td><b>${esc(x.rDps)}</b></td></tr>` : ""}

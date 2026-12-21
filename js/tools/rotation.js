@@ -116,7 +116,7 @@ function viewRotation(){
 }
 function drawRotPick(){
   const q = ($("#rq")?.value || "").trim().toLowerCase(), list = rotList(), cdMul = 1 - ROT.cut / 100;
-  const pool = SKILLS.filter(s => s.c == ROT.cat && !s.b && rotOf(s) && (ROT.tab == "o" ? s.o > 0 : s.o != 1));
+  const pool = SKILLS.filter(s => s.c == ROT.cat && !s.b && !s.nd && rotOf(s) && (ROT.tab == "o" ? s.o > 0 : s.o != 1));
   const avail = ATTRS.map((_, i) => i).filter(i => pool.some(s => s.a.some(([a]) => a == i))), els = (ROT.els || []).filter(i => avail.includes(i));
   $("#rels").innerHTML = `<button class="rel all ${els.length ? "" : "on"}" data-el="all" aria-pressed="${!els.length}">All</button>` + avail.map(i => `<button class="rel ${els.includes(i) ? "on" : ""}" data-el="${i}" style="--ec:${ATTR_COLORS[i]}" aria-pressed="${els.includes(i)}" title="${ATTRS[i][0]}"><i>${ATTRS[i][1]}</i>${ATTRS[i][0]}</button>`).join("");
   $$("#rels button").forEach(b => b.onclick = () => { const v = b.dataset.el; ROT.els = v == "all" ? [] : els.includes(+v) ? els.filter(x => x != +v) : [...els, +v]; saveRot(); drawRotPick(); });
