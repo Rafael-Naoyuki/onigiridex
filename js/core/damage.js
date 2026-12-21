@@ -30,6 +30,7 @@ function covenantFactor(attrs, res){
   return f;
 }
 function targetStats(){
+  if (SIM._pa) SIM._pa = null;   // party ATK buffs only count where the Boss Simulator sets them again (partyTarget)
   const t = SIM.tgt;
   if (t.t == "enemy"){
     const e = E[t.eid]; const v = e?.v[t.vname];
@@ -258,7 +259,8 @@ function calcSkillServer(sk, tg, b, capBuff, L){
   const critF = (crd - Math.floor((crd - 100) * (tg.crc||0) * 0.01)) / 100;
   const baseRate = 1 + LAB_SYS_SIZE + (L.sweet ? LAB_SWEET : 0) + (+L.rear || 0) / 100;
   const rateN = baseRate, rateC = baseRate + critF - 1;
-  const hiAtk = FB && FB.maxAtk ? FB.maxAtk : +b.atk || 0, loAtk = FB && FB.minAtk ? FB.minAtk : hiAtk;
+  let hiAtk = FB && FB.maxAtk ? FB.maxAtk : +b.atk || 0, loAtk = FB && FB.minAtk ? FB.minAtk : hiAtk;
+  if (b._pa){ const pa = x => Math.floor(x * (1 + b._pa.mul / 100) + b._pa.add); hiAtk = pa(hiAtk); loAtk = pa(loAtk); }   // party ATK buffs (Boss Simulator)
   const samples = labAtkSamples(loAtk, hiAtk, L.atkMode || "avg");
   const decay = L.decay !== false ? tg.decay : null;
   const tdef = FB && FB.defIgnore ? 0 : tg.def;   // DEFENSE_IGNORE from gear (stageCharaModel: pDef = mDef = 0)

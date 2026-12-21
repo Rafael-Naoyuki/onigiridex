@@ -22,6 +22,67 @@ function simSfText(linked){
 }
 // open/closed state of the folding sections survives re-renders
 const simSecOpen = (k, def) => SIM.secs && k in SIM.secs ? SIM.secs[k] : def;
+// ---- party & partner support: boss resistance down and ATK buffs cast by you, a party member or a partner (skill data: su effects)
+const PARTY_EL = {slash:0, strike:1, pierce:2, thrust:2, fire:3, ice:4, elec:5, dark:6, water:7, earth:8, wind:9, holy:10, poison:11, fly:12};
+let PARTY_FAMS = null;
+function partyFams(){
+  if (PARTY_FAMS) return PARTY_FAMS;
+  const fams = new Map(), roman = n => n.replace(/\s*[-–]?\s*[IVX]+$/, "");
+  for (const sk of SKILLS){
+    if (!sk.su) continue;
+    const tg = sk.su.tg, es = sk.su.e.filter(e => e.k == "buff");
+    if (tg == "ENEMY"){
+      const res = {}; for (const e of es) if (e.v < 0 && PARTY_EL[e.s] != null) res[PARTY_EL[e.s]] = (res[PARTY_EL[e.s]] || 0) - e.v;
+      if (!Object.keys(res).length) continue;
+      const k = "r:" + roman(sk.n), t = es.find(e => e.t)?.t || 0;
+      const f = fams.get(k) || {k, kind: "res", n: roman(sk.n), opts: new Map(), ex: sk.id}; fams.set(k, f);
+      const ok = "r" + sk.r; if (!f.opts.has(ok)) f.opts.set(ok, {r: sk.r, res, t, label: `${rkRoman(sk.r)} · ${Object.entries(res).map(([a, v]) => `${ATTRS[a][0]} −${v}`).join(", ")}${t ? ` · ${t / 1000}s` : ""}`});
+    } else {
+      for (const e of es.filter(e => e.s == "atk" && e.v > 0)){
+        const k = "a:" + roman(sk.n), f = fams.get(k) || {k, kind: "atk", n: roman(sk.n), opts: new Map(), ex: sk.id}; fams.set(k, f);
+        const ok = "r" + sk.r + ":" + (e.mnd || 0) + ":" + e.v;
+        if (!f.opts.has(ok)) f.opts.set(ok, {r: sk.r, add: e.m == "mult" ? 0 : e.v, mul: e.m == "mult" ? e.v : 0, mnd: e.mnd || 0,
+          label: `${rkRoman(sk.r)}${e.mnd ? ` · caster MND ${e.mnd}` : ""} · ATK ${e.m == "mult" ? "+" + e.v + "%" : "+" + fmt(e.v)}`});
+      }
+    }
+  }
+  PARTY_FAMS = [...fams.values()].map(f => Object.assign(f, {opts: [...f.opts.entries()].map(([id, o]) => Object.assign(o, {id})).sort((a, b) => b.r - a.r || (b.mnd || 0) - (a.mnd || 0))}))
+    .sort((a, b) => (a.kind == "res" ? 0 : 1) - (b.kind == "res" ? 0 : 1) || a.n.localeCompare(b.n));
+  return PARTY_FAMS;
+}
+const rkRoman = r => ["0","I","II","III","IV","V","VI","VII","VIII","IX","X"][r] || r;
+// what is switched on: {res: [13 resistance cuts], add: flat ATK, mul: ATK %}
+function partyFx(){
+  const fx = {res: Array(13).fill(0), add: 0, mul: 0, n: 0}, on = SIM.party || {};
+  for (const f of partyFams()){
+    const o = on[f.k] && f.opts.find(x => x.id == on[f.k]); if (!o) continue;
+    fx.n++;
+    if (o.res) for (const a in o.res) fx.res[a] += o.res[a];
+    fx.add += o.add || 0; fx.mul += o.mul || 0;
+  }
+  return fx;
+}
+// the boss with the resistance cuts applied
+function partyTarget(tg){
+  const fx = partyFx(); Object.defineProperty(SIM, "_pa", {value: fx.add || fx.mul ? {add: fx.add, mul: fx.mul} : null, writable: true, configurable: true, enumerable: false});
+  if (!fx.res.some(v => v)) return tg;
+  return Object.assign({}, tg, {res: tg.res.map((v, i) => (v || 0) >= 100 ? v : (v || 0) - fx.res[i]), resCut: fx.res});
+}
+function partyBody(){
+  const on = SIM.party || {}, fams = partyFams(), inRot = new Set(SIM.loadout.map(id => SKBY[id] && SKBY[id].n.replace(/\s*[-–]?\s*[IVX]+$/, "")));
+  const row = f => `<label class="pty-row"><span class="pty-n"><a href="#/skill/${f.ex}">${esc(f.n)}</a>${inRot.has(f.n) ? ` <span class="chip" title="This skill is in your rotation: switch it on to count its debuff">in your rotation</span>` : ""}</span>
+    <select data-party="${esc(f.k)}" aria-label="${esc(f.n)}"><option value="">Off</option>${f.opts.map(o => `<option value="${esc(o.id)}" ${on[f.k] == o.id ? "selected" : ""}>${esc(o.label)}</option>`).join("")}</select></label>`;
+  return `<div class="hint">Skills you, a party member or a partner (Lady Daruma's Servant Toss Barrage, a Staff partner's Strike Boost…) keep up on the boss. Switched on = active the whole fight. Different skills add up.</div>
+    <h4 class="pty-h">Boss resistance down</h4>${fams.filter(f => f.kind == "res").map(row).join("")}
+    <h4 class="pty-h">ATK buffs on you</h4>${fams.filter(f => f.kind == "atk").map(row).join("")}`;
+}
+function partyBadge(){
+  const fx = partyFx(); if (!fx.n) return "";
+  const parts = []; const cut = fx.res.map((v, i) => v ? `${ATTRS[i][0]} −${v}` : "").filter(Boolean);
+  if (cut.length) parts.push(cut.join(" "));
+  if (fx.add) parts.push("ATK +" + fmt(fx.add)); if (fx.mul) parts.push("ATK +" + fx.mul + "%");
+  return `<span class="pos">${esc(parts.join(" · "))}</span>`;
+}
 const simSec = (k, title, def, body, extra = "") => `<details class="sim-sec" data-sec="${k}" ${simSecOpen(k, def) ? "open" : ""}><summary><span>${title}</span>${extra}</summary><div class="sim-sec-b">${body}</div></details>`;
 // re-render without jumping to the top
 function simRedraw(){ const y = scrollY; viewSim(); scrollTo(0, y); }
@@ -179,7 +240,7 @@ function simLoadBuild(k, setN){
 // ---------------------------------------------------------------- page
 function viewSim(){
   simInferDungeon();
-  const tg = targetStats();
+  const tg = partyTarget(targetStats());
   if (LAB.phase >= Math.max(tg.wcut ? tg.wcut.length : 0, 1)) LAB.phase = 0;
   const FX = tg.fix || {};
   const effCri = FX[12] != null ? FX[12] : SIM.cri, effCrd = FX[13] != null ? FX[13] : SIM.crd;
@@ -211,13 +272,14 @@ function viewSim(){
   <div class="bp-top sim-top">
     <div class="bp-title"><h1>Boss Simulator <span class="badge b-wip">WIP</span></h1>
       <details class="sim-wip"><summary>Server damage formula (checked in game) and the hit data from ikzki's Onigiri Skill Database. What's not modeled yet?</summary>
-        <div>Kill time splits the boss HP between the players in the party and uses basic combos while skills are on cooldown. Buffs, partners, debuffs, movement and boss invulnerability phases are not modeled yet. Use it mainly to compare skills and builds.</div></details></div>
+        <div>Kill time splits the boss HP between the players in the party and uses basic combos while skills are on cooldown. Party & partner support (boss resistance down, ATK buffs) counts only what you switch on, as active the whole fight. Movement and boss invulnerability phases are not modeled yet. Use it mainly to compare skills and builds.</div></details></div>
   </div>
   <div class="sx-setup">
     <section class="card sx-card sx-foe" aria-labelledby="sx-boss">
       <div class="sx-h"><span class="sx-step">1</span><h2 id="sx-boss">Boss</h2>${!isDummy ? `<button class="linkbtn" id="toDummy">Use test dummy</button>` : `<span class="mute">Test dummy</span>`}</div>
       ${simTargetPicker(tg)}
       ${simTargetSummary(tg)}
+      ${simSec("party", "Party & partner support", false, partyBody(), partyBadge())}
     </section>
     <section class="card sx-card sx-me" aria-labelledby="sx-you">
       <div class="sx-h"><span class="sx-step">2</span><h2 id="sx-you">Your build</h2><a class="linkbtn" href="#/build">Build Planner</a></div>
@@ -271,6 +333,7 @@ function bindSimPanel(){
     const k = inp.dataset.b; SIM[k] = k == "lvMax" ? inp.value == "1" : +inp.value; saveSim();
     clearTimeout(bindSimPanel.t); bindSimPanel.t = setTimeout(drawSimResults, 200);
   });
+  $$("[data-party]").forEach(sel => sel.onchange = () => { SIM.party = Object.assign({}, SIM.party, {[sel.dataset.party]: sel.value}); if (!sel.value) delete SIM.party[sel.dataset.party]; saveSim(); simRedraw(); });
   $$("[data-scap]").forEach(b => b.onclick = () => { const id = +b.dataset.scap, l = capList(SIM); SIM.capBuffs = l.includes(id) ? l.filter(x => x != id) : [...l, id]; delete SIM.capBuff; saveSim(); simRedraw(); });
   $$("[data-el]").forEach(inp => inp.oninput = () => { SIM.el[+inp.dataset.el] = +inp.value; saveSim(); clearTimeout(bindSimPanel.t); bindSimPanel.t = setTimeout(drawSimResults, 200); });
   $("#elAllBtn").onclick = () => { const v = +$("#elAll").value; for (let i = 0; i < 11; i++) SIM.el[i] = v; saveSim(); simRedraw(); };
@@ -333,7 +396,7 @@ function simOptions(tg){
 
 function drawSimResults(){
   const out = $("#simOut"); if (!out) return;
-  const tg = targetStats();
+  const tg = partyTarget(targetStats());
   const sks = SKILLS.filter(s => s.c == SIM.cat && !s.b && !s.nd);
   const res = sks.map(sk => ({sk, r: calcSkill(sk, tg, SIM)}));
   const q = (SIM.q || "").toLowerCase();
@@ -402,7 +465,8 @@ function drawSimResults(){
       <th class="c"></th>${sortTh("n", "Skill", "", "")}<th>Elements</th><th class="r c-sm">Hits</th>${sortTh("dmg", "Dmg / cast")}<th class="r c-sm"><span class="tip" title="Time until you can act again: the recovery time (RT) measured in ikzki's sheet, or the full animation (T) when there is no RT">Cast</span></th>${sortTh("cd", "Cooldown")}
       ${sortTh("bdps", "Burst DPS", "Damage ÷ cast time (spamming with no cooldown)")}${sortTh("sdps", "Sustained", "Damage ÷ max(cast time, cooldown) — if you only used this skill")}<th class="r c-sm"><span class="tip" title="Casts of this skill alone to kill the target">Casts</span></th></tr></thead><tbody>
       ${list.slice(0, 200).map(({sk, r}) => { const inRot = loadout.includes(sk.id); return `<tr class="${inRot ? "picked" : ""}" ${inRot ? `style="--c:${colorOf.get(sk.id)}"` : ""}>
-        <td class="c"><button class="addbtn ${inRot ? "on" : ""}" data-pick="${sk.id}" ${!inRot && full ? "disabled" : ""} aria-pressed="${inRot}" title="${inRot ? "Remove from rotation" : full ? "Rotation is full" : "Add to rotation"}">${inRot ? "✓" : "+ Add"}</button></td>
+        <td class="c">${inRot ? (() => { const n = loadout.filter(x => x == sk.id).length; return `<span class="addgrp" role="group" aria-label="${esc(sk.n)} in rotation"><button class="addbtn on" data-unpick1="${sk.id}" title="Remove one copy from the rotation" aria-label="Remove one copy">−</button><b class="num" title="Copies in the rotation">×${n}</b><button class="addbtn on" data-pick="${sk.id}" ${full ? "disabled" : ""} title="${full ? "Rotation is full" : "Add another copy"}" aria-label="Add another copy">+</button></span>`; })()
+          : `<button class="addbtn" data-pick="${sk.id}" ${full ? "disabled" : ""} title="${full ? "Rotation is full" : "Add to rotation"}">+ Add</button>`}</td>
         <td class="name"><a href="#/skill/${sk.id}"><b>${esc(sk.n)}</b></a> ${sk.o ? `<span class="badge b-ougi">${sk.o == 2 ? "SKILL/OUGI" : "OUGI"}</span>` : ""} ${tg.cov && r.covF <= 0.1 ? `<span class="badge b-cov1" title="Covenant: this skill has one usable element, so it deals only 10%">×0.1</span> ` : ""}${r.measured ? "" : `<span class="badge b-est" title="No hit data in the spreadsheet: assumed 1 hit at 100% and ${SIM.defaultTime}s cast">≈</span>`}${r.decayHits ? ` <span class="lab-flag warn" title="${r.decayHits} of ${r.hits.length} hits go over the first decay line">decay −${fmtM(r.decayLost)}</span>` : ""}${r.wc ? ` <span class="lab-flag warn">${r.wc >= 100 ? "weapon immune" : "weapon −" + r.wc + "%"}</span>` : ""}<div class="jp">${esc(sk.j)}</div></td>
         <td>${skillAttrChips(sk.a)}</td><td class="r num c-sm">${r.hits.length}</td><td class="r num"><b>${fmtM(r.total)}</b></td>
         <td class="r num c-sm">${r.time ? (r.rt ? "" : `<span class="mute" title="No RT in the sheet: full animation time">`) + r.time.toFixed(2) + "s" + (r.rt ? "" : "</span>") : `<span class="mute">${(+SIM.defaultTime).toFixed(1)}s?</span>`}</td><td class="r num">${r.cd.toFixed(1)}s</td>
@@ -418,11 +482,11 @@ function drawSimResults(){
   $$("#stbl th.s").forEach(th => { th.classList.toggle("sorted", th.dataset.s == SIM.sort); th.onclick = () => { SIM.sort = th.dataset.s; saveSim(); redraw(); }; });
   $$("[data-pick]").forEach(c => c.onclick = () => {
     const id = +c.dataset.pick;
-    // a skill can sit in the rotation more than once (copies): clicking a picked row removes one copy, never the others
-    if (SIM.loadout.includes(id)) SIM.loadout.splice(SIM.loadout.lastIndexOf(id), 1);
-    else { if (loadout.length >= SIM_SLOTS) return; SIM.loadout = [...SIM.loadout, id]; }
+    // a skill can sit in the rotation more than once (copies): + always adds one, − removes one
+    if (loadout.length >= SIM_SLOTS) return; SIM.loadout = [...SIM.loadout, id];
     saveSim(); redraw();
   });
+  $$("[data-unpick1]").forEach(c => c.onclick = () => { const id = +c.dataset.unpick1, at = SIM.loadout.lastIndexOf(id); if (at >= 0) SIM.loadout.splice(at, 1); saveSim(); redraw(); });
   // remove exactly the clicked slot (the n-th skill of this weapon type in SIM.loadout)
   $$("[data-unpick]").forEach(c => c.onclick = () => {
     let n = +c.dataset.unpick;

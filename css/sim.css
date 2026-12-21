@@ -208,3 +208,12 @@
 .sx-sets{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:6px 0 2px;font-size:12.5px}
 .sx-sets .seg button{display:inline-flex;align-items:center;gap:3px;min-width:34px;justify-content:center}
 .sx-sets .seg .ico{transform:scale(.75);margin:-3px}
+/* party & partner support */
+.pty-h{margin:6px 0 0;font-size:.72rem;letter-spacing:.08em;text-transform:uppercase;color:var(--mute)}
+.pty-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);gap:10px;align-items:center}
+.pty-row select{width:100%;min-width:0}
+.pty-n{display:flex;flex-wrap:wrap;gap:4px;align-items:center;min-width:0}
+@media (max-width:560px){.pty-row{grid-template-columns:1fr;gap:4px}}
+.addgrp{display:inline-flex;align-items:center;gap:4px}
+.addgrp .addbtn{min-width:28px;padding:4px 0}
+.addgrp b{min-width:22px;text-align:center;font-size:12px}
