@@ -204,25 +204,42 @@ function decayDamage(dmg, tab){
   return dmg;
 }
 // Bonus damage (BDA) from gear, after the cap, in the server order (stageCharaModel): on crit -> on hit -> HP-scaled
-// (full HP: base chance) -> from behind. Each group reads the hit plus the groups before it. One effect adds
+// (full HP: base chance) -> from behind. Each group reads the hit plus the bonus that REALLY procced in the groups
+// before it (totalDmg += attrDmg only on a proc), so the average walks every proc outcome, not the average bonus
+// (that would feed a "partial proc" into the next min(..., limit) and inflate it). One effect adds
 // min(max(hit x rate% x your element value, 100), limit). Only bosses whose decay is set with latestDecay=true
 // (DamageDecayParameter(t, true)) also shrink it, with thresholds x0.1; the others leave bonus damage whole.
 const BDA_ORDER = ["crit", "hit", "up", "down", "back"];
 function bdaCalc(FB, d, crit, decay, rear){
-  const lines = []; let tot = d;
+  const lines = [];
   if (!FB || !FB.onHit || !FB.onHit.length) return {d, add:0, lines};
   const dec = decay ? decay.map(([t, r]) => [t * 0.1, r]) : null;
+  const one = (h, base) => { const raw = Math.min(Math.max(base * h.rate * 0.01 * h.value, 100), h.limit); return [raw, dec ? decayDamage(raw, dec) : raw]; };
+  let st = [[d, 1]];   // possible totals so far: [damage, probability]
   for (const k of BDA_ORDER){
-    const base = tot; let add = 0;
-    for (const h of FB.onHit){ if ((h.k || "hit") != k) continue;
-      const on = k == "crit" ? crit : k == "back" ? !!rear : true, p = k == "crit" ? 1 : bdaProc(h, FB.hpPct) / 100;
-      let full = Math.min(Math.max(base * h.rate * 0.01 * h.value, 100), h.limit), raw = full;
-      if (dec) full = decayDamage(full, dec);
-      const avg = on ? p * full : 0; add += avg;
-      lines.push({h, k, base, raw, full, avg, on, p});
+    const hs = FB.onHit.filter(h => (h.k || "hit") == k); if (!hs.length) continue;
+    const on = k == "crit" ? crit : k == "back" ? !!rear : true;
+    const ps = hs.map(h => k == "crit" ? 1 : bdaProc(h, FB.hpPct) / 100);
+    const eb = st.reduce((a, [v, q]) => a + v * q, 0);
+    hs.forEach((h, j) => {   // per effect: averages over the earlier outcomes
+      let raw = 0, full = 0; for (const [v, q] of st){ const [r, f] = one(h, v); raw += r * q; full += f * q; }
+      lines.push({h, k, base:eb, raw, full, avg: on ? ps[j] * full : 0, on, p:ps[j], spread: st.length > 1});
+    });
+    if (!on) continue;
+    const nx = new Map();
+    for (const [v, q] of st){
+      const adds = hs.map(h => one(h, v)[1]);
+      for (let m = 0; m < 1 << hs.length; m++){
+        let pr = q, add = 0;
+        for (let j = 0; j < hs.length; j++){ if (m >> j & 1){ pr *= ps[j]; add += adds[j]; } else pr *= 1 - ps[j]; }
+        if (pr <= 0) continue;
+        const key = v + add; nx.set(key, (nx.get(key) || 0) + pr);
+      }
     }
-    tot += add;
+    st = [...nx];
+    if (st.length > 4096){ const b = new Map(); for (const [v, q] of st){ const kk = Math.round(v / 1000) * 1000; b.set(kk, (b.get(kk) || 0) + q); } st = [...b]; }
   }
+  const tot = st.reduce((a, [v, q]) => a + v * q, 0);
   return {d:tot, add:tot - d, lines};
 }
 // chance % of one BDA effect at the build's HP (server: lost = 100 - int(hp%), min 1% hp; steps of procPer)

@@ -50,7 +50,7 @@ function labSteps(sk, tg, b, r, hitIdx, atkRoll, crit){
       const h = x.h; d9 += x.avg;
       const chance = x.k == "crit" ? (crit ? "every crit" : "crits only") : x.k == "back" && !x.on ? "only from behind (set Rear %)" : `${Math.round(x.p * 100)}% chance${x.k == "up" || x.k == "down" ? ` at ${FB.hpPct == null ? 100 : FB.hpPct}% HP` : ""}`;
       st.push([`+ BDA ${(ATTRS[h.attr] || ["element"])[0]} ${KL[x.k]}`, fmt(Math.round(d9)),
-        `${chance} × ${fmt(Math.round(x.full))} = +${fmt(Math.round(x.avg))} on average · min(${fmt(Math.round(x.base))} × ${h.rate}% × ${fmt(h.value)} element, ${fmtM(h.limit)} limit)${x.raw >= h.limit ? " → at the limit" : ""}${x.full < x.raw ? ` · decay −${fmtM(x.raw - x.full)}` : ""}`]);
+        `${chance} × ${fmt(Math.round(x.full))} = +${fmt(Math.round(x.avg))} on average · min(${x.spread ? `(hit + the bonus above that procced, avg ${fmt(Math.round(x.base))})` : fmt(Math.round(x.base))} × ${h.rate}% × ${fmt(h.value)} element, ${fmtM(h.limit)} limit)${x.raw >= h.limit - 0.5 ? " → at the limit" : x.spread && x.raw > 0 ? ` → averages ${fmt(Math.round(x.raw))} (at the limit only when the bonus above procs)` : ""}${x.full < x.raw ? ` · decay −${fmtM(x.raw - x.full)}` : ""}`]);
     }
     if (b.bdaP && b.bdaL){
       const add = (+b.bdaP / 100) * Math.min(d9, +b.bdaL);
