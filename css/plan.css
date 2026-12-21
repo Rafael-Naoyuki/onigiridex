@@ -243,3 +243,6 @@ details.pn[open]>summary .pn-row::before{transform:rotate(90deg)}
 .pl-hv .pl-add:focus{border-style:solid}
 .pl-hv .pl-add::-webkit-inner-spin-button{display:none}
 @media (max-width:640px){.pl-hv{flex-direction:column}.pl-hv .pl-have,.pl-hv .pl-add{width:52px}}
+
+.bshare-note{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-bottom:12px}
+.bshare-note .sp{flex:1}

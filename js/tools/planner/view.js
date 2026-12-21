@@ -257,13 +257,15 @@ function viewBuild(){
   const sets = BUILD.sets || [];
   const sum = (k, v, s = "", cls = "", tip = "") => `<div class="sm8 ${cls}" ${tip ? `title="${esc(tip)}"` : ""}><span>${k}</span><b>${v}</b>${s ? `<small>${s}</small>` : ""}</div>`;
 
-  app.innerHTML = `<div class="bp8-page">
+  app.innerHTML = `<div class="bp8-page"><div id="bshare"></div>
   <div class="ph bp8-head">
     <div><h1>Build Planner</h1><div class="sub">Exact game formulas, checked against the engine.</div></div>
     <div class="bp-actions">
       <input type="text" id="bname" value="${esc(BUILD.name || "")}" placeholder="Build name" aria-label="Build name">
       <select id="bload" aria-label="Load a saved build"><option value="">Load… (${Object.keys(SAVED).length})</option>${Object.keys(SAVED).sort().map(n => `<option value="${esc(n)}">${esc(n)}</option>`).join("")}</select>
       <button class="btn" id="bsave">Save</button>
+      <details class="menu"><summary class="btn" aria-label="Share this build">Share ▾</summary><div class="menu-list">
+        <button id="bsharelink">Copy link</button><button id="bshareimg">Copy picture</button><button id="bsharedl">Download picture</button></div></details>
       <details class="menu"><summary class="btn" aria-label="More actions">More ▾</summary><div class="menu-list">
         <button id="bnew">New empty build</button><button id="bexport">Export (copy text)</button><button id="bimport">Import from text</button><button id="bdel" class="bad">Delete saved build</button></div></details>
       <button class="btn pri" id="bsim" ${r.weapon ? "" : "disabled"}>Simulate vs boss →</button>
@@ -474,6 +476,7 @@ function bindBuild(r){
   on("#bimport", "onclick", () => { const txt = prompt("Paste a build exported from OnigiriDex:"); if (!txt) return;
     try { BUILD = normalizeBuild(JSON.parse(decodeURIComponent(escape(atob(txt.trim().replace(/^ODX1:/, "")))))); UI.drawer = null; re(); } catch(e){ alert("That doesn't look like an OnigiriDex build."); } });
   on("#bsim", "onclick", () => { SIM.sit = {}; simLoadBuild("\@@current"); location.hash = "#/sim"; });
+  if (typeof shareAfterRender == "function") shareAfterRender(r);
 }
 
 // copy the computed build into the simulator settings (stats + the active weapon's skills as the rotation)

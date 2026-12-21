@@ -7,7 +7,7 @@ applyTheme();
 $("#builtAt").innerHTML = `Data ${esc(D.built || "")}<br>made by <b>Naoyuki</b>`;
 
 // ---------------------------------------------------------------- router
-const SECTION = {bestiary:"bestiary", dungeon:"dungeons", monster:"monsters", item:"items", field:"fields", skill:"sim", partner:"partners"};
+const SECTION = {bestiary:"bestiary", dungeon:"dungeons", monster:"monsters", item:"items", field:"fields", skill:"sim", partner:"partners", compare:"gear"};
 function route(){
   const h = location.hash.slice(1) || "/";
   const [path, query] = h.split("?");
@@ -29,6 +29,7 @@ function route(){
     else if (k == "items") viewItems();
     else if (k == "item") viewItem(+parts[1], qs);
     else if (k == "gear") viewGear(parts[1]);
+    else if (k == "compare") viewCompare(qs);
     else if (k == "partners") viewPartners(parts[1]);
     else if (k == "partner") viewPartner(+parts[1], +parts[2]);
     else if (k == "farm") viewFarm();
@@ -38,7 +39,7 @@ function route(){
     else if (k == "rotation") viewRotation();
     else if (k == "lab") viewLab();
     else if (k == "exp") viewExp();
-    else if (k == "build"){ setCrumbs([["Tools"], ["Build Planner"]]); viewBuild(); }
+    else if (k == "build"){ setCrumbs([["Tools"], ["Build Planner"]]); if (qs.get("b")) BUILD_SHARE_PENDING = qs.get("b"); viewBuild(); }
     else if (k == "skill") viewSkill(+parts[1]);
     else if (k == "fields") viewFields();
     else if (k == "miroku") viewMiroku(qs);
@@ -49,6 +50,7 @@ function route(){
     app.innerHTML = emptyState("Something went wrong on this page", esc(err.message));
   }
   if (typeof bindSchedule == "function") bindSchedule();
+  if (typeof cmpBar == "function") cmpBar();
   if (!keepScroll) window.scrollTo(0, 0);
 }
 window.addEventListener("hashchange", route);

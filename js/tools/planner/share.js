@@ -1,0 +1,108 @@
+"use strict";
+/* OnigiriDex — share a build: a link that opens it (the build is packed into the URL, nothing is uploaded)
+   and a picture of its summary for Discord. */
+let BUILD_SHARE_PENDING = null;   // ?b=… of the page being opened
+
+const b64url = bytes => { let s = ""; bytes.forEach(b => s += String.fromCharCode(b)); return btoa(s).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, ""); };
+const unb64url = t => { const s = atob(t.replace(/-/g, "+").replace(/_/g, "/")); return Uint8Array.from(s, c => c.charCodeAt(0)); };
+async function packBuild(b){
+  const json = new TextEncoder().encode(JSON.stringify(b));
+  if (typeof CompressionStream == "undefined") return "j" + b64url(json);
+  const out = await new Response(new Blob([json]).stream().pipeThrough(new CompressionStream("deflate-raw"))).arrayBuffer();
+  return "z" + b64url(new Uint8Array(out));
+}
+async function unpackBuild(code){
+  const bytes = unb64url(code.slice(1));
+  const raw = code[0] == "z" ? new Uint8Array(await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream("deflate-raw"))).arrayBuffer()) : bytes;
+  return normalizeBuild(JSON.parse(new TextDecoder().decode(raw)));
+}
+const shareUrl = code => location.href.split("#")[0] + "#/build?b=" + code;
+
+// ---------------------------------------------------------------- picture
+function buildCardCanvas(r){
+  const light = document.documentElement.dataset.theme == "light";
+  const C = light ? {bg: "#f3f1ec", card: "#fffdf9", line: "#e1dacb", ink: "#2a2118", mute: "#7a6c5a", acc: "#b3362c", gold: "#a67c1b"}
+                  : {bg: "#0e1117", card: "#171d28", line: "#2a3242", ink: "#e8e3d8", mute: "#8b93a3", acc: "#e06a4f", gold: "#d9b25a"};
+  const W = 1200, pad = 36, sec = r.sec;
+  const weapons = BUILD.weapons.map((w, i) => ({w, i})).filter(x => x.w && WBY[x.w.id]);
+  const crys = BUILD.crys.map((c, i) => c ? CBY[(c.k || (i >= 4 ? 26 : 9)) + ":" + c.id] : null);
+  const H = 300 + Math.max(1, weapons.length) * 92 + 14 + 12 + 2 * 58 + 26;
+  const cv = document.createElement("canvas"); cv.width = W * 2; cv.height = H * 2;
+  const g = cv.getContext("2d"); g.scale(2, 2);
+  const font = (w, s) => `${w} ${s}px "Segoe UI", system-ui, sans-serif`;
+  const text = (t, x, y, f, col, max) => { g.font = f; g.fillStyle = col; let s = String(t);
+    if (max) while (s.length > 1 && g.measureText(s).width > max) s = s.slice(0, -2) + "…"; g.fillText(s, x, y); return g.measureText(s).width; };
+  const box = (x, y, w, h, fill) => { g.fillStyle = fill; g.beginPath(); g.roundRect(x, y, w, h, 12); g.fill(); g.strokeStyle = C.line; g.lineWidth = 1; g.stroke(); };
+  g.fillStyle = C.bg; g.fillRect(0, 0, W, H);
+  g.fillStyle = C.acc; g.fillRect(0, 0, W, 6);
+  // title
+  const pers = BDB.pers.find(p => p.id == BUILD.pers);
+  text(BUILD.name || "Build", pad, 62, font(700, 34), C.ink, W - 2 * pad - 260);
+  text(`Lv ${BUILD.lv}${pers ? " · " + pers.n : ""}${r.weapon ? " · " + (CATS[r.cat] || "") : ""}`, pad, 94, font(500, 18), C.mute);
+  g.textAlign = "right"; text("OnigiriDex", W - pad, 58, font(700, 22), C.gold); text("Build Planner", W - pad, 84, font(500, 15), C.mute); g.textAlign = "left";
+  // key numbers
+  const caps = buildCaps(), dmgCap = MAX_DMG + r.extraDmgLimit + capBuffSum(caps);
+  const tiles = [["Attack", r.weapon ? `${fmt(r.minAtk)} – ${fmt(r.maxAtk)}` : "—"], ["Damage cap", dmgCap < 1e8 ? fmt(dmgCap) : fmtM(dmgCap)],
+    ["Critical", sec[12] + "%"], ["Crit dmg", sec[13] + "%"], ["CT cut", sec[18] + "%"], ["Max HP", fmt(sec[0])], ["Max SP", fmt(sec[1])], ["P/M Def", `${fmtM(sec[3])} / ${fmtM(sec[7])}`]];
+  const wt = [1.75, 1.25, .8, .8, .8, 1, .8, 1.45], unit = (W - 2 * pad - 7 * 10) / wt.reduce((a, b) => a + b, 0);
+  let tx = pad;
+  tiles.forEach(([k, v], n) => { const tw = wt[n] * unit; box(tx, 116, tw, 70, C.card);
+    text(k.toUpperCase(), tx + 12, 138, font(600, 11), C.mute); text(v, tx + 12, 170, font(700, 20), n == 0 ? C.acc : C.ink, tw - 20); tx += tw + 10; });
+  // elements
+  let x = pad; const ey = 214;
+  text("ELEMENTS", pad, ey, font(600, 11), C.mute);
+  ATTRS.forEach(([n], i) => { const v = sec[ATTR_SEC[i]] || 0; const cw = (W - 2 * pad - 12 * 6) / 13;
+    const cx = pad + i * (cw + 6); box(cx, ey + 10, cw, 44, C.card);
+    g.textAlign = "center"; text(n, cx + cw / 2, ey + 28, font(600, 11), C.mute); text(v, cx + cw / 2, ey + 47, font(700, 15), v >= 250 ? C.gold : v < 0 ? C.acc : C.ink); g.textAlign = "left"; });
+  // weapons
+  let y = 300;
+  text("WEAPONS", pad, y - 12, font(600, 11), C.mute);
+  weapons.forEach(({w, i}) => {
+    const d = WBY[w.id]; box(pad, y, W - 2 * pad, 80, C.card);
+    if (i == BUILD.active){ g.fillStyle = C.acc; g.fillRect(pad, y + 10, 4, 60); }
+    text(d.n, pad + 18, y + 30, font(700, 18), C.ink, 520);
+    text(`${CATS[d.c] || ""} · Lv ${d.lv} · grade ${w.grade ?? 100}${w.enh ? ` · +${w.enh}` : ""}${w.smelt ? ` · smelt ${w.smelt}` : ""}${i == BUILD.active ? " · active" : ""}`, pad + 18, y + 56, font(500, 14), C.mute, 520);
+    const sk = (w.skills || []).filter(id => SKBY[id]).map(id => SKBY[id].n), og = (w.ougi || []).filter(id => SKBY[id]).map(id => SKBY[id].n);
+    text("Skills", pad + 560, y + 28, font(600, 12), C.mute); text(sk.join(" · ") || "—", pad + 610, y + 28, font(500, 14), C.ink, W - 2 * pad - 630);
+    text("Ougi", pad + 560, y + 56, font(600, 12), C.mute); text(og.join(" · ") || "—", pad + 610, y + 56, font(500, 14), C.ink, W - 2 * pad - 630);
+    y += 92;
+  });
+  if (!weapons.length){ text("No weapons", pad, y + 20, font(500, 15), C.mute); y += 40; }
+  // magatama + accessories
+  y += 14; text("MAGATAMA & ACCESSORIES", pad, y, font(600, 11), C.mute); y += 12;
+  const cw = (W - 2 * pad - 2 * 10) / 3;
+  crys.forEach((c, n) => { const cx = pad + (n % 3) * (cw + 10), cy = y + Math.floor(n / 3) * 58; box(cx, cy, cw, 48, C.card);
+    text(n >= 4 ? "ACC" : "MAG", cx + 12, cy + 29, font(700, 11), n >= 4 ? C.gold : C.mute);
+    text(c ? c.n : "—", cx + 52, cy + 30, font(600, 15), c ? C.ink : C.mute, cw - 64); });
+  return cv;
+}
+const canvasBlob = cv => new Promise(ok => cv.toBlob(ok, "image/png"));
+
+// ---------------------------------------------------------------- planner hooks
+function shareAfterRender(r){
+  const on = (sel, ev, fn) => { const el = $(sel); if (el) el[ev] = fn; };
+  const flash = (el, msg) => { const t = el.textContent; el.textContent = msg; setTimeout(() => el.textContent = t, 1600); };
+  on("#bsharelink", "onclick", async e => { const el = e.currentTarget; const url = shareUrl(await packBuild(BUILD));
+    try { await navigator.clipboard.writeText(url); flash(el, "Link copied"); } catch(_) { prompt("Copy this link:", url); } });
+  on("#bshareimg", "onclick", async e => { const el = e.currentTarget; const blob = await canvasBlob(buildCardCanvas(calcBuild()));
+    try { await navigator.clipboard.write([new ClipboardItem({"image/png": blob})]); flash(el, "Picture copied — paste it in Discord"); }
+    catch(_) { const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = (BUILD.name || "build").replace(/[^\w-]+/g, "_") + ".png"; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); flash(el, "Picture saved"); } });
+  on("#bsharedl", "onclick", async () => { const blob = await canvasBlob(buildCardCanvas(calcBuild()));
+    const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = (BUILD.name || "build").replace(/[^\w-]+/g, "_") + ".png"; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); });
+  // a shared link was opened: offer to load it (the build open now is kept in the saved builds)
+  const code = BUILD_SHARE_PENDING; if (!code) return;
+  BUILD_SHARE_PENDING = null;
+  unpackBuild(code).then(b => {
+    const box = $("#bshare"); if (!box) return;
+    const w = b.weapons.find(Boolean), d = w ? WBY[w.id] : null;
+    box.innerHTML = `<div class="note bshare-note"><b>Shared build: ${esc(b.name || "Build")}</b> <span class="mute">Lv ${b.lv}${d ? " · " + esc(d.n) : ""}</span>
+      <span class="sp"></span><button class="btn sm pri" id="bshareopen">Open it</button><button class="btn sm" id="bsharenot">Not now</button>
+      <div class="mute" style="font-size:12px;width:100%">Opening it keeps the build you have open now in your saved builds.</div></div>`;
+    $("#bsharenot").onclick = () => { box.innerHTML = ""; history.replaceState(null, "", "#/build"); };
+    $("#bshareopen").onclick = () => {
+      if (BUILD.weapons.some(Boolean)){ syncSet(); let n = BUILD.name || "My build";
+        if (SAVED[n] && JSON.stringify(SAVED[n]) != JSON.stringify(BUILD)) n = n + " (before shared build)";
+        SAVED[n] = JSON.parse(JSON.stringify(BUILD)); try { localStorage.setItem("od2-builds", JSON.stringify(SAVED)); } catch(_){} }
+      BUILD = b; saveBuild(); history.replaceState(null, "", "#/build"); viewBuild(); };
+  }).catch(() => { const box = $("#bshare"); if (box) box.innerHTML = `<div class="note">That shared build link is broken or incomplete.</div>`; });
+}

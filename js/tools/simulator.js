@@ -148,10 +148,21 @@ function simBuildList(){
   return out;
 }
 // The fight situation (seal on/off, HP %) can differ from the planner's: SIM.sit = {seal:"build"|"off", hp:null|n}
-function simLoadBuild(k){
+// equipment sets (1..10) of a build that have something in them; the open one is the build's own weapons
+function simBuildSets(k){
+  const b = k == "\@@current" ? (typeof BUILD != "undefined" ? BUILD : null) : SAVED[k];
+  if (!b) return [];
+  return Array.from({length: SET_N}, (_, n) => ({n, s: n == (b.set | 0) ? {weapons: b.weapons, crys: b.crys, active: b.active} : (b.sets || [])[n]}))
+    .filter(x => setFilled(x.s))
+    .map(x => { const w = (x.s.weapons || [])[x.s.active | 0] || (x.s.weapons || []).find(Boolean); return {n: x.n, w: w ? WBY[w.id] : null, own: x.n == (b.set | 0)}; });
+}
+// setN: which equipment set to fight with (undefined = keep the one picked before, null = the build's own)
+function simLoadBuild(k, setN){
   const keep = BUILD;
   try {
     BUILD = normalizeBuild(JSON.parse(JSON.stringify(k != "\@@current" ? SAVED[k] : keep)));
+    const sn = setN === undefined ? (SIM.fromBuild?.src == k ? SIM.fromBuild.set : null) : setN;
+    if (sn != null && sn != (BUILD.set | 0) && setFilled((BUILD.sets || [])[sn])) switchSet(sn);
     if (k != "\@@current") BUILD.name = BUILD.name || k;
     const own = {stigma: BUILD.cond.stigma | 0, hpPct: BUILD.cond.hpPct ?? 100};
     const sit = SIM.sit || {};
@@ -159,7 +170,7 @@ function simLoadBuild(k){
     if (sit.hp != null) BUILD.cond.hpPct = sit.hp;
     const seal = typeof weaponSeal == "function" ? weaponSeal() : null;
     applyBuildToSim(calcBuild());
-    Object.assign(SIM.fromBuild, {src: k, own, seal: seal ? {v: seal.v, name: seal.name} : null, sitStigma: BUILD.cond.stigma | 0, sitHp: BUILD.cond.hpPct ?? 100});
+    Object.assign(SIM.fromBuild, {src: k, set: BUILD.set | 0, own, seal: seal ? {v: seal.v, name: seal.name} : null, sitStigma: BUILD.cond.stigma | 0, sitHp: BUILD.cond.hpPct ?? 100});
     saveSim();
   } catch (err) { console.error(err); alert("Could not load that build."); }
   finally { BUILD = keep; }
@@ -214,6 +225,7 @@ function viewSim(){
           <option value="">${linked ? "Pick another build…" : "Pick a build…"}</option>${plans.map(p => `<option value="${esc(p.k)}" ${linked && SIM.fromBuild.src == p.k ? "selected" : ""}>${esc(p.n)}</option>`).join("")}</select></label>`
         : `<div class="sx-empty">No builds yet. <a href="#/build">Make one in the Build Planner</a> and pick it here, or type your stats below.</div>`}
       <div class="sx-who"><b>${linked ? esc(SIM.fromBuild.name || "Build") : "Manual stats"}</b><span class="mute">${linked ? `from the Build Planner${SIM.fromBuild.onHit?.length ? ` · ${SIM.fromBuild.onHit.length} bonus-damage effect(s)` : ""}` : "typed by hand"}</span></div>
+      ${linked && SIM.fromBuild.src ? (() => { const sets = simBuildSets(SIM.fromBuild.src); return sets.length > 1 ? `<div class="sx-sets"><span class="mute">Equipment set</span><div class="seg" id="bset" role="group" aria-label="Equipment set">${sets.map(x => `<button data-set="${x.n}" class="${(SIM.fromBuild.set | 0) == x.n ? "on" : ""}" aria-pressed="${(SIM.fromBuild.set | 0) == x.n}" title="${esc(x.w ? x.w.n : "Set " + (x.n + 1))}${x.own ? " (open in the planner)" : ""}">${x.w && catIcon(x.w.c) ? iconOf(catIcon(x.w.c)) : ""}${x.n + 1}</button>`).join("")}</div></div>` : ""; })() : ""}
       ${linked && SIM.fromBuild.src ? simSituation() : ""}
       <div class="seg sim-cats" id="catSeg" role="group" aria-label="Weapon type">${Object.entries(CATS).map(([k, n]) => `<button data-c="${k}" class="${SIM.cat == k ? "on" : ""}" aria-pressed="${SIM.cat == k}">${esc(n)}</button>`).join("")}</div>
       <div class="sim-pills">
@@ -267,7 +279,8 @@ function bindSimPanel(){
   $$("[data-splayers]").forEach(b => b.onclick = () => { SIM.players = +b.dataset.splayers; saveSim(); simRedraw(); });
   if ($("#toDummy")) $("#toDummy").onclick = () => { SIM.tgt = {t:"dummy"}; saveSim(); simRedraw(); };
   if ($("#unlink")) $("#unlink").onclick = () => { SIM.useBuild = false; saveSim(); simRedraw(); };
-  if ($("#bpick")) $("#bpick").onchange = e => { if (e.target.value){ simLoadBuild(e.target.value); simRedraw(); } };
+  if ($("#bpick")) $("#bpick").onchange = e => { if (e.target.value){ simLoadBuild(e.target.value, null); simRedraw(); } };
+  $$("#bset [data-set]").forEach(b => b.onclick = () => { simLoadBuild(SIM.fromBuild.src, +b.dataset.set); SIM.useBuild = true; saveSim(); simRedraw(); });
   if ($("#tvar")) $("#tvar").onchange = e => { SIM.tgt.vname = e.target.value; saveSim(); simRedraw(); };
   const t = SIM.tgt;
   $$("[data-sdun]").forEach(b => b.onclick = () => { simSetTarget(+b.dataset.sdun, t.diff, t.eid, false); simRedraw(); });

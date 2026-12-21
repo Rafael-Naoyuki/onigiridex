@@ -204,3 +204,7 @@
 .sx-note.sx-sealnote{display:flex;flex-wrap:wrap;align-items:center;gap:6px 16px}
 .sx-note.sx-sealnote>span{border:0;padding:0;margin:0;background:none}
 .sx-sealnote .sx-chk{display:inline-flex;gap:6px;align-items:center;white-space:nowrap}
+
+.sx-sets{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:6px 0 2px;font-size:12.5px}
+.sx-sets .seg button{display:inline-flex;align-items:center;gap:3px;min-width:34px;justify-content:center}
+.sx-sets .seg .ico{transform:scale(.75);margin:-3px}
