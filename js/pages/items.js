@@ -45,7 +45,7 @@ const SHOPS = D.shops || [], BOXES = D.boxes || [];
 const SHOP_SELL = {}, SHOP_CUR = {}, BOX_FROM = {}, BOX_OF = {};
 SHOPS.forEach((sh, si) => sh.it.forEach(([it, cost], k) => { (SHOP_SELL[it] ||= []).push([si, k]); cost.forEach(([c]) => (SHOP_CUR[c] ||= []).push([si, k])); }));
 BOXES.forEach((b, bi) => { BOX_OF[b.b] = bi; b.p.forEach(([p, its]) => its.forEach(([it, n]) => (BOX_FROM[it] ||= []).push([bi, p, n]))); });
-const shopName = sh => `${esc(sh.n)}${sh.ev ? ` <span class="badge b-elite" title="Event exchange: only while the event runs">EVENT</span>` : ""}`;
+const shopName = sh => `<a href="${shopHref(sh)}">${esc(sh.n)}</a>${sh.ev ? ` <span class="badge b-elite" title="Event exchange: only while the event runs">EVENT</span>` : ""}`;
 const costTxt = (cost, ryou) => cost.length ? cost.map(([c, n]) => `<span class="cost">×${fmt(n)} ${itemLink(c)}</span>`).join(" ") : ryou ? `<span class="cost"><b>${fmt(ryou)}</b> ryou</span>` : `<span class="mute">ryou</span>`;
 
 // ---------------------------------------------------------------- Miroku Bargains (掘り出し物)
@@ -280,6 +280,7 @@ function viewItem(i, qs){
       actions: `${src.length ? `${partySeg()}<button class="btn pri" id="farmThis">Open in Farm Finder</button>` : ""}${RCP_MAKE[i] ? `<button class="btn" id="planThis" title="Add to the Farm Planner">+ Farm Planner</button>` : ""}`})}
     ${it[7] && !/^[A-Za-z]+\[/.test(it[7]) ? `<div class="note" style="white-space:pre-line;margin:0 0 14px">${esc(it[7])}</div>` : ""}
     ${COMMON_FROM[i] ? `<div class="note common-drop"><b>Drops from every monster.</b> Each kill has a ${pct(COMMON_FROM[i].dun)} chance in dungeons and ${pct(COMMON_FROM[i].field)} on field maps, on top of the drop tables below. Drop boosts raise it.</div>` : ""}
+    ${bonusChips(i, true)}
     ${modelOf(i) ? `<div class="item-top">${modelPanel(i)}<div>${itemStatsPanel(i)}</div></div>` : itemStatsPanel(i)}
     ${best.length ? `<h2 style="margin-top:0">Best places to farm <span class="count">one full clear · party of ${S.party}</span></h2>
       <div class="grid" style="grid-template-columns:repeat(auto-fill,minmax(250px,1fr));margin-bottom:6px">${best.map(r => { const p = 1 - r.per[0].none; const runs = p >= 1 ? 1 : Math.ceil(Math.log(0.1) / Math.log(1 - p));

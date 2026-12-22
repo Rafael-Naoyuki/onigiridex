@@ -130,7 +130,7 @@ function viewPartner(t, id){
     <aside class="pt-side">${ptPortrait(p, "big")}
       <div class="pt-side-meta"><h1>${esc(p.n)}</h1>${p.j && p.j != p.n ? `<div class="jp">${esc(p.j)}</div>` : ""}<div class="pt-badges">${ptBadges(p)}</div>
       ${dp}${weapon}${cats}${stam}</div></aside>
-    <div class="pt-body">${unlock}${nat}${fav}${awaken}${variants}${stats}
+    <div class="pt-body">${unlock}${(p.v ? p.v.map(v => v.id) : [p.id]).map(x => bonusChips(x)).find(Boolean) || ""}${nat}${fav}${awaken}${variants}${stats}
       ${p.p ? `<section class="card"><h3>Profile</h3><div class="pt-profile">${esc(p.p).split(/\n{2,}/).map(par => `<p>${par.replace(/\n/g, " ")}</p>`).join("")}</div></section>` : ""}</div>
   </div>`;
 }

@@ -119,18 +119,18 @@ function viewDungeon(id, qs){
   const drops = [...agg.values()].sort((a, b) => (ITEMS[b.it][4] - ITEMS[a.it][4]) || ((1 - b.none) - (1 - a.none)));
   const base = `#/dungeon/${id}`;
   let body = "";
-  const dDrops = () => `<div class="toolbar"><input type="text" id="dropq" placeholder="Filter drops…">${boostSel()}<span class="sp"></span><span class="mute" style="font-size:12px">≥1 per run = chance in one full clear (party of ${fixed ? L.fp : S.party})</span></div>
+  const dDrops = () => !drops.length ? `${commonDropsHtml()}<div class="note">Monsters here have no drop list of their own.${L.rr ? " What this dungeon gives comes from its clear rewards." : ""}</div>` : `${commonDropsHtml()}<div class="toolbar"><input type="text" id="dropq" placeholder="Filter drops…">${boostSel()}<span class="sp"></span><span class="mute" style="font-size:12px">≥1 per run = chance in one full clear (party of ${fixed ? L.fp : S.party})</span></div>
       <div class="wrap"><table class="tbl" id="droptbl"><thead><tr><th>Item</th><th>Type</th><th><span class="tip" title="Monsters that can drop it, with their enemy IDs (monsters sharing a name are different enemies)">Dropped by</span></th><th class="r"><span class="tip" title="Monsters in one full clear (party of ${fixed ? L.fp : S.party}) that can drop it">Mobs</span></th><th class="r"><span class="tip" title="Smallest party where it can drop (monster versions change with the party size)">Players</span></th><th class="r">Per kill</th><th class="r">≥1 per run</th><th class="r">Avg / run</th></tr></thead><tbody>
       ${drops.map(x => `<tr data-n="${esc((ITEMS[x.it][0] + " " + ITEMS[x.it][1]).toLowerCase())}"><td>${itemLink(x.it)}</td><td class="mute">${esc(KIND[ITEMS[x.it][2]] || "")}</td>
         <td>${enemyIdList([x.eid, ...[...x.eids].filter(e => e != x.eid)])}</td><td class="r num">${fmt(x.mobs)}</td><td class="r num">${fixed ? `<span class="mute" title="This difficulty always uses a party of ${L.fp}">${L.fp} (fixed)</span>` : minParty.has(x.it) ? (minParty.get(x.it) == 1 ? "1+" : `<b class="meh">${minParty.get(x.it)}+</b>`) : "—"}</td><td class="r">${pct(x.p)}</td><td class="r">${pct(1 - x.none)}</td><td class="r num mute">${x.exp >= 10 ? fmt(x.exp) : x.exp.toFixed(x.exp < 0.01 ? 4 : 2)}</td></tr>`).join("")}
       </tbody></table></div>`;
   const dRewards = () => `<div class="grid" style="grid-template-columns:repeat(auto-fill,minmax(320px,1fr))">${Object.entries(L.rr || {}).map(([rank, refs]) => `<div class="card"><h3 style="margin-bottom:8px">Rank ${esc(rank)}</h3>${refs.map(r => dropList(r, true)).join("")}</div>`).join("")}</div>`;
   const dFloors = () => floors.map((fl, i) => `<div class="floor"><div class="floor-h"><span class="idx">${i + 1}</span><span class="n">${esc(fl.st?.n || "Stage " + fl.sid)}</span><span class="jp">${esc(fl.st?.j || "")}</span></div>${monTable(fl.mons)}</div>`).join("");
-  const wide = isWide();
-  if (wide) body = pane("Floors & monsters", dFloors(), allMons.length) + `<div class="panes ${L.rr ? "d-panes" : ""}">${pane("Drops", dDrops(), drops.length)}${L.rr ? pane("Clear rewards", dRewards(), Object.keys(L.rr).length) : ""}</div>`;
-  else body = tab == "drops" ? dDrops() : tab == "rewards" && L.rr ? dRewards() : dFloors();
+  const nBonus = bonusCount(L), wide = isWide();
+  if (wide) body = pane("Floors & monsters", dFloors(), allMons.length) + `<div class="panes ${L.rr ? "d-panes" : ""}">${pane("Drops", dDrops(), drops.length)}${L.rr ? pane("Clear rewards", dRewards(), Object.keys(L.rr).length) : ""}</div>${nBonus ? pane("Bonuses", bonusHtml(L)) : ""}`;
+  else body = tab == "drops" ? dDrops() : tab == "rewards" && L.rr ? dRewards() : tab == "bonus" && nBonus ? bonusHtml(L) : dFloors();
   app.innerHTML = `${ph({k: esc(d.gn || "Dungeon") + (evName(d) ? ` · ${esc(evName(d))} event${d.ev == 2 ? " (running)" : d.ev == 1 ? " (ended)" : ""}` : ""), title: esc(d.n) + (d.ara ? ` <span class="badge b-ara">ARAMITAMA</span>` : "") + evBadge(d), jp: d.j, sub: d.desc ? esc(d.desc) : "",
-      actions: `${(window.MAP_IDS || []).includes(d.id) ? `<a class="btn" href="maps/${d.id}.html" target="_blank" rel="noopener" title="Top-down map of every floor with the spawn spots, aggro areas and a route planner">Spawn map ↗</a>` : ""}${boss ? `<button class="btn pri" data-sim="${boss.eid}|${esc(boss.vname)}|${d.id}|${diff}">Simulate boss</button>` : ""}`})}
+      actions: `${(window.MAP_IDS || []).includes(d.id) ? `<a class="btn" href="maps/${d.id}.html" target="_blank" rel="noopener" title="Top-down map of every floor with the spawn spots, aggro areas and a route planner">Spawn map ↗</a>` : ""}${SHOPS.filter(s => d.evk && s.evk == d.evk).map(s => `<a class="btn" href="${shopHref(s)}">Exchange shop</a>`).join("")}${boss ? `<button class="btn pri" data-sim="${boss.eid}|${esc(boss.vname)}|${d.id}|${diff}">Simulate boss</button>` : ""}`})}
     <div class="ctlbar">${diffSeg(diff, d.L.map((x, i) => x ? i : -1).filter(i => i >= 0), i => `${DIFFS[i]} · ${d.L[i].lv > 0 ? "Lv " + d.L[i].lv : "—"}`)}${fixed ? `<span class="chip">Fixed party of <b>${L.fp}</b></span>` : partySeg()}${weekChips(d.id)}</div>
     <div class="tiles">
       ${tile("Recommended Lv", L.lv > 0 ? L.lv : "—", "", "hl")}${tile("Floors", L.f.length)}${tile("Kills / clear", fmt(kills), "real spawn count")}
@@ -138,7 +138,7 @@ function viewDungeon(id, qs){
       ${L.st ? tile("Stamina", L.st) : ""}${L.dl ? tile("Daily limit", L.dl + "×") : ""}${(L.tl || d.tl) ? tile("Time limit", Math.round((L.tl || d.tl) / 60) + " min") : ""}${L.cl >= 0 ? tile("Revives", L.cl) : ""}
     </div>
     ${L.rules?.length ? `<div class="callout"><b>Rules for you:</b> ${L.rules.map(ruleText).filter(Boolean).join(" · ")}</div>` : ""}
-    ${wide ? "" : tabsBar([{id:"monsters", label:"Floors & monsters", n:allMons.length}, {id:"drops", label:"Drops", n:drops.length}, L.rr ? {id:"rewards", label:"Clear rewards", n:Object.keys(L.rr).length} : null], tab, base)}
+    ${wide ? "" : tabsBar([{id:"monsters", label:"Floors & monsters", n:allMons.length}, {id:"drops", label:"Drops", n:drops.length}, L.rr ? {id:"rewards", label:"Clear rewards", n:Object.keys(L.rr).length} : null, nBonus ? {id:"bonus", label:"Bonuses"} : null], tab, base)}
     ${body}`;
   if ($("#dropq")) $("#dropq").oninput = e => { const q = e.target.value.toLowerCase(); $$("#droptbl tbody tr").forEach(tr => tr.style.display = tr.dataset.n.includes(q) ? "" : "none"); };
 }

@@ -80,7 +80,7 @@ function viewMonster(id, qs){
       : `<a class="dcard" href="#/field/${l.sid}"><div class="t">${esc(ST[l.sid].n)} <span class="badge b-repop">FIELD</span></div><div class="jp">${esc(ST[l.sid].j)}</div></a>`).join("")}</div>` : emptyState("No known location", "Event, summon or unused monster.");
   const FM = MON_FORMS[e.n], form = FM && (FM.forms.find(f => f.id == qs.get("form")) || FM.forms[0]);
   const res = form ? v[5].map((r, i) => Math.min(100, r + (form.mod[i] || 0))) : v[5];
-  const mDrops = () => `<div class="boostbar">${boostSel()}</div>` + dropList(v[9]);
+  const mDrops = () => `<div class="boostbar">${boostSel()}</div>` + (v[9] == null || v[9] < 0 ? `<div class="mute">No drop list of its own.</div>` : dropList(v[9])) + `<div style="margin-top:12px">${commonDropsHtml(locs.length && locs.every(l => l.t != "d"))}</div>`;
   const wide = isWide();
   if (wide) body = `<div class="panes m-panes">${pane("Drops", mDrops())}<div class="pane-col">${pane("Where to find", mWhere(), locs.length)}</div></div>`;
   else body = tab == "where" ? mWhere() : `<div style="max-width:820px">${mDrops()}</div>`;

@@ -19,7 +19,7 @@ function viewSkill(id){
           ${x.rDmg ? `<tr><td class="mute">Damage rating</td><td><b>${esc(x.rDmg)}</b></td></tr>` : ""}${x.rDps ? `<tr><td class="mute">DPS rating</td><td><b>${esc(x.rDps)}</b></td></tr>` : ""}
           ${x.dmg ? `<tr><td class="mute">Measured damage</td><td>${x.dmg}M${x.dmgMhc ? ` · ${x.dmgMhc}M vs MHC 90` : ""}</td></tr>` : ""}${x.dps ? `<tr><td class="mute">Measured DPS</td><td>${x.dps}M</td></tr>` : ""}
           ${x.fx ? `<tr><td class="mute">Effects</td><td>${esc(x.fx)}</td></tr>` : ""}${x.obtain ? `<tr><td class="mute">How to get</td><td>${esc(x.obtain)}</td></tr>` : ""}${x.note ? `<tr><td class="mute">Notes</td><td>${esc(x.note)}</td></tr>` : ""}
-        </tbody></table></div>` : emptyState("Not in the spreadsheet")}</div>
+        </tbody></table></div>` : emptyState("Not in the spreadsheet")}${CARDS_OF[id] ? `<h2>Skill card <span class="count">from the game files</span></h2><div class="wrap"><table class="tbl"><tbody>${CARDS_OF[id].map(i => `<tr><td>${itemLink(i)}</td><td>${howToGet(i)}</td></tr>`).join("")}</tbody></table></div>` : ""}</div>
     </div>`;
 }
 function viewFields(){
@@ -39,7 +39,7 @@ function viewField(sid, qs){
   setCrumbs([["Field maps", "#/fields"], [st.n]]);
   remember(`#/field/${sid}`, st.n, "Field");
   const ms = fieldMons(sid), tab = qs.get("tab") || "monsters";
-  const fDrops = () => `<div class="grid" style="grid-template-columns:repeat(auto-fill,minmax(340px,1fr))">${ms.filter(m => m.drop).map(m => `<div class="card"><h3 style="margin-bottom:8px">${enemyLink(m.eid)} <span class="mute" style="font-weight:500">Lv ${m.v[0]}</span></h3>${dropList(m.v[9])}</div>`).join("")}</div>`;
+  const fDrops = () => `<div class="grid" style="grid-template-columns:repeat(auto-fill,minmax(340px,1fr))">${ms.filter(m => m.drop).map(m => `<div class="card"><h3 style="margin-bottom:8px">${enemyLink(m.eid)} <span class="mute" style="font-weight:500">Lv ${m.v[0]}</span></h3>${dropList(m.v[9])}</div>`).join("")}</div>${commonDropsHtml(true)}`;
   app.innerHTML = `${ph({k:"Field map", title:esc(st.n), jp:st.j})}
     ${isWide() ? pane("Monsters", monTable(ms, {field:true}), ms.length) + pane("Drops", fDrops()) : tabsBar([{id:"monsters", label:"Monsters", n:ms.length}, {id:"drops", label:"Drops"}], tab, `#/field/${sid}`) + (tab == "drops" ? fDrops() : monTable(ms, {field:true}))}`;
 }

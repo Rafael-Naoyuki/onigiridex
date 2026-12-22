@@ -7,7 +7,7 @@ applyTheme();
 $("#builtAt").innerHTML = `Data ${esc(D.built || "")}<br>made by <b>Naoyuki</b>`;
 
 // ---------------------------------------------------------------- router
-const SECTION = {bestiary:"bestiary", dungeon:"dungeons", monster:"monsters", item:"items", field:"fields", skill:"sim", partner:"partners", compare:"gear"};
+const SECTION = {bestiary:"bestiary", dungeon:"dungeons", monster:"monsters", item:"items", shop:"items", shops:"items", field:"fields", skill:"sim", partner:"partners", compare:"gear"};
 function route(){
   const h = location.hash.slice(1) || "/";
   const [path, query] = h.split("?");
@@ -28,6 +28,8 @@ function route(){
     else if (k == "monster") viewMonster(+parts[1], qs);
     else if (k == "items") viewItems();
     else if (k == "item") viewItem(+parts[1], qs);
+    else if (k == "shops") viewShops();
+    else if (k == "shop") viewShop(parts[1]);
     else if (k == "gear") viewGear(parts[1]);
     else if (k == "compare") viewCompare(qs);
     else if (k == "partners") viewPartners(parts[1]);

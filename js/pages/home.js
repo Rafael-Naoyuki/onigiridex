@@ -45,6 +45,7 @@ function viewHome(){
     </div>
   </section>
   ${cont.length ? `<h2 class="home-h">Continue</h2><div class="conts">${cont.join("")}</div>` : ""}
+  ${homeEvents()}
   ${homeSchedule()}
   <h2 class="home-h">Tools</h2>${cards(tools, "tc-3")}
   <h2 class="home-h">Explore</h2>${cards(explore, "tc-3")}

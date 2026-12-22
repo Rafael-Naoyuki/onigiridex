@@ -24,3 +24,13 @@
 .sc-home .chips{display:flex;flex-wrap:wrap;gap:6px}
 .sc-home .chip{white-space:normal}
 @media (max-width:760px){.sc-days{grid-template-columns:repeat(2,minmax(0,1fr))}.sc-home-h a{margin-left:0}}
+/* events, exchange shops and dungeon bonuses */
+.ev-line{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:0 0 12px;font-size:12.5px}
+.ev-line>b{margin-right:4px}
+.ev-line .chip{white-space:normal}
+.bn-tbl tr.g td{font-weight:700;color:var(--gold);background:var(--bg2)}
+.bn-tbl td{vertical-align:top}
+.bn-who{display:flex;flex-wrap:wrap;gap:4px 14px}
+.bn-fx{display:flex;flex-wrap:wrap;align-items:center;gap:0 5px;min-height:24px}
+.bn-fx b{color:var(--gold)}
+@media (max-width:700px){.shop-tbl th:nth-child(2),.shop-tbl td:nth-child(2):not(:last-child){display:none}.shop-tbl td{white-space:normal}.bn-tbl td{white-space:normal}.bn-tbl td:first-child{width:45%}}
