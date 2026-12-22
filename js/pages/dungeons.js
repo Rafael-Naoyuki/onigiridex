@@ -130,7 +130,7 @@ function viewDungeon(id, qs){
   if (wide) body = pane("Floors & monsters", dFloors(), allMons.length) + `<div class="panes ${L.rr ? "d-panes" : ""}">${pane("Drops", dDrops(), drops.length)}${L.rr ? pane("Clear rewards", dRewards(), Object.keys(L.rr).length) : ""}</div>`;
   else body = tab == "drops" ? dDrops() : tab == "rewards" && L.rr ? dRewards() : dFloors();
   app.innerHTML = `${ph({k: esc(d.gn || "Dungeon") + (evName(d) ? ` · ${esc(evName(d))} event${d.ev == 2 ? " (running)" : d.ev == 1 ? " (ended)" : ""}` : ""), title: esc(d.n) + (d.ara ? ` <span class="badge b-ara">ARAMITAMA</span>` : "") + evBadge(d), jp: d.j, sub: d.desc ? esc(d.desc) : "",
-      actions: `${boss ? `<button class="btn pri" data-sim="${boss.eid}|${esc(boss.vname)}|${d.id}|${diff}">Simulate boss</button>` : ""}`})}
+      actions: `${(window.MAP_IDS || []).includes(d.id) ? `<a class="btn" href="maps/${d.id}.html" target="_blank" rel="noopener" title="Top-down map of every floor with the spawn spots, aggro areas and a route planner">Spawn map ↗</a>` : ""}${boss ? `<button class="btn pri" data-sim="${boss.eid}|${esc(boss.vname)}|${d.id}|${diff}">Simulate boss</button>` : ""}`})}
     <div class="ctlbar">${diffSeg(diff, d.L.map((x, i) => x ? i : -1).filter(i => i >= 0), i => `${DIFFS[i]} · ${d.L[i].lv > 0 ? "Lv " + d.L[i].lv : "—"}`)}${fixed ? `<span class="chip">Fixed party of <b>${L.fp}</b></span>` : partySeg()}${weekChips(d.id)}</div>
     <div class="tiles">
       ${tile("Recommended Lv", L.lv > 0 ? L.lv : "—", "", "hl")}${tile("Floors", L.f.length)}${tile("Kills / clear", fmt(kills), "real spawn count")}

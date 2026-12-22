@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dungeon map · OnigiriDex</title>
+<style>
+:root{--bg:#17110f;--panel:#221a17;--line:#3a2d27;--ink:#efe6dc;--mute:#a8988a;--acc:#e3b55b;--teal:#2f8f8a;--red:#ff4d4d}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif}
+header{padding:18px 22px 10px;border-bottom:1px solid var(--line)}
+h1{margin:0;font:600 22px/1.2 Georgia,serif;letter-spacing:.2px}
+.jp{color:var(--mute);font-size:13px}
+.proto{display:inline-block;margin-left:8px;padding:1px 8px;border-radius:99px;background:#3b2a12;color:var(--acc);font:600 11px/18px system-ui;vertical-align:middle;letter-spacing:.4px;text-transform:uppercase}
+.bar{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;padding:12px 22px;border-bottom:1px solid var(--line);position:sticky;top:0;background:var(--bg);z-index:5}
+.seg{display:inline-flex;flex-wrap:wrap;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.back{display:inline-block;margin-bottom:6px;color:var(--acc);text-decoration:none;font-size:13px;font-weight:600}
+.back:hover{text-decoration:underline}
+.seg button{background:none;border:0;color:var(--mute);padding:6px 12px;font:600 13px system-ui;cursor:pointer}
+.seg button+button{border-left:1px solid var(--line)}
+.seg button.on{background:var(--teal);color:#fff}
+.lab{color:var(--mute);font-size:12px;margin-right:6px;text-transform:uppercase;letter-spacing:.5px}
+label.chk{display:inline-flex;gap:6px;align-items:center;color:var(--mute);cursor:pointer;font-size:13px}
+.btn{background:var(--panel);border:1px solid var(--line);color:var(--ink);border-radius:8px;padding:6px 12px;font:600 13px system-ui;cursor:pointer}
+.btn:hover{border-color:var(--acc)}
+.btn.on{background:var(--red);border-color:var(--red);color:#fff}
+main{display:grid;grid-template-columns:minmax(0,1fr) 360px;gap:18px;padding:16px 22px 30px;align-items:start}
+.mapbox{background:#0e0a09;border:1px solid var(--line);border-radius:12px;padding:10px;display:flex;justify-content:center;position:sticky;top:64px}
+svg{display:block;max-width:100%;max-height:calc(100vh - 150px);height:auto;touch-action:manipulation}
+svg.draw{cursor:crosshair}
+.dot{stroke:#fff;stroke-width:2;transition:r .12s}
+.dot.dim,.ch.dim,.rl.dim{opacity:.18}
+.dot.hi{r:11}
+.ch{fill-opacity:.07;stroke-dasharray:6 5;stroke-width:2}
+.rl{font:700 16px system-ui;paint-order:stroke;stroke:#000;stroke-width:4px;fill:#fff}
+.side{display:flex;flex-direction:column;gap:14px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px 14px}
+.card h2{margin:0 0 8px;font:600 15px Georgia,serif}
+.room{margin-top:10px}
+.room:first-child{margin-top:0}
+.rh{display:flex;align-items:center;gap:8px;font-weight:700;font-size:13px;cursor:default}
+.sw{width:12px;height:12px;border-radius:50%;border:2px solid #fff;flex:none}
+.grp{display:grid;grid-template-columns:1fr auto;gap:2px 10px;padding:5px 0 5px 20px;border-top:1px dashed #33271f;cursor:default}
+.grp:hover,.room.hov .rh{color:var(--acc)}
+.grp .nm{font-weight:600}
+.grp .ct{text-align:right;font-variant-numeric:tabular-nums}
+.grp .sub{grid-column:1/-1;color:var(--mute);font-size:12px}
+.mute{color:var(--mute)}
+.note{color:var(--mute);font-size:12px;margin-top:8px}
+ol.route{margin:8px 0 0;padding-left:0;list-style:none;counter-reset:s}
+ol.route li{display:flex;gap:8px;align-items:center;margin:5px 0}
+ol.route li b{width:22px;height:22px;border-radius:50%;background:var(--red);color:#fff;display:grid;place-items:center;font-size:12px;flex:none}
+ol.route input{flex:1;min-width:0;background:#150f0d;border:1px solid var(--line);color:var(--ink);border-radius:6px;padding:5px 8px;font:13px system-ui}
+.rbtns{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+#tip{position:fixed;pointer-events:none;background:#0b0807ee;border:1px solid var(--acc);border-radius:8px;padding:7px 10px;font-size:13px;z-index:20;display:none;max-width:260px}
+.legend{display:flex;gap:14px;flex-wrap:wrap;color:var(--mute);font-size:12px;margin-top:6px}
+.legend i{display:inline-block;width:10px;height:10px;margin-right:5px;vertical-align:-1px}
+@media (max-width:860px){main{grid-template-columns:1fr;padding:12px}.mapbox{position:static}.bar{padding:10px 12px;position:static}header{padding:14px 12px 8px}svg{max-height:none}}
+</style>
+</head>
+<body>
+<header>
+  <a class="back" id="back" href="../">← OnigiriDex</a>
+  <h1 id="title"></h1>
+  <div class="jp" id="sub"></div>
+</header>
+<div class="bar">
+  <span><span class="lab">Floor</span><span class="seg" id="floors"></span></span>
+  <span><span class="lab">Level</span><span class="seg" id="levels"></span></span>
+  <label class="chk"><input type="checkbox" id="showch" checked> Aggro areas</label>
+  <button class="btn" id="draw">✎ Draw route</button>
+</div>
+<main>
+  <div class="mapbox"><svg id="map" xmlns="http://www.w3.org/2000/svg"></svg></div>
+  <div class="side">
+    <div class="card" id="routecard">
+      <h2>Route</h2>
+      <div class="mute" id="rhint">Turn on <b>Draw route</b> and click the map to drop numbered points. Write the skill for each leg (e.g. "crushing 1").</div>
+      <ol class="route" id="route"></ol>
+      <div class="rbtns"><button class="btn" id="undo">Undo</button><button class="btn" id="clear">Clear</button><button class="btn" id="copy">Copy as text</button></div>
+    </div>
+    <div class="card"><h2>Spawns by room</h2><div id="rooms"></div>
+      <div class="note">Dots are the spawn spots written in the floor file. When a group spawns fewer monsters than it has spots, we don't know yet which spots the game picks.</div>
+    </div>
+  </div>
+</main>
+<div id="tip"></div>
+<script>
+"use strict";
+const DATA = {"id":6104,"n":"Mine of Boukyaku","j":"忘却の採掘場","fp":-1,"levels":[{"i":0,"lv":112},{"i":1,"lv":122},{"i":2,"lv":132}],"floors":[{"sid":13240,"label":"Floor 1","jp":"忘却の採掘場 一層","img":"img/13240.webp","w":600,"h":813,"ent":[[194.3,772.7]],"exit":[[136.5,256.1]],"groups":[{"g":"1a","room":0,"eid":920,"n":"Sunset Sticky","j":"くれのべとべと","p":[[204.6,618.3],[159.9,606.3],[162.6,648.0],[210.0,655.2],[198.3,588.6],[150.9,628.8],[222.9,624.6],[179.4,597.9],[185.7,630.6]],"ch":{"x":183.7,"y":624.6,"w":110.4,"h":110.4,"a":0.0},"per":[[116,70344,5],[126,106394,7],[140,186771,9]],"rep":0,"minp":0,"boss":0},{"g":"1b","room":0,"eid":3902,"n":"Tsuchikorobi","j":"土転び","p":[[210.6,600.9],[154.2,618.3],[213.6,641.4],[153.6,660.9],[182.7,650.1],[181.5,612.3],[152.4,588.9],[168.3,633.0],[195.6,628.8]],"ch":{"x":183.7,"y":624.6,"w":110.4,"h":110.4,"a":0.0},"per":[[116,166480,5],[126,249266,7],[140,427836,9]],"rep":0,"minp":0,"boss":0},{"g":"2a","room":0,"eid":1100,"n":"Aburasumashi","j":"油すまし","p":[[478.8,464.1],[448.5,431.4],[524.4,491.4],[482.4,530.7],[408.0,468.6],[432.9,504.3],[532.5,453.0],[443.7,467.7],[481.8,503.1],[507.3,410.7]],"ch":{"x":470.4,"y":474.2,"w":176.6,"h":176.6,"a":0.0},"per":[[116,115522,6],[126,164151,7],[140,291015,10]],"rep":0,"minp":0,"boss":0},{"g":"2b","room":0,"eid":1600,"n":"Penanggalan","j":"ペナンガラン","p":[[501.0,434.7],[497.1,482.4],[462.9,444.0],[463.8,530.7],[422.1,437.7],[446.7,494.1],[406.5,499.8],[529.5,477.3],[462.9,415.2],[405.3,537.6]],"ch":{"x":470.4,"y":474.2,"w":176.6,"h":176.6,"a":0.0},"per":[[116,90286,6],[126,126153,7],[140,221519,10]],"rep":0,"minp":0,"boss":0},{"g":"2c","room":0,"eid":1800,"n":"Gankubi","j":"雁首","p":[[510.9,449.1],[427.5,414.6],[466.8,483.9],[508.8,514.5],[433.8,537.0],[410.7,451.8],[408.0,514.5],[483.9,436.2],[456.3,513.9],[421.8,484.2]],"ch":{"x":470.4,"y":474.2,"w":176.6,"h":176.6,"a":0.0},"per":[[116,121929,6],[126,185430,7],[140,327935,10]],"rep":0,"minp":0,"boss":0},{"g":"3a","room":0,"eid":920,"n":"Sunset Sticky","j":"くれのべとべと","p":[[340.8,269.1],[295.5,264.6],[338.7,316.8],[285.3,310.5],[315.0,296.4],[354.6,299.1],[326.1,246.6],[312.9,321.0],[279.3,246.0],[361.8,244.2]],"ch":{"x":325.5,"y":279.6,"w":138.0,"h":138.0,"a":0.0},"per":[[116,70344,6],[126,106394,7],[140,186771,10]],"rep":0,"minp":0,"boss":0},{"g":"3b","room":0,"eid":1100,"n":"Aburasumashi","j":"油すまし","p":[[317.7,270.0],[359.4,277.8],[289.8,327.9],[357.9,329.4],[341.1,252.0],[294.3,248.1],[321.3,328.8],[291.9,284.7],[336.0,294.3],[362.7,312.0],[318.3,236.4]],"ch":{"x":325.5,"y":279.6,"w":138.0,"h":138.0,"a":0.0},"per":[[116,115522,7],[126,164151,8],[140,291015,11]],"rep":0,"minp":0,"boss":0},{"g":"4a","room":0,"eid":1500,"n":"Hiderigami","j":"日照り神","p":[[103.8,347.4],[74.7,380.1],[132.6,448.8],[163.8,433.8],[170.1,361.5],[136.2,351.3],[75.6,415.2],[91.5,450.6],[170.1,401.4],[112.2,428.4]],"ch":{"x":125.4,"y":396.9,"w":165.6,"h":193.2,"a":0.0},"per":[[116,160727,6],[126,227988,7],[140,399603,10]],"rep":0,"minp":0,"boss":0},{"g":"4b","room":0,"eid":3902,"n":"Tsuchikorobi","j":"土転び","p":[[149.1,371.4],[83.4,433.5],[146.1,439.8],[82.5,394.5],[120.6,346.2],[170.4,339.3],[109.2,459.6],[86.4,360.6],[182.1,417.0]],"ch":{"x":125.4,"y":396.9,"w":165.6,"h":193.2,"a":0.0},"per":[[116,166480,5],[126,249266,7],[140,427836,9]],"rep":0,"minp":0,"boss":0},{"g":"5a","room":0,"eid":920,"n":"Sunset Sticky","j":"くれのべとべと","p":[[398.1,72.3],[383.4,105.3],[349.8,127.2],[360.6,155.1],[341.1,176.7],[369.6,91.5],[373.5,129.0],[342.6,149.1],[354.9,184.8],[421.5,74.4]],"ch":{"x":394.5,"y":127.8,"w":138.0,"h":165.6,"a":0.0},"per":[[116,70344,6],[126,106394,7],[140,186771,10]],"rep":0,"minp":0,"boss":0},{"g":"5b","room":0,"eid":2200,"n":"Nurikabe","j":"ぬりかべ","p":[[399.6,92.1],[361.5,111.3],[350.4,165.9],[358.5,135.6],[380.7,78.9]],"ch":{"x":394.5,"y":127.8,"w":138.0,"h":165.6,"a":0.0},"per":[[116,131308,3],[126,200629,4],[140,351825,5]],"rep":0,"minp":0,"boss":0}]},{"sid":13241,"label":"Floor 2","jp":"忘却の採掘場 二層","img":"img/13241.webp","w":759,"h":618,"ent":[[676.1,288.6]],"exit":[[42.2,225.1]],"groups":[{"g":"1a","room":0,"eid":1600,"n":"Penanggalan","j":"ペナンガラン","p":[[653.4,164.7],[610.8,172.2],[601.2,134.4],[654.9,130.8],[673.5,183.9],[580.8,147.9],[625.8,107.1],[681.6,141.9],[633.0,183.9],[631.5,147.9]],"ch":{"x":636.4,"y":147.9,"w":165.6,"h":138.0,"a":0.0},"per":[[116,90286,6],[126,126153,7],[140,221519,10]],"rep":0,"minp":0,"boss":0},{"g":"1b","room":0,"eid":2200,"n":"Nurikabe","j":"ぬりかべ","p":[[634.8,128.1],[611.4,154.5],[656.4,152.1],[681.6,123.0],[605.4,113.1],[579.6,166.8],[631.5,167.4],[659.1,183.9],[684.3,163.5],[642.0,98.1]],"ch":{"x":636.4,"y":147.9,"w":165.6,"h":138.0,"a":0.0},"per":[[116,131308,6],[126,200629,7],[140,351825,10]],"rep":0,"minp":0,"boss":0},{"g":"2a","room":0,"eid":920,"n":"Sunset Sticky","j":"くれのべとべと","p":[[480.3,225.3],[454.8,213.9],[424.2,185.1],[465.0,276.6],[491.4,304.8],[496.5,262.2],[483.6,180.9],[458.1,249.9],[456.3,174.9],[426.9,215.4]],"ch":{"x":451.5,"y":251.4,"w":138.0,"h":220.8,"a":0.0},"per":[[116,70344,6],[126,106394,7],[140,186771,10]],"rep":0,"minp":0,"boss":0},{"g":"2b","room":0,"eid":1500,"n":"Hiderigami","j":"日照り神","p":[[479.7,326.7],[502.2,285.0],[461.1,232.2],[474.0,182.7],[438.3,180.6],[485.7,243.9],[476.4,286.2],[408.3,183.6],[502.5,221.7],[419.7,162.3]],"ch":{"x":451.5,"y":251.4,"w":138.0,"h":220.8,"a":0.0},"per":[[116,160727,6],[126,227988,7],[140,399603,10]],"rep":0,"minp":0,"boss":0},{"g":"2c","room":0,"eid":1800,"n":"Gankubi","j":"雁首","p":[[474.3,201.9],[476.1,258.3],[494.7,236.1],[493.8,292.5],[441.6,197.1],[467.1,309.9],[501.0,327.6],[440.1,228.9],[470.4,165.9],[438.3,162.9]],"ch":{"x":451.5,"y":251.4,"w":138.0,"h":220.8,"a":2.164208},"per":[[116,121929,6],[126,185430,7],[140,327935,10]],"rep":0,"minp":0,"boss":0},{"g":"3a","room":0,"eid":1600,"n":"Penanggalan","j":"ペナンガラン","p":[[293.4,475.5],[281.1,510.6],[338.7,504.9],[316.8,531.3],[261.3,532.2],[261.9,479.1],[316.5,451.5],[345.0,468.9]],"ch":{"x":306.6,"y":505.3,"w":176.6,"h":143.5,"a":0.0},"per":[[116,90286,5],[126,126153,6],[140,221519,8]],"rep":0,"minp":0,"boss":0},{"g":"3b","room":0,"eid":1100,"n":"Aburasumashi","j":"油すまし","p":[[343.2,525.6],[300.3,511.5],[254.7,508.5],[318.6,479.1],[280.8,479.1],[348.0,490.8],[280.5,534.9],[300.9,456.6],[336.0,548.7],[301.8,491.1]],"ch":{"x":306.6,"y":505.3,"w":176.6,"h":143.5,"a":0.0},"per":[[116,115522,6],[126,164151,7],[140,291015,10]],"rep":0,"minp":0,"boss":0},{"g":"3c","room":0,"eid":2200,"n":"Nurikabe","j":"ぬりかべ","p":[[320.4,509.4],[281.4,493.2],[238.5,528.9],[347.7,542.1],[330.9,460.2]],"ch":{"x":306.6,"y":505.3,"w":176.6,"h":143.5,"a":0.0},"per":[[116,131308,3],[126,200629,4],[140,351825,5]],"rep":0,"minp":0,"boss":0},{"g":"4a","room":0,"eid":1500,"n":"Hiderigami","j":"日照り神","p":[[227.4,202.2],[147.6,213.6],[178.5,188.4],[226.2,133.8],[182.1,126.6],[108.6,146.1],[142.2,105.6],[156.3,258.3],[244.5,259.8],[197.4,296.4]],"ch":{"x":189.3,"y":196.2,"w":248.4,"h":303.6,"a":0.0},"per":[[116,160727,6],[126,227988,7],[140,399603,10]],"rep":0,"minp":0,"boss":0},{"g":"4b","room":0,"eid":1100,"n":"Aburasumashi","j":"油すまし","p":[[228.6,158.1],[161.7,108.0],[131.4,181.8],[195.0,190.2],[223.8,227.1],[176.1,227.4],[179.1,282.6],[232.8,273.9],[204.0,142.2],[112.5,108.9]],"ch":{"x":189.3,"y":196.2,"w":248.4,"h":303.6,"a":0.0},"per":[[116,115522,6],[126,164151,7],[140,291015,10]],"rep":0,"minp":0,"boss":0},{"g":"4c","room":0,"eid":3902,"n":"Tsuchikorobi","j":"土転び","p":[[255.6,288.9],[206.7,261.9],[203.1,214.2],[184.5,152.4],[248.1,209.1],[262.5,245.7],[127.2,230.1],[160.5,185.4],[103.2,190.2],[131.7,124.2]],"ch":{"x":189.3,"y":196.2,"w":248.4,"h":303.6,"a":0.0},"per":[[116,166480,6],[126,249266,7],[140,427836,10]],"rep":0,"minp":0,"boss":0}]},{"sid":13242,"label":"Boss room","jp":"忘却の採掘場 最深部","img":"img/13242.webp","w":393,"h":792,"ent":[[313.0,752.3]],"exit":[[270.2,106.3]],"groups":[{"g":"boss","room":0,"eid":2301,"n":"Nue","j":"鵺","p":[[200.1,230.1]],"ch":{"x":199.1,"y":230.1,"w":309.5,"h":371.3,"a":0.0},"per":[[116,29310002,1],[126,44077680,1],[140,69496320,1]],"rep":0,"minp":0,"boss":1},{"g":"supporter","room":0,"eid":1500,"n":"Hiderigami","j":"日照り神","p":[[270.9,179.7],[133.8,162.0],[302.4,266.7],[100.5,260.1],[164.7,309.6],[238.5,299.1]],"ch":{"x":199.1,"y":230.1,"w":309.5,"h":371.3,"a":0.0},"per":[[116,160727,4],[126,227988,5],[140,399603,6]],"rep":0,"minp":0,"boss":1}]}],"built":"2026-12-21 20:29"};
+const COLORS = ["#ffd166","#4cc9f0","#f78c6b","#9b5de5","#06d6a0","#f15bb5","#a3e635","#ff8fab","#90e0ef","#ffb703"];
+const $ = s => document.querySelector(s);
+const esc = s => String(s).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const fmt = n => n == null ? "?" : n >= 1e9 ? (n/1e9).toFixed(2).replace(/\.?0+$/,"") + "B" : n >= 1e6 ? (n/1e6).toFixed(2).replace(/\.?0+$/,"") + "M" : n >= 1e4 ? Math.round(n/1e3) + "k" : n.toLocaleString("en-US");
+const S = {f: 0, l: DATA.levels.length - 1, ch: true, draw: false};
+const rkey = () => `dmap-route-${DATA.id}-${DATA.floors[S.f].sid}`;
+const loadRoute = () => { try { return JSON.parse(localStorage.getItem(rkey())) || []; } catch { return []; } };
+const saveRoute = r => localStorage.setItem(rkey(), JSON.stringify(r));
+let route = [];
+const roomColor = r => r ? COLORS[(r - 1) % COLORS.length] : "#c9c2ba";   // unnumbered (reinforcements, extras): grey
+
+$("#title").textContent = DATA.n;
+document.title = `${DATA.n} map · OnigiriDex`;
+$("#back").href = `../#/dungeon/${DATA.id}`; $("#back").textContent = `← ${DATA.n} on OnigiriDex`;
+$("#sub").textContent = `${DATA.j} · spawn counts for ${DATA.fp > 0 ? `the fixed party of ${DATA.fp}` : "a party of 5"} · data ${DATA.built}`;
+
+function segs(){
+  $("#floors").innerHTML = DATA.floors.map((f, i) => `<button data-f="${i}" class="${i == S.f ? "on" : ""}">${esc(f.label)}</button>`).join("");
+  $("#levels").innerHTML = DATA.levels.map((l, i) => `<button data-l="${i}" class="${i == S.l ? "on" : ""}">${l.lv > 0 ? "Lv " + l.lv : "Lv —"}</button>`).join("");
+}
+function rooms(F){
+  const by = new Map();
+  for (const g of F.groups){ if (!by.has(g.room)) by.set(g.room, []); by.get(g.room).push(g); }
+  // numbered rooms first; unnumbered groups (reinforcements, extras) last unless they hold the boss
+  const rk = ([r, gs]) => r || (gs.some(g => g.boss) ? -1 : 1e9);
+  return [...by.entries()].sort((a, b) => rk(a) - rk(b));
+}
+const roomName = (r, gs) => r ? "Room " + r : gs.some(g => g.boss) ? "Boss room" : gs.every(g => /zouen/i.test(g.g)) ? "Reinforcements" : "Other spawns";
+// same monster, same stats, same rules -> one row (a room often splits one pack over many groups)
+function packRows(gs){
+  const out = [];
+  for (const g of gs){
+    const [lv, hp, n] = g.per[S.l], key = [g.eid, lv, hp, g.rep, g.minp, g.boss].join("|");
+    const row = out.find(x => x.key == key);
+    if (row){ row.n += n; row.spots += g.p.length; row.gs.push(g); row.k++; }
+    else out.push({key, g, lv, hp, n, spots: g.p.length, gs: [g], k: 1});
+  }
+  return out;
+}
+function render(){
+  segs();
+  const F = DATA.floors[S.f], svg = $("#map");
+  svg.setAttribute("viewBox", `0 0 ${F.w} ${F.h}`);
+  svg.setAttribute("width", F.w); svg.classList.toggle("draw", S.draw);
+  let h = `<image href="${F.img}" width="${F.w}" height="${F.h}"/>`;
+  if (S.ch) for (const g of F.groups){
+    const c = g.ch; if (!c) continue; const col = roomColor(g.room);
+    h += c.r ? `<circle class="ch" data-room="${g.room}" cx="${c.x}" cy="${c.y}" r="${c.r}" fill="${col}" stroke="${col}"/>`
+             : `<rect class="ch" data-room="${g.room}" x="${c.x - c.w/2}" y="${c.y - c.h/2}" width="${c.w}" height="${c.h}" fill="${col}" stroke="${col}" transform="rotate(${(-c.a*180/Math.PI).toFixed(1)} ${c.x} ${c.y})"/>`;
+  }
+  F.groups.forEach((g, gi) => g.p.forEach(p => { h += `<circle class="dot" data-g="${gi}" data-room="${g.room}" cx="${p[0]}" cy="${p[1]}" r="${g.boss ? 10 : 7}" fill="${roomColor(g.room)}"/>`; }));
+  // room labels at the centre of each room's spots
+  for (const [r, gs] of rooms(F)){
+    if (!r) continue;
+    const ps = gs.flatMap(g => g.p), cx = ps.reduce((a, p) => a + p[0], 0) / ps.length, cy = Math.min(...ps.map(p => p[1])) - 16;
+    h += `<text class="rl" data-room="${r}" x="${cx}" y="${cy}" text-anchor="middle">R${r}</text>`;
+  }
+  for (const p of F.ent) h += `<g transform="translate(${p[0]} ${p[1]})"><circle r="13" fill="#06d6a0" stroke="#fff" stroke-width="2"/><text y="5" text-anchor="middle" font-size="14" font-weight="800" fill="#062">S</text></g>`;
+  for (const p of F.exit) h += `<g transform="translate(${p[0]} ${p[1]})"><rect x="-13" y="-13" width="26" height="26" rx="5" fill="#e3b55b" stroke="#fff" stroke-width="2"/><text y="5" text-anchor="middle" font-size="13" font-weight="800" fill="#321">EX</text></g>`;
+  if (route.length){
+    h += `<polyline points="${route.map(p => p.x + "," + p.y).join(" ")}" fill="none" stroke="#ff4d4d" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/>`;
+    route.forEach((p, i) => { h += `<g transform="translate(${p.x} ${p.y})"><circle r="11" fill="#ff4d4d" stroke="#fff" stroke-width="2"/><text y="4.5" text-anchor="middle" font-size="12" font-weight="800" fill="#fff">${i + 1}</text></g>`; });
+  }
+  svg.innerHTML = h;
+  // side list
+  $("#rooms").innerHTML = rooms(F).map(([r, gs]) => `<div class="room" data-room="${r}"><div class="rh"><span class="sw" style="background:${roomColor(r)}"></span>${roomName(r, gs)}<span class="mute" style="font-weight:500">· ${(t => t + " monster" + (t == 1 ? "" : "s"))(gs.reduce((a, g) => a + g.per[S.l][2], 0))}</span></div>
+    ${packRows(gs).map(({g, gs: grp, lv, hp, n, spots, k}) => `<div class="grp" data-g="${grp.map(x => F.groups.indexOf(x)).join(" ")}"><span class="nm">${esc(g.n)}${g.boss ? ' <span class="proto">boss</span>' : ""}</span><span class="ct">${n}${n < spots ? `<span class="mute"> of ${spots} spots</span>` : ""}</span><span class="sub">Lv ${lv ?? "?"} · HP ${fmt(hp)}${k > 1 ? ` · ${k} groups` : ""}${g.minp ? ` · only with ${g.minp}+ players` : ""}${g.rep ? " · respawns" : ""}</span></div>`).join("")}</div>`).join("");
+  $("#route").innerHTML = route.map((p, i) => `<li><b>${i + 1}</b><input data-i="${i}" value="${esc(p.t || "")}" placeholder="skill / note"></li>`).join("");
+  $("#rhint").style.display = route.length ? "none" : "";
+  $("#draw").classList.toggle("on", S.draw); $("#draw").textContent = S.draw ? "✎ Drawing… (click map)" : "✎ Draw route";
+}
+function focus(sel, on){
+  document.querySelectorAll(".dot,.ch,.rl").forEach(el => el.classList.toggle("dim", on && !el.matches(sel)));
+  document.querySelectorAll(".dot").forEach(el => el.classList.toggle("hi", on && el.matches(sel) && sel.startsWith(".dot[data-g")));
+}
+document.addEventListener("click", e => {
+  const b = e.target.closest("button"); if (!b) return;
+  if (b.dataset.f != null){ S.f = +b.dataset.f; route = loadRoute(); render(); }
+  else if (b.dataset.l != null){ S.l = +b.dataset.l; render(); }
+  else if (b.id == "draw"){ S.draw = !S.draw; render(); }
+  else if (b.id == "undo"){ route.pop(); saveRoute(route); render(); }
+  else if (b.id == "clear"){ if (!route.length || confirm("Clear this route?")){ route = []; saveRoute(route); render(); } }
+  else if (b.id == "copy"){
+    const t = `${DATA.n} — ${DATA.floors[S.f].label} route\n` + route.map((p, i) => `${i + 1}. ${p.t || "-"}`).join("\n");
+    navigator.clipboard.writeText(t).then(() => { b.textContent = "Copied"; setTimeout(() => b.textContent = "Copy as text", 1200); });
+  }
+});
+$("#showch").addEventListener("change", e => { S.ch = e.target.checked; render(); });
+$("#map").addEventListener("click", e => {
+  if (!S.draw) return;
+  const svg = $("#map"), pt = svg.createSVGPoint(); pt.x = e.clientX; pt.y = e.clientY;
+  const p = pt.matrixTransform(svg.getScreenCTM().inverse());
+  route.push({x: Math.round(p.x), y: Math.round(p.y), t: ""}); saveRoute(route); render();
+  const inp = document.querySelector(`#route input[data-i="${route.length - 1}"]`); if (inp) inp.focus({preventScroll: true});
+});
+$("#route").addEventListener("input", e => { const i = +e.target.dataset.i; if (route[i]){ route[i].t = e.target.value; saveRoute(route); } });
+// hover: tooltip on dots, highlight from the list
+const tip = $("#tip");
+$("#map").addEventListener("mousemove", e => {
+  const d = e.target.closest(".dot");
+  if (!d){ tip.style.display = "none"; return; }
+  const g = DATA.floors[S.f].groups[+d.dataset.g], [lv, hp, n] = g.per[S.l];
+  tip.innerHTML = `<b>${esc(g.n)}</b><br><span class="mute">Room ${g.room || "?"} · Lv ${lv ?? "?"} · HP ${fmt(hp)}</span><br>${n} spawn${n > 1 ? "s" : ""} · ${g.p.length} spot${g.p.length > 1 ? "s" : ""} in this group`;
+  tip.style.display = "block"; tip.style.left = Math.min(e.clientX + 14, innerWidth - 270) + "px"; tip.style.top = e.clientY + 14 + "px";
+});
+$("#map").addEventListener("mouseleave", () => tip.style.display = "none");
+$("#rooms").addEventListener("mouseover", e => {
+  const g = e.target.closest(".grp"), r = e.target.closest(".room");
+  if (g) focus(g.dataset.g.split(" ").map(i => `.dot[data-g="${i}"]`).join(","), true);
+  else if (r) focus(`[data-room="${r.dataset.room}"]`, true);
+});
+$("#rooms").addEventListener("mouseleave", () => focus("", false));
+route = loadRoute(); render();
+</script>
+</body>
+</html>

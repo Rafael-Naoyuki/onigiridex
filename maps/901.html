@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dungeon map · OnigiriDex</title>
+<style>
+:root{--bg:#17110f;--panel:#221a17;--line:#3a2d27;--ink:#efe6dc;--mute:#a8988a;--acc:#e3b55b;--teal:#2f8f8a;--red:#ff4d4d}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif}
+header{padding:18px 22px 10px;border-bottom:1px solid var(--line)}
+h1{margin:0;font:600 22px/1.2 Georgia,serif;letter-spacing:.2px}
+.jp{color:var(--mute);font-size:13px}
+.proto{display:inline-block;margin-left:8px;padding:1px 8px;border-radius:99px;background:#3b2a12;color:var(--acc);font:600 11px/18px system-ui;vertical-align:middle;letter-spacing:.4px;text-transform:uppercase}
+.bar{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;padding:12px 22px;border-bottom:1px solid var(--line);position:sticky;top:0;background:var(--bg);z-index:5}
+.seg{display:inline-flex;flex-wrap:wrap;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.back{display:inline-block;margin-bottom:6px;color:var(--acc);text-decoration:none;font-size:13px;font-weight:600}
+.back:hover{text-decoration:underline}
+.seg button{background:none;border:0;color:var(--mute);padding:6px 12px;font:600 13px system-ui;cursor:pointer}
+.seg button+button{border-left:1px solid var(--line)}
+.seg button.on{background:var(--teal);color:#fff}
+.lab{color:var(--mute);font-size:12px;margin-right:6px;text-transform:uppercase;letter-spacing:.5px}
+label.chk{display:inline-flex;gap:6px;align-items:center;color:var(--mute);cursor:pointer;font-size:13px}
+.btn{background:var(--panel);border:1px solid var(--line);color:var(--ink);border-radius:8px;padding:6px 12px;font:600 13px system-ui;cursor:pointer}
+.btn:hover{border-color:var(--acc)}
+.btn.on{background:var(--red);border-color:var(--red);color:#fff}
+main{display:grid;grid-template-columns:minmax(0,1fr) 360px;gap:18px;padding:16px 22px 30px;align-items:start}
+.mapbox{background:#0e0a09;border:1px solid var(--line);border-radius:12px;padding:10px;display:flex;justify-content:center;position:sticky;top:64px}
+svg{display:block;max-width:100%;max-height:calc(100vh - 150px);height:auto;touch-action:manipulation}
+svg.draw{cursor:crosshair}
+.dot{stroke:#fff;stroke-width:2;transition:r .12s}
+.dot.dim,.ch.dim,.rl.dim{opacity:.18}
+.dot.hi{r:11}
+.ch{fill-opacity:.07;stroke-dasharray:6 5;stroke-width:2}
+.rl{font:700 16px system-ui;paint-order:stroke;stroke:#000;stroke-width:4px;fill:#fff}
+.side{display:flex;flex-direction:column;gap:14px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px 14px}
+.card h2{margin:0 0 8px;font:600 15px Georgia,serif}
+.room{margin-top:10px}
+.room:first-child{margin-top:0}
+.rh{display:flex;align-items:center;gap:8px;font-weight:700;font-size:13px;cursor:default}
+.sw{width:12px;height:12px;border-radius:50%;border:2px solid #fff;flex:none}
+.grp{display:grid;grid-template-columns:1fr auto;gap:2px 10px;padding:5px 0 5px 20px;border-top:1px dashed #33271f;cursor:default}
+.grp:hover,.room.hov .rh{color:var(--acc)}
+.grp .nm{font-weight:600}
+.grp .ct{text-align:right;font-variant-numeric:tabular-nums}
+.grp .sub{grid-column:1/-1;color:var(--mute);font-size:12px}
+.mute{color:var(--mute)}
+.note{color:var(--mute);font-size:12px;margin-top:8px}
+ol.route{margin:8px 0 0;padding-left:0;list-style:none;counter-reset:s}
+ol.route li{display:flex;gap:8px;align-items:center;margin:5px 0}
+ol.route li b{width:22px;height:22px;border-radius:50%;background:var(--red);color:#fff;display:grid;place-items:center;font-size:12px;flex:none}
+ol.route input{flex:1;min-width:0;background:#150f0d;border:1px solid var(--line);color:var(--ink);border-radius:6px;padding:5px 8px;font:13px system-ui}
+.rbtns{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+#tip{position:fixed;pointer-events:none;background:#0b0807ee;border:1px solid var(--acc);border-radius:8px;padding:7px 10px;font-size:13px;z-index:20;display:none;max-width:260px}
+.legend{display:flex;gap:14px;flex-wrap:wrap;color:var(--mute);font-size:12px;margin-top:6px}
+.legend i{display:inline-block;width:10px;height:10px;margin-right:5px;vertical-align:-1px}
+@media (max-width:860px){main{grid-template-columns:1fr;padding:12px}.mapbox{position:static}.bar{padding:10px 12px;position:static}header{padding:14px 12px 8px}svg{max-height:none}}
+</style>
+</head>
+<body>
+<header>
+  <a class="back" id="back" href="../">← OnigiriDex</a>
+  <h1 id="title"></h1>
+  <div class="jp" id="sub"></div>
+</header>
+<div class="bar">
+  <span><span class="lab">Floor</span><span class="seg" id="floors"></span></span>
+  <span><span class="lab">Level</span><span class="seg" id="levels"></span></span>
+  <label class="chk"><input type="checkbox" id="showch" checked> Aggro areas</label>
+  <button class="btn" id="draw">✎ Draw route</button>
+</div>
+<main>
+  <div class="mapbox"><svg id="map" xmlns="http://www.w3.org/2000/svg"></svg></div>
+  <div class="side">
+    <div class="card" id="routecard">
+      <h2>Route</h2>
+      <div class="mute" id="rhint">Turn on <b>Draw route</b> and click the map to drop numbered points. Write the skill for each leg (e.g. "crushing 1").</div>
+      <ol class="route" id="route"></ol>
+      <div class="rbtns"><button class="btn" id="undo">Undo</button><button class="btn" id="clear">Clear</button><button class="btn" id="copy">Copy as text</button></div>
+    </div>
+    <div class="card"><h2>Spawns by room</h2><div id="rooms"></div>
+      <div class="note">Dots are the spawn spots written in the floor file. When a group spawns fewer monsters than it has spots, we don't know yet which spots the game picks.</div>
+    </div>
+  </div>
+</main>
+<div id="tip"></div>
+<script>
+"use strict";
+const DATA = {"id":901,"n":"Warabizuka","j":"蕨塚","fp":-1,"levels":[{"i":0,"lv":92},{"i":1,"lv":102},{"i":2,"lv":112}],"floors":[{"sid":12010,"label":"Floor 1","jp":"蕨塚","img":"img/12010.webp","w":633,"h":600,"ent":[[537.5,559.5]],"exit":[[388.4,244.8]],"groups":[{"g":"tutikorobi1_1","room":1,"eid":3900,"n":"Tsuchikorobi","j":"土転び","p":[[420.6,474.9],[395.1,480.6],[411.9,449.1],[410.4,493.8],[429.3,459.9],[396.9,460.8],[355.8,458.4],[375.0,429.3],[485.4,451.2]],"ch":{"x":395.9,"y":463.1,"w":395.1,"h":164.6,"a":0.523599},"per":[[96,53000,5],[100,56796,7],[111,90478,9]],"rep":0,"minp":0,"boss":0},{"g":"penaname1_1","room":1,"eid":1601,"n":"Penanggalan","j":"ペナンガラン","p":[[341.7,445.8],[356.7,419.7],[377.7,486.6],[411.6,431.1],[430.8,512.1],[456.0,468.6]],"ch":{"x":395.9,"y":463.1,"w":395.1,"h":164.6,"a":0.523599},"per":[[96,49198,4],[100,61670,5],[111,83803,6]],"rep":0,"minp":0,"boss":0},{"g":"tuzikami1_1","room":1,"eid":410,"n":"Tsujigami","j":"辻神","p":[[376.2,469.5],[388.8,438.6],[417.3,488.7],[430.8,470.1],[440.7,448.8],[411.9,508.8]],"ch":{"x":395.9,"y":463.1,"w":395.1,"h":164.6,"a":0.523599},"per":[[96,47513,4],[100,59781,5],[111,82691,6]],"rep":0,"minp":0,"boss":0},{"g":"seko1_2","room":1,"eid":510,"n":"Punk Kappa","j":"愚連の河童","p":[[285.3,273.6],[299.7,283.5],[295.2,273.0],[149.1,325.2],[153.3,346.5],[168.3,341.4],[151.8,260.1],[191.1,235.5]],"ch":{"x":229.6,"y":319.6,"w":275.8,"h":185.2,"a":0.802851},"per":[[96,48365,5],[100,60706,6],[111,82701,8]],"rep":0,"minp":0,"boss":0},{"g":"toudaiki1_2","room":1,"eid":2900,"n":"Toudaiki","j":"灯台鬼","p":[[175.8,295.8],[200.7,282.0],[173.4,271.2],[164.4,325.5],[283.5,287.1],[207.9,334.8],[153.0,270.9],[199.5,244.2],[229.8,343.8]],"ch":{"x":229.6,"y":319.6,"w":275.8,"h":185.2,"a":0.802851},"per":[[96,99033,5],[100,110028,7],[111,183237,9]],"rep":0,"minp":0,"boss":0},{"g":"ubume1_2","room":1,"eid":4100,"n":"Ubume","j":"姑獲鳥","p":[[224.4,315.6],[222.9,300.6],[189.0,312.0],[180.6,247.8],[203.4,331.5]],"ch":{"x":229.6,"y":319.6,"w":275.8,"h":185.2,"a":0.802851},"per":[[96,69633,3],[100,79325,4],[111,131563,5]],"rep":0,"minp":0,"boss":0},{"g":"seko1_3_1","room":0,"eid":510,"n":"Punk Kappa","j":"愚連の河童","p":[[81.9,169.5],[159.0,188.1],[86.7,155.7],[106.8,107.1],[109.5,84.6],[161.7,64.8],[174.3,84.9],[153.9,96.6]],"ch":{"x":139.5,"y":133.9,"w":193.5,"h":181.1,"a":0.0},"per":[[96,48365,5],[100,60706,6],[111,82701,8]],"rep":0,"minp":0,"boss":0},{"g":"toudaiki1_3_1","room":0,"eid":2900,"n":"Toudaiki","j":"灯台鬼","p":[[132.3,121.2],[159.9,117.3],[103.2,157.5],[170.7,171.3],[185.1,103.8],[118.8,88.8],[133.5,147.6],[141.6,189.9]],"ch":{"x":139.5,"y":133.9,"w":193.5,"h":181.1,"a":0.0},"per":[[96,99033,5],[100,110028,6],[111,183237,8]],"rep":0,"minp":0,"boss":0},{"g":"ubume1_3_1","room":0,"eid":4100,"n":"Ubume","j":"姑獲鳥","p":[[162.9,134.4],[142.2,86.7],[119.7,158.4]],"ch":{"x":139.5,"y":133.9,"w":193.5,"h":181.1,"a":0.0},"per":[[96,69633,2],[100,79325,3],[111,131563,3]],"rep":0,"minp":0,"boss":0},{"g":"tuzikami1_3_1","room":0,"eid":410,"n":"Tsujigami","j":"辻神","p":[[164.7,93.3],[200.1,117.6],[142.2,127.5],[120.0,129.3],[178.5,146.1],[84.0,157.5]],"ch":{"x":139.5,"y":133.9,"w":193.5,"h":181.1,"a":0.0},"per":[[96,47513,4],[100,59781,5],[111,82691,6]],"rep":0,"minp":0,"boss":0},{"g":"penaname1_3_1","room":0,"eid":1601,"n":"Penanggalan","j":"ペナンガラン","p":[[163.2,151.5],[187.2,128.1],[143.7,112.5],[120.3,142.8],[98.7,167.7]],"ch":{"x":139.5,"y":133.9,"w":193.5,"h":181.1,"a":0.0},"per":[[96,49198,3],[100,61670,4],[111,83803,5]],"rep":0,"minp":0,"boss":0},{"g":"tutikorobi1_4_1","room":0,"eid":3900,"n":"Tsuchikorobi","j":"土転び","p":[[390.6,159.3],[380.1,169.2],[388.2,177.3],[364.8,132.6],[399.3,135.6],[371.4,231.3],[327.0,240.6],[297.9,202.8]],"ch":{"x":356.1,"y":173.4,"w":201.7,"h":177.0,"a":0.0},"per":[[96,53000,5],[100,56796,6],[111,90478,8]],"rep":0,"minp":0,"boss":0},{"g":"penaname1_4_1","room":0,"eid":1601,"n":"Penanggalan","j":"ペナンガラン","p":[[377.7,207.3],[349.2,237.0],[364.8,153.6],[338.1,148.5],[322.5,207.9]],"ch":{"x":356.1,"y":173.4,"w":201.7,"h":177.0,"a":0.0},"per":[[96,49198,3],[100,61670,4],[111,83803,5]],"rep":0,"minp":0,"boss":0},{"g":"ubume1_4_1","room":0,"eid":4100,"n":"Ubume","j":"姑獲鳥","p":[[352.8,177.6],[365.4,204.3],[332.1,210.0],[314.4,182.1]],"ch":{"x":356.1,"y":173.4,"w":201.7,"h":177.0,"a":0.0},"per":[[96,69633,3],[100,79325,3],[111,131563,4]],"rep":0,"minp":0,"boss":0},{"g":"tuzikami1_4_1","room":0,"eid":410,"n":"Tsujigami","j":"辻神","p":[[361.8,171.6],[381.3,133.8],[354.9,222.0],[307.8,205.8],[348.6,131.7],[404.1,105.3]],"ch":{"x":356.1,"y":173.4,"w":201.7,"h":177.0,"a":0.0},"per":[[96,47513,4],[100,59781,5],[111,82691,6]],"rep":0,"minp":0,"boss":0},{"g":"seko1_4_1","room":0,"eid":510,"n":"Punk Kappa","j":"愚連の河童","p":[[325.8,131.1],[386.1,109.5],[414.3,116.4],[398.7,149.4],[316.8,225.0],[357.6,237.6],[339.0,169.5],[338.7,192.6]],"ch":{"x":356.1,"y":173.4,"w":201.7,"h":177.0,"a":0.0},"per":[[96,48365,5],[100,60706,6],[111,82701,8]],"rep":0,"minp":0,"boss":0}]},{"sid":12011,"label":"Floor 2","jp":"蕨塚","img":"img/12011.webp","w":1107,"h":561,"ent":[[1065.5,331.6]],"exit":[[189.0,43.3]],"groups":[{"g":"tutikorobi2_1","room":2,"eid":3900,"n":"Tsuchikorobi","j":"土転び","p":[[963.3,358.2],[945.0,363.3],[928.8,378.6],[886.2,377.7],[857.7,399.6],[805.8,401.7],[769.8,415.2],[758.1,407.4]],"ch":{"x":875.3,"y":380.8,"w":382.8,"h":82.3,"a":-0.279253},"per":[[96,53000,5],[100,56796,6],[111,90478,8]],"rep":0,"minp":0,"boss":0},{"g":"penaname2_1","room":2,"eid":1601,"n":"Penanggalan","j":"ペナンガラン","p":[[952.8,368.7],[921.6,365.1],[903.3,386.7],[862.5,394.8],[822.0,412.8],[736.2,420.3],[783.3,411.6]],"ch":{"x":875.3,"y":380.8,"w":382.8,"h":82.3,"a":-0.279253},"per":[[96,49198,4],[100,61670,5],[111,83803,7]],"rep":0,"minp":0,"boss":0},{"g":"ubume2_2","room":2,"eid":4100,"n":"Ubume","j":"姑獲鳥","p":[[567.6,440.1],[602.4,419.7],[617.1,430.8],[585.9,454.5],[589.2,373.5],[639.0,375.0],[641.7,458.1],[566.1,462.3]],"ch":{"x":603.9,"y":407.2,"w":209.9,"h":226.4,"a":0.0},"per":[[96,69633,5],[100,79325,6],[111,131563,8]],"rep":0,"minp":0,"boss":0},{"g":"toudaiki2_2","room":2,"eid":2900,"n":"Toudaiki","j":"灯台鬼","p":[[607.5,331.5],[622.8,339.3],[669.0,383.4],[630.9,477.0],[618.0,474.9],[544.2,413.7]],"ch":{"x":603.9,"y":407.2,"w":209.9,"h":226.4,"a":0.0},"per":[[96,99033,4],[100,110028,5],[111,183237,6]],"rep":0,"minp":0,"boss":0},{"g":"tuzikami2_2","room":2,"eid":410,"n":"Tsujigami","j":"辻神","p":[[645.3,453.9],[581.4,425.7],[598.2,386.7],[632.1,404.4],[606.0,451.5],[642.0,409.2],[660.3,423.0]],"ch":{"x":603.9,"y":407.2,"w":209.9,"h":226.4,"a":0.0},"per":[[96,47513,4],[100,59781,5],[111,82691,7]],"rep":0,"minp":0,"boss":0},{"g":"seko2_2","room":2,"eid":510,"n":"Punk Kappa","j":"愚連の河童","p":[[573.0,398.7],[567.0,377.4],[598.2,409.8],[614.7,344.1],[614.1,459.6],[684.6,399.3],[648.9,426.9]],"ch":{"x":603.9,"y":407.2,"w":209.9,"h":226.4,"a":0.0},"per":[[96,48365,4],[100,60706,5],[111,82701,7]],"rep":0,"minp":0,"boss":0},{"g":"penaname2_3","room":2,"eid":1601,"n":"Penanggalan","j":"ペナンガラン","p":[[177.0,442.5],[165.6,420.3],[161.4,325.8],[173.7,367.5],[220.2,355.5],[198.0,428.7],[230.4,424.5]],"ch":{"x":213.3,"y":394.1,"w":197.6,"h":197.6,"a":0.0},"per":[[96,49198,4],[100,61670,5],[111,83803,7]],"rep":0,"minp":0,"boss":0},{"g":"seko2_3","room":2,"eid":510,"n":"Punk Kappa","j":"愚連の河童","p":[[204.0,396.0],[206.4,347.1],[157.2,433.5],[175.8,453.6],[221.4,450.9],[241.8,409.8],[174.9,403.8]],"ch":{"x":213.3,"y":394.1,"w":197.6,"h":197.6,"a":0.0},"per":[[96,48365,4],[100,60706,5],[111,82701,7]],"rep":0,"minp":0,"boss":0},{"g":"toudaiki2_3","room":2,"eid":2900,"n":"Toudaiki","j":"灯台鬼","p":[[232.8,388.8],[222.3,374.4],[258.6,398.7],[195.9,387.0],[208.5,416.1],[180.3,418.8],[200.7,363.3],[173.7,343.5]],"ch":{"x":213.3,"y":394.1,"w":197.6,"h":197.6,"a":0.0},"per":[[96,99033,5],[100,110028,6],[111,183237,8]],"rep":0,"minp":0,"boss":0},{"g":"tutikorobi2_4","room":2,"eid":3900,"n":"Tsuchikorobi","j":"土転び","p":[[187.5,203.4],[158.1,207.9],[201.0,162.3],[147.6,161.4],[175.8,138.3],[154.8,71.1],[203.7,74.7],[156.6,110.7],[200.4,108.9]],"ch":{"x":178.6,"y":138.7,"w":271.7,"h":160.5,"a":-1.396263},"per":[[96,53000,5],[100,56796,7],[111,90478,9]],"rep":0,"minp":0,"boss":0},{"g":"penaname2_4","room":2,"eid":1601,"n":"Penanggalan","j":"ペナンガラン","p":[[149.7,87.9],[199.5,90.0],[174.0,114.9],[197.1,140.7],[148.2,145.2],[171.3,174.0],[196.2,195.3],[145.8,197.7],[183.9,226.8],[162.6,226.5]],"ch":{"x":178.6,"y":138.7,"w":271.7,"h":160.5,"a":-1.396263},"per":[[96,49198,6],[100,61670,7],[111,83803,10]],"rep":0,"minp":0,"boss":0},{"g":"seko2_4","room":2,"eid":510,"n":"Punk Kappa","j":"愚連の河童","p":[[237.6,118.2],[236.4,133.5],[168.9,57.9],[191.1,89.4],[172.8,210.3],[140.7,213.6],[198.6,212.7],[216.6,165.3],[138.3,120.3]],"ch":{"x":178.6,"y":138.7,"w":271.7,"h":160.5,"a":-1.396263},"per":[[96,48365,5],[100,60706,7],[111,82701,9]],"rep":0,"minp":0,"boss":0},{"g":"toudaiki2_4","room":2,"eid":2900,"n":"Toudaiki","j":"灯台鬼","p":[[137.4,194.7],[194.1,154.8],[226.8,122.7],[218.7,86.1],[169.2,63.6],[168.9,85.2],[146.4,120.3],[168.0,156.0]],"ch":{"x":178.6,"y":138.7,"w":271.7,"h":160.5,"a":-1.396263},"per":[[96,99033,5],[100,110028,6],[111,183237,8]],"rep":0,"minp":0,"boss":0}]},{"sid":12012,"label":"Floor 3","jp":"蕨塚","img":"img/12012.webp","w":759,"h":363,"ent":[[123.8,190.1]],"exit":[[712.4,247.7]],"groups":[{"g":"seko3_1","room":3,"eid":510,"n":"Punk Kappa","j":"愚連の河童","p":[[110.1,92.4],[134.4,97.8],[141.9,109.5],[145.5,107.7],[127.5,114.6]],"ch":{"x":132.4,"y":193.2,"w":175.8,"h":261.4,"a":0.0},"per":[[96,48365,3],[100,60706,4],[111,82701,5]],"rep":0,"minp":0,"boss":0},{"g":"penaname3_1","room":3,"eid":1601,"n":"Penanggalan","j":"ペナンガラン","p":[[120.0,97.5],[139.2,100.5],[115.2,106.2]],"ch":{"x":132.4,"y":193.2,"w":175.8,"h":261.4,"a":0.0},"per":[[96,49198,2],[100,61670,3],[111,83803,3]],"rep":0,"minp":0,"boss":0},{"g":"tutikorobi3_1","room":3,"eid":3900,"n":"Tsuchikorobi","j":"土転び","p":[[121.8,118.2],[139.2,118.5],[129.3,107.1]],"ch":{"x":132.4,"y":193.2,"w":175.8,"h":261.4,"a":0.0},"per":[[96,53000,2],[100,56796,3],[111,90478,3]],"rep":0,"minp":0,"boss":0},{"g":"toudaiki3_2","room":3,"eid":2900,"n":"Toudaiki","j":"灯台鬼","p":[[256.8,94.5],[225.6,100.5],[258.6,124.8]],"ch":{"x":291.5,"y":118.3,"w":237.6,"h":147.3,"a":0.0},"per":[[96,99033,2],[100,110028,3],[111,183237,3]],"rep":0,"minp":0,"boss":0},{"g":"toudaiki3_2_1","room":0,"eid":2900,"n":"Toudaiki","j":"灯台鬼","p":[[305.7,108.9],[319.2,130.5],[351.3,92.4],[359.4,118.8]],"ch":{"x":286.2,"y":118.3,"w":237.6,"h":147.3,"a":0.0},"per":[[96,99033,3],[100,110028,3],[111,183237,4]],"rep":0,"minp":0,"boss":0},{"g":"ubume3_2","room":3,"eid":4100,"n":"Ubume","j":"姑獲鳥","p":[[248.1,111.0],[232.2,124.2],[222.3,84.3]],"ch":{"x":290.7,"y":118.3,"w":261.4,"h":147.3,"a":0.0},"per":[[96,69633,2],[100,79325,3],[111,131563,3]],"rep":0,"minp":0,"boss":0},{"g":"ubume3_2_1","room":0,"eid":4100,"n":"Ubume","j":"姑獲鳥","p":[[294.9,91.2],[339.3,124.5],[329.4,100.2]],"ch":{"x":280.6,"y":118.3,"w":237.6,"h":147.3,"a":0.0},"per":[[96,69633,2],[100,79325,3],[111,131563,3]],"rep":0,"minp":0,"boss":0},{"g":"penaname3_2","room":3,"eid":1601,"n":"Penanggalan","j":"ペナンガラン","p":[[285.3,126.9],[334.5,113.4],[266.4,85.5]],"ch":{"x":280.6,"y":118.3,"w":237.6,"h":147.3,"a":0.0},"per":[[96,49198,2],[100,61670,3],[111,83803,3]],"rep":0,"minp":0,"boss":0},{"g":"seko3_2","room":3,"eid":510,"n":"Punk Kappa","j":"愚連の河童","p":[[254.7,104.7],[283.5,109.8],[301.5,131.4],[366.0,101.7]],"ch":{"x":280.6,"y":118.3,"w":237.6,"h":147.3,"a":0.0},"per":[[96,48365,3],[100,60706,3],[111,82701,4]],"rep":0,"minp":0,"boss":0},{"g":"seko3_3","room":3,"eid":510,"n":"Punk Kappa","j":"愚連の河童","p":[[453.3,183.9],[441.6,176.1],[427.8,166.5],[519.0,172.5],[507.0,180.0],[494.4,185.7]],"ch":{"x":460.3,"y":125.5,"w":190.1,"h":156.8,"a":0.0},"per":[[96,48365,4],[100,60706,5],[111,82701,6]],"rep":0,"minp":0,"boss":0},{"g":"penaname3_3","room":3,"eid":1601,"n":"Penanggalan","j":"ペナンガラン","p":[[531.0,97.5],[521.4,90.9],[513.0,80.4],[438.3,94.2],[450.3,92.1],[463.2,87.6]],"ch":{"x":460.3,"y":125.5,"w":190.1,"h":156.8,"a":0.0},"per":[[96,49198,4],[100,61670,5],[111,83803,6]],"rep":0,"minp":0,"boss":0},{"g":"toudaiki3_3","room":3,"eid":2900,"n":"Toudaiki","j":"灯台鬼","p":[[516.0,161.7],[490.5,173.1],[499.5,164.4],[437.7,101.1],[458.1,100.5],[474.0,87.3]],"ch":{"x":460.3,"y":125.5,"w":190.1,"h":156.8,"a":0.0},"per":[[96,99033,4],[100,110028,5],[111,183237,6]],"rep":0,"minp":0,"boss":0},{"g":"tutikorobi3_3","room":3,"eid":3900,"n":"Tsuchikorobi","j":"土転び","p":[[491.7,103.5],[507.9,120.3],[522.9,133.5],[461.4,175.5],[443.4,157.2],[429.9,146.7]],"ch":{"x":460.3,"y":125.5,"w":190.1,"h":156.8,"a":0.0},"per":[[96,53000,4],[100,56796,5],[111,90478,6]],"rep":0,"minp":0,"boss":0},{"g":"ubume3_3","room":3,"eid":4100,"n":"Ubume","j":"姑獲鳥","p":[[481.2,112.2],[440.1,140.1],[488.4,151.8],[445.2,115.8],[468.3,131.4],[414.6,153.6]],"ch":{"x":460.3,"y":125.5,"w":190.1,"h":156.8,"a":0.0},"per":[[96,69633,4],[100,79325,5],[111,131563,6]],"rep":0,"minp":0,"boss":0},{"g":"penaname3_4_1","room":0,"eid":1601,"n":"Penanggalan","j":"ペナンガラン","p":[[651.3,156.9],[677.4,162.9],[687.3,186.0],[647.4,237.9],[664.8,225.6],[682.2,219.9]],"ch":{"x":646.6,"y":204.9,"w":142.6,"h":142.6,"a":0.523599},"per":[[96,49198,4],[100,61670,5],[111,83803,6]],"rep":0,"minp":0,"boss":0},{"g":"penaname3_4_2","room":0,"eid":1601,"n":"Penanggalan","j":"ペナンガラン","p":[[658.5,150.9],[622.8,231.0],[626.1,202.5],[638.7,189.6],[668.1,181.8],[668.4,199.2],[639.9,164.4]],"ch":{"x":646.6,"y":204.9,"w":142.6,"h":142.6,"a":0.523599},"per":[[96,49198,4],[100,61670,5],[111,83803,7]],"rep":0,"minp":0,"boss":0},{"g":"tutikorobi3_4","room":3,"eid":3900,"n":"Tsuchikorobi","j":"土転び","p":[[661.8,192.3],[685.8,210.6],[634.5,243.3],[618.6,222.0],[635.1,173.4],[664.2,166.8]],"ch":{"x":646.6,"y":204.9,"w":142.6,"h":142.6,"a":0.523599},"per":[[96,53000,4],[100,56796,5],[111,90478,6]],"rep":0,"minp":0,"boss":0},{"g":"ubume3_4_1","room":0,"eid":4100,"n":"Ubume","j":"姑獲鳥","p":[[645.6,205.2],[612.9,196.5],[641.4,227.1],[665.7,213.3]],"ch":{"x":646.6,"y":204.9,"w":142.6,"h":142.6,"a":0.523599},"per":[[96,69633,3],[100,79325,3],[111,131563,4]],"rep":0,"minp":0,"boss":0},{"g":"ubume3_4_2","room":0,"eid":4100,"n":"Ubume","j":"姑獲鳥","p":[[649.5,173.1],[685.8,194.1],[620.1,178.8]],"ch":{"x":646.6,"y":204.9,"w":142.6,"h":142.6,"a":0.523599},"per":[[96,69633,2],[100,79325,3],[111,131563,3]],"rep":0,"minp":0,"boss":0}]},{"sid":12013,"label":"Boss room","jp":"蕨塚 深部","img":"img/12013.webp","w":1095,"h":969,"ent":[[594.3,786.4]],"exit":[[553.9,248.9]],"groups":[{"g":"boss","room":0,"eid":4400,"n":"Greater Tengu","j":"大天狗","p":[[563.7,402.9]],"ch":{"x":555.3,"y":502.1,"w":905.8,"h":779.4,"a":-0.05236},"per":[[96,5031186,1],[100,6366579,1],[111,15240416,1]],"rep":0,"minp":0,"boss":1},{"g":"torimaki_01","room":0,"eid":510,"n":"Punk Kappa","j":"愚連の河童","p":[[378.6,261.0],[491.1,258.3],[642.6,251.1],[717.3,291.0],[441.0,316.5],[639.3,308.4]],"ch":{"x":547.6,"y":491.5,"w":1011.2,"h":863.7,"a":-0.05236},"per":[[96,48365,4],[100,60706,5],[111,82701,6]],"rep":0,"minp":0,"boss":1},{"g":"torimaki_02","room":0,"eid":2900,"n":"Toudaiki","j":"灯台鬼","p":[[672.9,282.3],[664.8,376.2],[441.3,371.7],[428.7,255.3]],"ch":{"x":547.6,"y":485.1,"w":821.6,"h":821.6,"a":0.0},"per":[[96,99033,3],[100,110028,3],[111,183237,4]],"rep":0,"minp":0,"boss":1},{"g":"torimaki_03","room":0,"eid":2900,"n":"Toudaiki","j":"灯台鬼","p":[[602.1,320.1]],"ch":{"x":547.6,"y":485.1,"w":842.6,"h":821.6,"a":0.0},"per":[[96,99033,1],[100,110028,1],[111,183237,1]],"rep":0,"minp":0,"boss":1},{"g":"torimaki_04","room":0,"eid":510,"n":"Punk Kappa","j":"愚連の河童","p":[[512.1,311.4]],"ch":{"x":547.6,"y":485.1,"w":842.6,"h":884.8,"a":0.0},"per":[[96,48365,1],[100,60706,1],[111,82701,1]],"rep":0,"minp":0,"boss":1},{"g":"torimaki_05","room":0,"eid":1601,"n":"Penanggalan","j":"ペナンガラン","p":[[494.1,366.9]],"ch":{"x":547.6,"y":485.1,"w":842.6,"h":884.8,"a":0.0},"per":[[96,49198,1],[100,61670,1],[111,83803,1]],"rep":0,"minp":0,"boss":1},{"g":"torimaki_06","room":0,"eid":1601,"n":"Penanggalan","j":"ペナンガラン","p":[[710.4,342.6]],"ch":{"x":547.6,"y":485.1,"w":842.6,"h":884.8,"a":0.0},"per":[[96,49198,1],[100,61670,1],[111,83803,1]],"rep":0,"minp":0,"boss":1}]}],"built":"2026-12-21 20:29"};
+const COLORS = ["#ffd166","#4cc9f0","#f78c6b","#9b5de5","#06d6a0","#f15bb5","#a3e635","#ff8fab","#90e0ef","#ffb703"];
+const $ = s => document.querySelector(s);
+const esc = s => String(s).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const fmt = n => n == null ? "?" : n >= 1e9 ? (n/1e9).toFixed(2).replace(/\.?0+$/,"") + "B" : n >= 1e6 ? (n/1e6).toFixed(2).replace(/\.?0+$/,"") + "M" : n >= 1e4 ? Math.round(n/1e3) + "k" : n.toLocaleString("en-US");
+const S = {f: 0, l: DATA.levels.length - 1, ch: true, draw: false};
+const rkey = () => `dmap-route-${DATA.id}-${DATA.floors[S.f].sid}`;
+const loadRoute = () => { try { return JSON.parse(localStorage.getItem(rkey())) || []; } catch { return []; } };
+const saveRoute = r => localStorage.setItem(rkey(), JSON.stringify(r));
+let route = [];
+const roomColor = r => r ? COLORS[(r - 1) % COLORS.length] : "#c9c2ba";   // unnumbered (reinforcements, extras): grey
+
+$("#title").textContent = DATA.n;
+document.title = `${DATA.n} map · OnigiriDex`;
+$("#back").href = `../#/dungeon/${DATA.id}`; $("#back").textContent = `← ${DATA.n} on OnigiriDex`;
+$("#sub").textContent = `${DATA.j} · spawn counts for ${DATA.fp > 0 ? `the fixed party of ${DATA.fp}` : "a party of 5"} · data ${DATA.built}`;
+
+function segs(){
+  $("#floors").innerHTML = DATA.floors.map((f, i) => `<button data-f="${i}" class="${i == S.f ? "on" : ""}">${esc(f.label)}</button>`).join("");
+  $("#levels").innerHTML = DATA.levels.map((l, i) => `<button data-l="${i}" class="${i == S.l ? "on" : ""}">${l.lv > 0 ? "Lv " + l.lv : "Lv —"}</button>`).join("");
+}
+function rooms(F){
+  const by = new Map();
+  for (const g of F.groups){ if (!by.has(g.room)) by.set(g.room, []); by.get(g.room).push(g); }
+  // numbered rooms first; unnumbered groups (reinforcements, extras) last unless they hold the boss
+  const rk = ([r, gs]) => r || (gs.some(g => g.boss) ? -1 : 1e9);
+  return [...by.entries()].sort((a, b) => rk(a) - rk(b));
+}
+const roomName = (r, gs) => r ? "Room " + r : gs.some(g => g.boss) ? "Boss room" : gs.every(g => /zouen/i.test(g.g)) ? "Reinforcements" : "Other spawns";
+// same monster, same stats, same rules -> one row (a room often splits one pack over many groups)
+function packRows(gs){
+  const out = [];
+  for (const g of gs){
+    const [lv, hp, n] = g.per[S.l], key = [g.eid, lv, hp, g.rep, g.minp, g.boss].join("|");
+    const row = out.find(x => x.key == key);
+    if (row){ row.n += n; row.spots += g.p.length; row.gs.push(g); row.k++; }
+    else out.push({key, g, lv, hp, n, spots: g.p.length, gs: [g], k: 1});
+  }
+  return out;
+}
+function render(){
+  segs();
+  const F = DATA.floors[S.f], svg = $("#map");
+  svg.setAttribute("viewBox", `0 0 ${F.w} ${F.h}`);
+  svg.setAttribute("width", F.w); svg.classList.toggle("draw", S.draw);
+  let h = `<image href="${F.img}" width="${F.w}" height="${F.h}"/>`;
+  if (S.ch) for (const g of F.groups){
+    const c = g.ch; if (!c) continue; const col = roomColor(g.room);
+    h += c.r ? `<circle class="ch" data-room="${g.room}" cx="${c.x}" cy="${c.y}" r="${c.r}" fill="${col}" stroke="${col}"/>`
+             : `<rect class="ch" data-room="${g.room}" x="${c.x - c.w/2}" y="${c.y - c.h/2}" width="${c.w}" height="${c.h}" fill="${col}" stroke="${col}" transform="rotate(${(-c.a*180/Math.PI).toFixed(1)} ${c.x} ${c.y})"/>`;
+  }
+  F.groups.forEach((g, gi) => g.p.forEach(p => { h += `<circle class="dot" data-g="${gi}" data-room="${g.room}" cx="${p[0]}" cy="${p[1]}" r="${g.boss ? 10 : 7}" fill="${roomColor(g.room)}"/>`; }));
+  // room labels at the centre of each room's spots
+  for (const [r, gs] of rooms(F)){
+    if (!r) continue;
+    const ps = gs.flatMap(g => g.p), cx = ps.reduce((a, p) => a + p[0], 0) / ps.length, cy = Math.min(...ps.map(p => p[1])) - 16;
+    h += `<text class="rl" data-room="${r}" x="${cx}" y="${cy}" text-anchor="middle">R${r}</text>`;
+  }
+  for (const p of F.ent) h += `<g transform="translate(${p[0]} ${p[1]})"><circle r="13" fill="#06d6a0" stroke="#fff" stroke-width="2"/><text y="5" text-anchor="middle" font-size="14" font-weight="800" fill="#062">S</text></g>`;
+  for (const p of F.exit) h += `<g transform="translate(${p[0]} ${p[1]})"><rect x="-13" y="-13" width="26" height="26" rx="5" fill="#e3b55b" stroke="#fff" stroke-width="2"/><text y="5" text-anchor="middle" font-size="13" font-weight="800" fill="#321">EX</text></g>`;
+  if (route.length){
+    h += `<polyline points="${route.map(p => p.x + "," + p.y).join(" ")}" fill="none" stroke="#ff4d4d" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/>`;
+    route.forEach((p, i) => { h += `<g transform="translate(${p.x} ${p.y})"><circle r="11" fill="#ff4d4d" stroke="#fff" stroke-width="2"/><text y="4.5" text-anchor="middle" font-size="12" font-weight="800" fill="#fff">${i + 1}</text></g>`; });
+  }
+  svg.innerHTML = h;
+  // side list
+  $("#rooms").innerHTML = rooms(F).map(([r, gs]) => `<div class="room" data-room="${r}"><div class="rh"><span class="sw" style="background:${roomColor(r)}"></span>${roomName(r, gs)}<span class="mute" style="font-weight:500">· ${(t => t + " monster" + (t == 1 ? "" : "s"))(gs.reduce((a, g) => a + g.per[S.l][2], 0))}</span></div>
+    ${packRows(gs).map(({g, gs: grp, lv, hp, n, spots, k}) => `<div class="grp" data-g="${grp.map(x => F.groups.indexOf(x)).join(" ")}"><span class="nm">${esc(g.n)}${g.boss ? ' <span class="proto">boss</span>' : ""}</span><span class="ct">${n}${n < spots ? `<span class="mute"> of ${spots} spots</span>` : ""}</span><span class="sub">Lv ${lv ?? "?"} · HP ${fmt(hp)}${k > 1 ? ` · ${k} groups` : ""}${g.minp ? ` · only with ${g.minp}+ players` : ""}${g.rep ? " · respawns" : ""}</span></div>`).join("")}</div>`).join("");
+  $("#route").innerHTML = route.map((p, i) => `<li><b>${i + 1}</b><input data-i="${i}" value="${esc(p.t || "")}" placeholder="skill / note"></li>`).join("");
+  $("#rhint").style.display = route.length ? "none" : "";
+  $("#draw").classList.toggle("on", S.draw); $("#draw").textContent = S.draw ? "✎ Drawing… (click map)" : "✎ Draw route";
+}
+function focus(sel, on){
+  document.querySelectorAll(".dot,.ch,.rl").forEach(el => el.classList.toggle("dim", on && !el.matches(sel)));
+  document.querySelectorAll(".dot").forEach(el => el.classList.toggle("hi", on && el.matches(sel) && sel.startsWith(".dot[data-g")));
+}
+document.addEventListener("click", e => {
+  const b = e.target.closest("button"); if (!b) return;
+  if (b.dataset.f != null){ S.f = +b.dataset.f; route = loadRoute(); render(); }
+  else if (b.dataset.l != null){ S.l = +b.dataset.l; render(); }
+  else if (b.id == "draw"){ S.draw = !S.draw; render(); }
+  else if (b.id == "undo"){ route.pop(); saveRoute(route); render(); }
+  else if (b.id == "clear"){ if (!route.length || confirm("Clear this route?")){ route = []; saveRoute(route); render(); } }
+  else if (b.id == "copy"){
+    const t = `${DATA.n} — ${DATA.floors[S.f].label} route\n` + route.map((p, i) => `${i + 1}. ${p.t || "-"}`).join("\n");
+    navigator.clipboard.writeText(t).then(() => { b.textContent = "Copied"; setTimeout(() => b.textContent = "Copy as text", 1200); });
+  }
+});
+$("#showch").addEventListener("change", e => { S.ch = e.target.checked; render(); });
+$("#map").addEventListener("click", e => {
+  if (!S.draw) return;
+  const svg = $("#map"), pt = svg.createSVGPoint(); pt.x = e.clientX; pt.y = e.clientY;
+  const p = pt.matrixTransform(svg.getScreenCTM().inverse());
+  route.push({x: Math.round(p.x), y: Math.round(p.y), t: ""}); saveRoute(route); render();
+  const inp = document.querySelector(`#route input[data-i="${route.length - 1}"]`); if (inp) inp.focus({preventScroll: true});
+});
+$("#route").addEventListener("input", e => { const i = +e.target.dataset.i; if (route[i]){ route[i].t = e.target.value; saveRoute(route); } });
+// hover: tooltip on dots, highlight from the list
+const tip = $("#tip");
+$("#map").addEventListener("mousemove", e => {
+  const d = e.target.closest(".dot");
+  if (!d){ tip.style.display = "none"; return; }
+  const g = DATA.floors[S.f].groups[+d.dataset.g], [lv, hp, n] = g.per[S.l];
+  tip.innerHTML = `<b>${esc(g.n)}</b><br><span class="mute">Room ${g.room || "?"} · Lv ${lv ?? "?"} · HP ${fmt(hp)}</span><br>${n} spawn${n > 1 ? "s" : ""} · ${g.p.length} spot${g.p.length > 1 ? "s" : ""} in this group`;
+  tip.style.display = "block"; tip.style.left = Math.min(e.clientX + 14, innerWidth - 270) + "px"; tip.style.top = e.clientY + 14 + "px";
+});
+$("#map").addEventListener("mouseleave", () => tip.style.display = "none");
+$("#rooms").addEventListener("mouseover", e => {
+  const g = e.target.closest(".grp"), r = e.target.closest(".room");
+  if (g) focus(g.dataset.g.split(" ").map(i => `.dot[data-g="${i}"]`).join(","), true);
+  else if (r) focus(`[data-room="${r.dataset.room}"]`, true);
+});
+$("#rooms").addEventListener("mouseleave", () => focus("", false));
+route = loadRoute(); render();
+</script>
+</body>
+</html>

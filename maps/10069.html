@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dungeon map · OnigiriDex</title>
+<style>
+:root{--bg:#17110f;--panel:#221a17;--line:#3a2d27;--ink:#efe6dc;--mute:#a8988a;--acc:#e3b55b;--teal:#2f8f8a;--red:#ff4d4d}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif}
+header{padding:18px 22px 10px;border-bottom:1px solid var(--line)}
+h1{margin:0;font:600 22px/1.2 Georgia,serif;letter-spacing:.2px}
+.jp{color:var(--mute);font-size:13px}
+.proto{display:inline-block;margin-left:8px;padding:1px 8px;border-radius:99px;background:#3b2a12;color:var(--acc);font:600 11px/18px system-ui;vertical-align:middle;letter-spacing:.4px;text-transform:uppercase}
+.bar{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;padding:12px 22px;border-bottom:1px solid var(--line);position:sticky;top:0;background:var(--bg);z-index:5}
+.seg{display:inline-flex;flex-wrap:wrap;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.back{display:inline-block;margin-bottom:6px;color:var(--acc);text-decoration:none;font-size:13px;font-weight:600}
+.back:hover{text-decoration:underline}
+.seg button{background:none;border:0;color:var(--mute);padding:6px 12px;font:600 13px system-ui;cursor:pointer}
+.seg button+button{border-left:1px solid var(--line)}
+.seg button.on{background:var(--teal);color:#fff}
+.lab{color:var(--mute);font-size:12px;margin-right:6px;text-transform:uppercase;letter-spacing:.5px}
+label.chk{display:inline-flex;gap:6px;align-items:center;color:var(--mute);cursor:pointer;font-size:13px}
+.btn{background:var(--panel);border:1px solid var(--line);color:var(--ink);border-radius:8px;padding:6px 12px;font:600 13px system-ui;cursor:pointer}
+.btn:hover{border-color:var(--acc)}
+.btn.on{background:var(--red);border-color:var(--red);color:#fff}
+main{display:grid;grid-template-columns:minmax(0,1fr) 360px;gap:18px;padding:16px 22px 30px;align-items:start}
+.mapbox{background:#0e0a09;border:1px solid var(--line);border-radius:12px;padding:10px;display:flex;justify-content:center;position:sticky;top:64px}
+svg{display:block;max-width:100%;max-height:calc(100vh - 150px);height:auto;touch-action:manipulation}
+svg.draw{cursor:crosshair}
+.dot{stroke:#fff;stroke-width:2;transition:r .12s}
+.dot.dim,.ch.dim,.rl.dim{opacity:.18}
+.dot.hi{r:11}
+.ch{fill-opacity:.07;stroke-dasharray:6 5;stroke-width:2}
+.rl{font:700 16px system-ui;paint-order:stroke;stroke:#000;stroke-width:4px;fill:#fff}
+.side{display:flex;flex-direction:column;gap:14px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px 14px}
+.card h2{margin:0 0 8px;font:600 15px Georgia,serif}
+.room{margin-top:10px}
+.room:first-child{margin-top:0}
+.rh{display:flex;align-items:center;gap:8px;font-weight:700;font-size:13px;cursor:default}
+.sw{width:12px;height:12px;border-radius:50%;border:2px solid #fff;flex:none}
+.grp{display:grid;grid-template-columns:1fr auto;gap:2px 10px;padding:5px 0 5px 20px;border-top:1px dashed #33271f;cursor:default}
+.grp:hover,.room.hov .rh{color:var(--acc)}
+.grp .nm{font-weight:600}
+.grp .ct{text-align:right;font-variant-numeric:tabular-nums}
+.grp .sub{grid-column:1/-1;color:var(--mute);font-size:12px}
+.mute{color:var(--mute)}
+.note{color:var(--mute);font-size:12px;margin-top:8px}
+ol.route{margin:8px 0 0;padding-left:0;list-style:none;counter-reset:s}
+ol.route li{display:flex;gap:8px;align-items:center;margin:5px 0}
+ol.route li b{width:22px;height:22px;border-radius:50%;background:var(--red);color:#fff;display:grid;place-items:center;font-size:12px;flex:none}
+ol.route input{flex:1;min-width:0;background:#150f0d;border:1px solid var(--line);color:var(--ink);border-radius:6px;padding:5px 8px;font:13px system-ui}
+.rbtns{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+#tip{position:fixed;pointer-events:none;background:#0b0807ee;border:1px solid var(--acc);border-radius:8px;padding:7px 10px;font-size:13px;z-index:20;display:none;max-width:260px}
+.legend{display:flex;gap:14px;flex-wrap:wrap;color:var(--mute);font-size:12px;margin-top:6px}
+.legend i{display:inline-block;width:10px;height:10px;margin-right:5px;vertical-align:-1px}
+@media (max-width:860px){main{grid-template-columns:1fr;padding:12px}.mapbox{position:static}.bar{padding:10px 12px;position:static}header{padding:14px 12px 8px}svg{max-height:none}}
+</style>
+</head>
+<body>
+<header>
+  <a class="back" id="back" href="../">← OnigiriDex</a>
+  <h1 id="title"></h1>
+  <div class="jp" id="sub"></div>
+</header>
+<div class="bar">
+  <span><span class="lab">Floor</span><span class="seg" id="floors"></span></span>
+  <span><span class="lab">Level</span><span class="seg" id="levels"></span></span>
+  <label class="chk"><input type="checkbox" id="showch" checked> Aggro areas</label>
+  <button class="btn" id="draw">✎ Draw route</button>
+</div>
+<main>
+  <div class="mapbox"><svg id="map" xmlns="http://www.w3.org/2000/svg"></svg></div>
+  <div class="side">
+    <div class="card" id="routecard">
+      <h2>Route</h2>
+      <div class="mute" id="rhint">Turn on <b>Draw route</b> and click the map to drop numbered points. Write the skill for each leg (e.g. "crushing 1").</div>
+      <ol class="route" id="route"></ol>
+      <div class="rbtns"><button class="btn" id="undo">Undo</button><button class="btn" id="clear">Clear</button><button class="btn" id="copy">Copy as text</button></div>
+    </div>
+    <div class="card"><h2>Spawns by room</h2><div id="rooms"></div>
+      <div class="note">Dots are the spawn spots written in the floor file. When a group spawns fewer monsters than it has spots, we don't know yet which spots the game picks.</div>
+    </div>
+  </div>
+</main>
+<div id="tip"></div>
+<script>
+"use strict";
+const DATA = {"id":10069,"n":"Watermelon Grounds","j":"スイカ割り会場","fp":5,"levels":[{"i":0,"lv":10},{"i":1,"lv":50},{"i":2,"lv":100}],"floors":[{"sid":60350,"label":"Floor 1","jp":"スイカ割り大会会場","img":"img/60350.webp","w":1689,"h":1164,"ent":[[1032.4,1058.1]],"exit":[[1031.6,929.7]],"groups":[{"g":"S1","room":0,"eid":5120,"n":"Watermelon","j":"スイカ","p":[[930.0,916.5],[916.2,924.6],[915.3,913.2],[925.5,903.6],[938.7,906.3],[942.6,917.7],[931.2,926.7],[919.8,936.0],[906.9,934.2],[903.9,921.6],[906.0,907.2],[915.6,898.2],[929.7,895.5],[944.1,898.5],[952.5,910.5],[949.2,925.5],[937.8,933.0],[927.0,942.9],[912.3,944.4],[899.1,939.6],[896.1,927.9],[895.5,911.1],[900.0,900.3],[910.2,889.5],[924.3,888.0],[937.2,888.9],[942.6,816.3],[951.9,816.0],[956.1,807.3],[943.8,803.7],[934.2,801.6],[936.0,790.8],[945.9,791.7],[954.3,792.3],[964.2,802.5],[963.9,816.3],[955.8,826.8],[946.8,824.4],[933.9,818.7],[923.1,801.6],[920.7,783.0],[933.3,774.6],[947.7,779.7],[959.1,783.3],[969.3,792.6],[970.8,807.9],[969.3,822.6],[978.0,816.3],[979.5,803.4],[978.9,789.0],[969.6,776.7],[953.1,772.2],[789.0,858.0],[788.1,868.2],[796.2,868.2],[797.7,858.9],[805.8,870.0],[806.4,859.8],[816.0,870.9],[816.9,862.8],[826.2,873.0],[827.7,864.3],[836.1,875.4],[836.4,867.6],[844.2,877.5],[845.7,869.7],[775.5,868.2],[775.8,859.2],[726.3,863.4],[718.2,863.7],[600.9,875.7],[601.2,867.3],[671.7,863.7],[661.2,864.6],[609.3,801.9],[608.1,792.6],[567.3,741.0],[556.2,743.1],[496.2,702.3],[495.3,693.9]],"ch":{"x":925.3,"y":919.1,"w":1203.8,"h":1013.8,"a":0.0},"per":[[30,1,80],[70,1,80],[125,1,80]],"rep":0,"minp":0,"boss":1},{"g":"M1","room":0,"eid":5130,"n":"Watermelon","j":"スイカ","p":[[868.2,820.8]],"ch":{"x":906.7,"y":858.5,"w":760.3,"h":609.8,"a":0.0},"per":[[30,5000,1],[70,60000,1],[125,120000,1]],"rep":0,"minp":0,"boss":1},{"g":"M2","room":0,"eid":5130,"n":"Watermelon","j":"スイカ","p":[[519.6,467.4],[520.2,359.4],[424.5,350.4],[435.0,470.4],[435.0,470.4]],"ch":{"x":449.6,"y":393.9,"w":594.0,"h":601.9,"a":0.0},"per":[[30,5000,3],[70,60000,4],[125,120000,5]],"rep":0,"minp":0,"boss":1},{"g":"S2","room":0,"eid":5120,"n":"Watermelon","j":"スイカ","p":[[472.8,506.7],[483.9,505.5],[463.5,517.5],[479.7,516.0],[494.1,514.8],[473.4,528.9],[487.5,527.1],[575.4,387.3],[590.1,384.9],[568.5,399.9],[583.8,396.9],[602.7,394.8],[579.3,408.9],[596.4,405.9],[456.0,292.8],[470.1,291.3],[464.7,303.0],[483.9,300.6],[474.3,316.5],[371.1,401.4],[382.8,400.5],[361.5,414.3],[375.6,412.2],[391.2,411.6],[371.7,426.3],[388.5,426.0],[510.9,513.0],[524.1,507.0],[534.9,498.9],[545.4,489.3],[552.6,477.6],[562.8,462.9],[574.2,446.1],[580.8,426.9],[579.6,371.4],[571.5,358.2],[561.6,344.1],[549.3,329.1],[532.5,317.7],[515.7,308.4],[501.3,308.4],[458.1,316.2],[452.7,309.0],[433.5,299.1],[418.8,306.0],[404.1,319.2],[391.5,338.7],[382.2,352.8],[378.0,372.3],[376.5,386.4],[380.1,442.5],[384.3,458.4],[391.2,472.2],[402.9,485.7],[416.1,496.5],[426.0,504.6],[443.7,511.5]],"ch":{"x":449.6,"y":393.9,"w":562.3,"h":546.5,"a":0.0},"per":[[30,1,57],[70,1,57],[125,1,57]],"rep":0,"minp":0,"boss":1},{"g":"L2","room":0,"eid":5140,"n":"Watermelon","j":"スイカ","p":[[476.7,409.8]],"ch":{"x":453.7,"y":412.8,"w":372.2,"h":340.6,"a":0.0},"per":[[30,20000,1],[70,150000,1],[125,300000,1]],"rep":0,"minp":0,"boss":1},{"g":"S3","room":0,"eid":5120,"n":"Watermelon","j":"スイカ","p":[[1009.2,281.4],[1011.6,295.2],[1029.3,301.5],[1021.5,312.9],[1010.4,331.2],[1021.5,346.8],[1034.1,330.0],[1048.8,315.0],[1044.3,291.6],[1028.4,278.7],[1014.3,261.6],[1050.9,338.1],[1042.2,351.9],[1034.4,367.5],[1010.7,375.3],[1002.3,357.3],[939.3,363.9],[937.8,344.7],[919.8,349.2],[904.5,334.2],[925.5,325.2],[941.1,310.5],[912.6,311.1],[926.1,299.4],[938.1,287.7],[895.5,315.3],[903.3,291.6],[919.5,280.5],[931.2,266.1]],"ch":{"x":966.1,"y":316.1,"w":475.2,"h":427.7,"a":0.0},"per":[[30,1,16],[70,1,21],[125,1,29]],"rep":0,"minp":0,"boss":1},{"g":"M3","room":0,"eid":5130,"n":"Watermelon","j":"スイカ","p":[[889.5,239.7],[876.6,258.9],[888.9,365.7],[909.0,377.7],[1055.7,406.5],[1068.0,388.5],[1060.2,258.0],[1044.0,243.0]],"ch":{"x":966.1,"y":316.1,"w":475.2,"h":427.7,"a":0.0},"per":[[30,5000,5],[70,60000,6],[125,120000,8]],"rep":0,"minp":0,"boss":1},{"g":"L3","room":0,"eid":5140,"n":"Watermelon","j":"スイカ","p":[[962.4,258.0],[971.7,371.4],[970.2,315.3]],"ch":{"x":966.1,"y":316.1,"w":895.0,"h":855.4,"a":0.0},"per":[[30,20000,2],[70,150000,3],[125,300000,3]],"rep":0,"minp":0,"boss":1},{"g":"S4","room":0,"eid":5120,"n":"Watermelon","j":"スイカ","p":[[1020.9,723.9],[1038.3,735.9],[1061.1,733.8],[1073.1,742.8],[1082.7,728.7],[1099.5,730.8],[1105.2,708.0],[1121.1,688.2],[1126.2,710.7],[1119.0,723.9],[1108.5,744.9],[1087.8,756.9],[1072.8,759.9],[1050.3,758.7],[1022.7,751.5],[1005.9,734.7],[1000.2,711.3],[1011.3,691.8],[993.0,689.1],[1004.4,669.3],[1026.0,667.8],[1020.9,650.7],[1047.0,656.1],[1074.6,655.8],[1060.8,636.9],[1098.0,657.3],[1088.7,640.5],[1117.8,671.4],[1176.3,852.6],[1176.3,870.0],[1176.3,888.9],[1179.9,909.9],[1194.0,924.9],[1206.9,930.9],[1225.2,929.7],[1239.9,916.2],[1242.3,897.3],[1243.5,882.3],[1242.0,861.6],[1239.0,840.6],[1228.5,822.6],[1212.6,814.8],[1193.1,816.0],[1179.3,830.4],[1157.1,843.9],[1157.7,864.3],[1158.9,886.2],[1162.2,907.8],[1170.6,927.0],[1185.6,943.2],[1203.9,946.2],[1223.4,947.7],[1241.4,937.8],[1256.1,920.4],[1259.7,900.9],[1260.6,875.7],[1257.0,851.4],[1249.8,827.1],[1236.6,806.7],[1219.2,798.0],[1199.1,798.0],[1181.7,801.6]],"ch":{"x":1174.2,"y":868.5,"w":823.7,"h":697.0,"a":0.0},"per":[[30,1,62],[70,1,62],[125,1,62]],"rep":0,"minp":0,"boss":1},{"g":"L4","room":0,"eid":5140,"n":"Watermelon","j":"スイカ","p":[[1093.8,682.8],[1052.4,693.0],[1215.3,843.0],[1215.3,894.3],[1111.8,817.2]],"ch":{"x":1174.2,"y":868.5,"w":847.4,"h":697.0,"a":0.0},"per":[[30,20000,3],[70,150000,4],[125,300000,5]],"rep":0,"minp":0,"boss":1},{"g":"key_1","room":0,"eid":5150,"n":"Watermelon","j":"スイカ","p":[[1036.8,918.9]],"ch":{"x":1039.4,"y":976.2,"w":158.4,"h":158.4,"a":0.0},"per":[[30,1,1],[70,1,1],[125,1,1]],"rep":0,"minp":0,"boss":1},{"g":"key_2","room":0,"eid":5150,"n":"Watermelon","j":"スイカ","p":[[484.5,544.2]],"ch":{"x":746.0,"y":611.8,"w":1782.0,"h":1615.7,"a":0.0},"per":[[30,1,1],[70,1,1],[125,1,1]],"rep":0,"minp":0,"boss":1},{"g":"key_3","room":0,"eid":5150,"n":"Watermelon","j":"スイカ","p":[[855.6,307.8]],"ch":{"x":746.0,"y":611.8,"w":1782.0,"h":1615.7,"a":0.0},"per":[[30,1,1],[70,1,1],[125,1,1]],"rep":0,"minp":0,"boss":1},{"g":"key_4","room":0,"eid":5150,"n":"Watermelon","j":"スイカ","p":[[1029.9,770.4]],"ch":{"x":746.0,"y":611.8,"w":1782.0,"h":1615.7,"a":0.0},"per":[[30,1,1],[70,1,1],[125,1,1]],"rep":0,"minp":0,"boss":1},{"g":"rare_1","room":0,"eid":5160,"n":"Watermelon","j":"スイカ","p":[[1035.3,839.1]],"ch":{"x":746.0,"y":611.8,"w":1782.0,"h":1615.7,"a":0.0},"per":[[30,1,1],[70,1,1],[125,1,1]],"rep":0,"minp":0,"boss":1},{"g":"rare_2","room":0,"eid":5160,"n":"Watermelon","j":"スイカ","p":[[341.1,686.1]],"ch":{"x":746.0,"y":611.8,"w":1782.0,"h":1615.7,"a":3.141593},"per":[[30,1,1],[70,1,1],[125,1,1]],"rep":0,"minp":0,"boss":1},{"g":"rare_4","room":0,"eid":5160,"n":"Watermelon","j":"スイカ","p":[[1437.0,546.9]],"ch":{"x":746.0,"y":611.8,"w":1782.0,"h":1615.7,"a":0.0},"per":[[30,1,1],[70,1,1],[125,1,1]],"rep":0,"minp":0,"boss":1},{"g":"omakeS1","room":0,"eid":5120,"n":"Watermelon","j":"スイカ","p":[[432.6,716.1],[431.4,680.7],[528.0,714.0],[590.7,713.7],[558.6,715.2],[639.3,713.7],[671.7,713.4],[429.6,650.1],[392.4,647.7],[361.5,648.6],[334.8,649.2],[391.8,717.6],[390.3,685.2],[495.9,772.5],[522.3,771.9],[558.0,771.3],[582.9,771.6],[582.3,835.2],[581.7,803.1],[759.3,276.3],[762.6,346.2],[690.6,277.2],[686.4,348.3],[461.1,715.2],[1023.0,850.8],[1002.3,864.3],[1002.3,852.6],[1002.6,842.1],[993.6,857.7],[993.9,848.1],[993.0,869.4],[983.7,863.7],[985.8,855.0],[985.2,876.0],[999.9,877.8],[974.7,869.1],[976.2,859.8],[990.9,840.3],[507.9,896.1],[507.3,899.4],[499.5,896.7],[502.2,893.1],[508.2,892.8],[514.5,894.6],[512.7,897.6],[513.3,901.8],[517.2,900.3],[520.2,897.3],[519.0,893.1],[512.1,889.5],[507.3,888.0],[516.0,888.9],[501.0,900.6],[507.0,902.7],[511.8,885.9],[499.8,904.2],[505.5,905.7],[512.1,905.1],[517.8,903.6]],"ch":{"x":746.0,"y":611.8,"w":1782.0,"h":1615.7,"a":0.0},"per":[[30,1,59],[70,1,59],[125,1,59]],"rep":0,"minp":0,"boss":1},{"g":"omakeM1","room":0,"eid":5130,"n":"Watermelon","j":"スイカ","p":[[444.0,793.2]],"ch":{"x":746.0,"y":611.8,"w":1782.0,"h":1615.7,"a":0.0},"per":[[30,5000,1],[70,60000,1],[125,120000,1]],"rep":0,"minp":0,"boss":1},{"g":"omakeS2","room":0,"eid":5120,"n":"Watermelon","j":"スイカ","p":[[535.8,214.2],[687.0,436.2],[684.0,496.8],[765.9,495.0],[762.6,438.3],[451.5,523.8],[434.4,518.4],[414.3,507.0],[404.1,495.6],[391.5,483.9],[381.3,469.8],[373.2,452.7],[371.4,439.2],[367.5,390.6],[369.3,378.9],[375.0,360.0],[383.4,341.4],[393.6,324.0],[408.3,306.9],[424.5,292.8],[443.4,285.9],[493.8,298.8],[510.0,298.8],[528.3,305.4],[546.9,314.1],[564.0,331.2],[575.7,345.6],[589.5,362.1],[592.8,372.3],[589.8,416.4],[586.2,437.7],[569.4,451.8],[563.7,477.6],[554.7,491.7],[543.6,501.3],[531.6,510.6],[518.4,516.9],[501.3,522.6],[1092.0,674.1]],"ch":{"x":746.0,"y":611.8,"w":1782.0,"h":1615.7,"a":0.0},"per":[[30,1,22],[70,1,28],[125,1,39]],"rep":0,"minp":0,"boss":1},{"g":"omakeS3","room":0,"eid":5120,"n":"Watermelon","j":"スイカ","p":[[903.6,262.8],[910.2,246.9],[914.1,226.5],[901.2,214.8],[881.7,218.7],[865.2,235.8],[855.9,254.1],[858.3,273.0],[877.8,282.9],[893.1,274.5],[1045.5,385.8],[1032.0,399.6],[1034.7,418.2],[1050.9,428.7],[1072.5,422.4],[1088.1,402.6],[1087.2,376.8],[1063.5,369.6],[1024.2,231.9],[1026.6,250.8],[1039.8,265.5],[1054.5,279.0],[1045.8,222.9],[1062.0,239.1],[1076.4,260.4],[1071.3,280.5],[912.6,352.5],[897.9,344.1],[882.0,341.7],[869.4,351.6],[867.9,368.1],[878.7,383.7],[894.9,393.6],[910.5,399.3],[928.5,392.7],[933.9,373.8],[923.4,362.1],[1014.6,477.9],[997.2,479.1],[1015.2,494.4],[997.8,495.6],[1016.7,516.0],[997.5,516.3],[1017.6,540.6],[999.6,541.5],[1015.5,564.0],[998.1,566.7],[1018.8,586.5],[1000.5,589.2],[1017.3,610.5],[1001.4,613.2]],"ch":{"x":746.0,"y":611.8,"w":1782.0,"h":1615.7,"a":0.0},"per":[[30,1,51],[70,1,51],[125,1,51]],"rep":0,"minp":0,"boss":1},{"g":"omakeS4","room":0,"eid":5120,"n":"Watermelon","j":"スイカ","p":[[1210.8,765.9],[1192.5,768.6],[1197.3,754.5],[1183.8,756.6],[1163.7,751.5],[1184.1,742.8],[1164.0,735.6],[1215.6,747.6],[1201.2,739.8],[1179.6,725.7],[1253.1,965.7],[1263.6,971.7],[1269.9,984.9],[1249.8,989.7],[1235.4,980.7],[1236.9,967.8],[1246.2,952.2],[1265.1,955.5],[1276.5,964.5]],"ch":{"x":746.0,"y":611.8,"w":1782.0,"h":1615.7,"a":0.0},"per":[[30,1,11],[70,1,14],[125,1,19]],"rep":0,"minp":0,"boss":1},{"g":"omakeM3","room":0,"eid":5130,"n":"Watermelon","j":"スイカ","p":[[1149.9,150.6],[1176.0,151.5],[1192.8,170.1],[1182.0,192.6],[1167.3,171.3],[1143.3,171.3],[1158.0,194.4]],"ch":{"x":746.0,"y":611.8,"w":1782.0,"h":1615.7,"a":0.0},"per":[[30,5000,4],[70,60000,5],[125,120000,7]],"rep":0,"minp":0,"boss":1},{"g":"omakeM4","room":0,"eid":5130,"n":"Watermelon","j":"スイカ","p":[[1108.5,1015.2],[1052.7,1063.8],[996.3,1065.6],[902.1,1051.5],[1035.6,976.8],[964.5,990.9],[913.2,995.4],[1190.1,1008.6],[1130.4,979.5]],"ch":{"x":746.0,"y":611.8,"w":1782.0,"h":1615.7,"a":0.0},"per":[[30,5000,5],[70,60000,7],[125,120000,9]],"rep":0,"minp":0,"boss":1},{"g":"rare_5","room":0,"eid":5160,"n":"Watermelon","j":"スイカ","p":[[1158.3,1064.4]],"ch":{"x":984.5,"y":893.9,"w":831.6,"h":728.6,"a":0.0},"per":[[30,1,1],[70,1,1],[125,1,1]],"rep":0,"minp":0,"boss":1},{"g":"omakeM2","room":0,"eid":5130,"n":"Watermelon","j":"スイカ","p":[[728.7,310.2],[555.6,666.9],[613.2,686.4],[540.9,408.6],[470.4,337.5],[412.8,409.8],[476.4,475.2]],"ch":{"x":499.9,"y":427.3,"w":673.2,"h":601.9,"a":0.0},"per":[[30,5000,4],[70,60000,5],[125,120000,7]],"rep":0,"minp":0,"boss":1},{"g":"rare_3","room":0,"eid":5160,"n":"Watermelon","j":"スイカ","p":[[1232.4,90.3]],"ch":{"x":1115.0,"y":153.1,"w":792.0,"h":871.2,"a":0.0},"per":[[30,1,1],[70,1,1],[125,1,1]],"rep":0,"minp":0,"boss":1},{"g":"M4","room":0,"eid":5130,"n":"Watermelon","j":"スイカ","p":[[1188.9,623.1],[1225.8,641.4],[1305.6,718.2],[1323.9,753.6]],"ch":{"x":1052.2,"y":857.5,"w":752.4,"h":625.7,"a":0.0},"per":[[30,5000,3],[70,60000,3],[125,120000,4]],"rep":0,"minp":0,"boss":1},{"g":"explode_1_1","room":1,"eid":5170,"n":"Watermelon","j":"スイカ","p":[[1009.2,894.6],[954.9,848.7],[970.2,904.5],[891.9,903.9],[709.8,824.7],[927.0,787.8],[522.6,887.4],[457.5,759.3]],"ch":{"x":1010.5,"y":888.5,"w":1275.1,"h":689.0,"a":0.0},"per":[[30,999999,5],[70,999999,6],[125,999999,8]],"rep":0,"minp":0,"boss":1},{"g":"explode1_2","room":1,"eid":5170,"n":"Watermelon","j":"スイカ","p":[[916.5,792.6],[945.0,890.7],[815.4,854.4],[679.5,864.0],[981.9,843.0],[921.9,918.0],[494.1,683.7]],"ch":{"x":898.1,"y":893.7,"w":1100.9,"h":704.9,"a":0.0},"per":[[30,999999,4],[70,999999,5],[125,999999,7]],"rep":0,"minp":0,"boss":1},{"g":"explode1_3","room":1,"eid":5170,"n":"Watermelon","j":"スイカ","p":[[601.8,859.5],[936.0,878.1],[939.9,944.7],[842.4,885.6],[488.4,729.3],[497.1,730.2],[767.7,863.1],[440.7,759.6]],"ch":{"x":898.1,"y":893.7,"w":1116.7,"h":704.9,"a":0.0},"per":[[30,999999,5],[70,999999,6],[125,999999,8]],"rep":0,"minp":0,"boss":1},{"g":"explode2_1","room":2,"eid":5170,"n":"Watermelon","j":"スイカ","p":[[740.7,519.3],[734.1,477.6],[403.2,475.2],[569.7,374.7],[454.8,513.6],[383.1,330.3],[711.6,300.0]],"ch":{"x":483.4,"y":422.9,"w":1140.5,"h":712.8,"a":0.0},"per":[[30,999999,4],[70,999999,5],[125,999999,7]],"rep":0,"minp":0,"boss":1},{"g":"explode2_2","room":2,"eid":5170,"n":"Watermelon","j":"スイカ","p":[[567.3,496.2],[387.6,391.8],[673.8,321.9],[553.2,339.9],[601.2,382.8],[747.3,323.1]],"ch":{"x":483.4,"y":422.9,"w":712.8,"h":712.8,"a":0.0},"per":[[30,999999,4],[70,999999,5],[125,999999,6]],"rep":0,"minp":0,"boss":1},{"g":"explode2_3","room":2,"eid":5170,"n":"Watermelon","j":"スイカ","p":[[554.7,500.4],[394.8,307.2],[499.2,272.4],[746.7,315.0],[361.5,404.4],[360.6,396.6]],"ch":{"x":483.4,"y":422.9,"w":712.8,"h":712.8,"a":0.0},"per":[[30,999999,4],[70,999999,5],[125,999999,6]],"rep":0,"minp":0,"boss":1},{"g":"explode3_1","room":3,"eid":5170,"n":"Watermelon","j":"スイカ","p":[[910.8,321.6],[1010.4,241.5],[1005.9,488.7],[1002.0,250.8],[1023.9,263.4],[1014.0,572.4]],"ch":{"x":983.7,"y":313.0,"w":712.8,"h":712.8,"a":0.0},"per":[[30,999999,4],[70,999999,5],[125,999999,6]],"rep":0,"minp":0,"boss":1},{"g":"explode3_2","room":3,"eid":5170,"n":"Watermelon","j":"スイカ","p":[[892.8,285.9],[1016.4,272.1],[900.3,401.7],[957.6,345.9],[1040.4,396.3]],"ch":{"x":983.7,"y":313.0,"w":712.8,"h":712.8,"a":0.0},"per":[[30,999999,3],[70,999999,4],[125,999999,5]],"rep":0,"minp":0,"boss":1},{"g":"explode3_3","room":3,"eid":5170,"n":"Watermelon","j":"スイカ","p":[[916.5,261.9],[978.6,406.2],[984.0,412.5],[980.4,419.7],[972.9,423.3],[974.4,414.0],[967.5,410.7],[965.4,418.2],[1026.9,366.9]],"ch":{"x":983.7,"y":313.0,"w":712.8,"h":712.8,"a":0.0},"per":[[30,999999,5],[70,999999,7],[125,999999,9]],"rep":0,"minp":0,"boss":1},{"g":"explode4_1","room":4,"eid":5170,"n":"Watermelon","j":"スイカ","p":[[1059.3,771.3],[1261.8,683.1],[1249.2,931.5],[1163.4,1062.3]],"ch":{"x":1092.4,"y":875.5,"w":792.0,"h":792.0,"a":0.0},"per":[[30,999999,3],[70,999999,3],[125,999999,4]],"rep":0,"minp":0,"boss":1},{"g":"explode4_2","room":4,"eid":5170,"n":"Watermelon","j":"スイカ","p":[[1035.3,649.5],[1163.7,658.2],[1115.1,786.0],[1102.5,897.6],[1202.7,815.1]],"ch":{"x":1092.4,"y":875.5,"w":792.0,"h":792.0,"a":0.0},"per":[[30,999999,3],[70,999999,4],[125,999999,5]],"rep":0,"minp":0,"boss":1},{"g":"explode4_3","room":4,"eid":5170,"n":"Watermelon","j":"スイカ","p":[[1093.5,888.6],[1097.7,881.4],[1105.5,881.1],[1102.2,888.6],[1111.8,890.4],[1116.6,881.7],[1109.7,873.9],[1098.3,873.9],[1087.8,876.6],[1083.3,887.4],[1086.3,896.1],[1098.6,903.9],[1110.0,902.4],[1119.9,895.2],[1193.4,829.2],[1192.8,837.9]],"ch":{"x":1092.4,"y":875.5,"w":792.0,"h":792.0,"a":0.0},"per":[[30,999999,9],[70,999999,12],[125,999999,16]],"rep":0,"minp":0,"boss":1},{"g":"safeA_1_1","room":1,"eid":5120,"n":"Watermelon","j":"スイカ","p":[[1009.2,894.6],[954.9,848.7],[970.2,904.5],[891.9,903.9],[709.8,824.7]],"ch":{"x":1010.5,"y":888.5,"w":649.4,"h":689.0,"a":0.0},"per":[[30,1,3],[70,1,4],[125,1,5]],"rep":0,"minp":0,"boss":1},{"g":"safeA1_2","room":1,"eid":5120,"n":"Watermelon","j":"スイカ","p":[[916.5,792.6],[945.0,890.7],[815.4,854.4],[679.5,864.0],[981.9,843.0]],"ch":{"x":898.1,"y":893.7,"w":586.1,"h":704.9,"a":0.0},"per":[[30,1,3],[70,1,4],[125,1,5]],"rep":0,"minp":0,"boss":1},{"g":"safeA1_3","room":1,"eid":5120,"n":"Watermelon","j":"スイカ","p":[[601.8,859.5],[936.0,878.1],[939.9,944.7],[842.4,885.6],[488.4,729.3],[497.1,730.2]],"ch":{"x":898.1,"y":893.7,"w":1116.7,"h":704.9,"a":0.0},"per":[[30,1,4],[70,1,5],[125,1,6]],"rep":0,"minp":0,"boss":1},{"g":"safeA2_1","room":2,"eid":5120,"n":"Watermelon","j":"スイカ","p":[[740.7,519.3],[734.1,477.6],[403.2,475.2],[569.7,374.7]],"ch":{"x":483.4,"y":422.9,"w":1140.5,"h":712.8,"a":0.0},"per":[[30,1,3],[70,1,3],[125,1,4]],"rep":0,"minp":0,"boss":1},{"g":"safeA2_2","room":2,"eid":5120,"n":"Watermelon","j":"スイカ","p":[[567.3,496.2],[387.6,391.8],[673.8,321.9]],"ch":{"x":483.4,"y":422.9,"w":712.8,"h":712.8,"a":0.0},"per":[[30,1,2],[70,1,3],[125,1,3]],"rep":0,"minp":0,"boss":1},{"g":"safeA2_3","room":2,"eid":5120,"n":"Watermelon","j":"スイカ","p":[[554.7,500.4],[394.8,307.2],[499.2,272.4],[746.7,315.0]],"ch":{"x":483.4,"y":422.9,"w":712.8,"h":712.8,"a":0.0},"per":[[30,1,3],[70,1,3],[125,1,4]],"rep":0,"minp":0,"boss":1},{"g":"safeA3_1","room":3,"eid":5120,"n":"Watermelon","j":"スイカ","p":[[910.8,321.6],[1010.4,241.5],[1005.9,488.7]],"ch":{"x":983.7,"y":313.0,"w":712.8,"h":712.8,"a":0.0},"per":[[30,1,2],[70,1,3],[125,1,3]],"rep":0,"minp":0,"boss":1},{"g":"safeA3_2","room":3,"eid":5120,"n":"Watermelon","j":"スイカ","p":[[892.8,285.9],[1016.4,272.1],[900.3,401.7]],"ch":{"x":983.7,"y":313.0,"w":712.8,"h":712.8,"a":0.0},"per":[[30,1,2],[70,1,3],[125,1,3]],"rep":0,"minp":0,"boss":1},{"g":"safeA3_3","room":3,"eid":5120,"n":"Watermelon","j":"スイカ","p":[[916.5,261.9],[978.6,406.2],[984.0,412.5],[980.4,419.7],[972.9,423.3],[974.4,414.0],[967.5,410.7],[965.4,418.2]],"ch":{"x":983.7,"y":313.0,"w":712.8,"h":712.8,"a":0.0},"per":[[30,1,5],[70,1,6],[125,1,8]],"rep":0,"minp":0,"boss":1},{"g":"safeA4_1","room":4,"eid":5120,"n":"Watermelon","j":"スイカ","p":[[1059.3,771.3],[1261.8,683.1],[1249.2,931.5]],"ch":{"x":1092.4,"y":875.5,"w":792.0,"h":792.0,"a":0.0},"per":[[30,1,2],[70,1,3],[125,1,3]],"rep":0,"minp":0,"boss":1},{"g":"safeA4_2","room":4,"eid":5120,"n":"Watermelon","j":"スイカ","p":[[1035.3,649.5],[1163.7,658.2],[1115.1,786.0],[1102.5,897.6]],"ch":{"x":1092.4,"y":875.5,"w":792.0,"h":792.0,"a":0.0},"per":[[30,1,3],[70,1,3],[125,1,4]],"rep":0,"minp":0,"boss":1},{"g":"safeA4_3","room":4,"eid":5120,"n":"Watermelon","j":"スイカ","p":[[1093.5,888.6],[1097.7,881.4],[1105.5,881.1],[1102.2,888.6],[1111.8,890.4],[1116.6,881.7],[1109.7,873.9],[1098.3,873.9],[1087.8,876.6],[1083.3,887.4],[1086.3,896.1],[1098.6,903.9],[1110.0,902.4],[1119.9,895.2]],"ch":{"x":1092.4,"y":875.5,"w":792.0,"h":792.0,"a":0.0},"per":[[30,1,8],[70,1,10],[125,1,14]],"rep":0,"minp":0,"boss":1},{"g":"safeB_1_1","room":1,"eid":5120,"n":"Watermelon","j":"スイカ","p":[[1009.2,894.6],[954.9,848.7],[970.2,904.5],[891.9,903.9],[709.8,824.7]],"ch":{"x":1010.5,"y":888.5,"w":649.4,"h":689.0,"a":0.0},"per":[[30,1,3],[70,1,4],[125,1,5]],"rep":0,"minp":0,"boss":1},{"g":"safeB1_2","room":1,"eid":5120,"n":"Watermelon","j":"スイカ","p":[[916.5,792.6],[945.0,890.7],[815.4,854.4],[679.5,864.0],[981.9,843.0]],"ch":{"x":898.1,"y":893.7,"w":586.1,"h":704.9,"a":0.0},"per":[[30,1,3],[70,1,4],[125,1,5]],"rep":0,"minp":0,"boss":1},{"g":"safeB1_3","room":1,"eid":5120,"n":"Watermelon","j":"スイカ","p":[[601.8,859.5],[936.0,878.1],[939.9,944.7],[842.4,885.6],[488.4,729.3],[497.1,730.2]],"ch":{"x":898.1,"y":893.7,"w":1116.7,"h":704.9,"a":0.0},"per":[[30,1,4],[70,1,5],[125,1,6]],"rep":0,"minp":0,"boss":1},{"g":"safeB2_1","room":2,"eid":5120,"n":"Watermelon","j":"スイカ","p":[[740.7,519.3],[734.1,477.6],[403.2,475.2],[569.7,374.7]],"ch":{"x":483.4,"y":422.9,"w":1140.5,"h":712.8,"a":0.0},"per":[[30,1,3],[70,1,3],[125,1,4]],"rep":0,"minp":0,"boss":1},{"g":"safeB2_2","room":2,"eid":5120,"n":"Watermelon","j":"スイカ","p":[[567.3,496.2],[387.6,391.8],[673.8,321.9]],"ch":{"x":483.4,"y":422.9,"w":712.8,"h":712.8,"a":0.0},"per":[[30,1,2],[70,1,3],[125,1,3]],"rep":0,"minp":0,"boss":1},{"g":"safeB2_3","room":2,"eid":5120,"n":"Watermelon","j":"スイカ","p":[[554.7,500.4],[394.8,307.2],[499.2,272.4],[746.7,315.0]],"ch":{"x":483.4,"y":422.9,"w":712.8,"h":712.8,"a":0.0},"per":[[30,1,3],[70,1,3],[125,1,4]],"rep":0,"minp":0,"boss":1},{"g":"safeB3_1","room":3,"eid":5120,"n":"Watermelon","j":"スイカ","p":[[910.8,321.6],[1010.4,241.5],[1005.9,488.7]],"ch":{"x":983.7,"y":313.0,"w":712.8,"h":712.8,"a":0.0},"per":[[30,1,2],[70,1,3],[125,1,3]],"rep":0,"minp":0,"boss":1},{"g":"safeB3_2","room":3,"eid":5120,"n":"Watermelon","j":"スイカ","p":[[892.8,285.9],[1016.4,272.1],[900.3,401.7]],"ch":{"x":983.7,"y":313.0,"w":712.8,"h":712.8,"a":0.0},"per":[[30,1,2],[70,1,3],[125,1,3]],"rep":0,"minp":0,"boss":1},{"g":"safeB3_3","room":3,"eid":5120,"n":"Watermelon","j":"スイカ","p":[[916.5,261.9],[978.6,406.2],[984.0,412.5],[980.4,419.7],[972.9,423.3],[974.4,414.0],[967.5,410.7],[965.4,418.2]],"ch":{"x":983.7,"y":313.0,"w":712.8,"h":712.8,"a":0.0},"per":[[30,1,5],[70,1,6],[125,1,8]],"rep":0,"minp":0,"boss":1},{"g":"safeB4_1","room":4,"eid":5120,"n":"Watermelon","j":"スイカ","p":[[1059.3,771.3],[1261.8,683.1],[1249.2,931.5]],"ch":{"x":1092.4,"y":875.5,"w":792.0,"h":792.0,"a":0.0},"per":[[30,1,2],[70,1,3],[125,1,3]],"rep":0,"minp":0,"boss":1},{"g":"safeB4_2","room":4,"eid":5120,"n":"Watermelon","j":"スイカ","p":[[1035.3,649.5],[1163.7,658.2],[1115.1,786.0],[1102.5,897.6]],"ch":{"x":1092.4,"y":875.5,"w":792.0,"h":792.0,"a":0.0},"per":[[30,1,3],[70,1,3],[125,1,4]],"rep":0,"minp":0,"boss":1},{"g":"safeB4_3","room":4,"eid":5120,"n":"Watermelon","j":"スイカ","p":[[1093.5,888.6],[1097.7,881.4],[1105.5,881.1],[1102.2,888.6],[1111.8,890.4],[1116.6,881.7],[1109.7,873.9],[1098.3,873.9],[1087.8,876.6],[1083.3,887.4],[1086.3,896.1],[1098.6,903.9],[1110.0,902.4],[1119.9,895.2]],"ch":{"x":1092.4,"y":875.5,"w":792.0,"h":792.0,"a":0.0},"per":[[30,1,8],[70,1,10],[125,1,14]],"rep":0,"minp":0,"boss":1}]}],"built":"2026-12-21 20:29"};
+const COLORS = ["#ffd166","#4cc9f0","#f78c6b","#9b5de5","#06d6a0","#f15bb5","#a3e635","#ff8fab","#90e0ef","#ffb703"];
+const $ = s => document.querySelector(s);
+const esc = s => String(s).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const fmt = n => n == null ? "?" : n >= 1e9 ? (n/1e9).toFixed(2).replace(/\.?0+$/,"") + "B" : n >= 1e6 ? (n/1e6).toFixed(2).replace(/\.?0+$/,"") + "M" : n >= 1e4 ? Math.round(n/1e3) + "k" : n.toLocaleString("en-US");
+const S = {f: 0, l: DATA.levels.length - 1, ch: true, draw: false};
+const rkey = () => `dmap-route-${DATA.id}-${DATA.floors[S.f].sid}`;
+const loadRoute = () => { try { return JSON.parse(localStorage.getItem(rkey())) || []; } catch { return []; } };
+const saveRoute = r => localStorage.setItem(rkey(), JSON.stringify(r));
+let route = [];
+const roomColor = r => r ? COLORS[(r - 1) % COLORS.length] : "#c9c2ba";   // unnumbered (reinforcements, extras): grey
+
+$("#title").textContent = DATA.n;
+document.title = `${DATA.n} map · OnigiriDex`;
+$("#back").href = `../#/dungeon/${DATA.id}`; $("#back").textContent = `← ${DATA.n} on OnigiriDex`;
+$("#sub").textContent = `${DATA.j} · spawn counts for ${DATA.fp > 0 ? `the fixed party of ${DATA.fp}` : "a party of 5"} · data ${DATA.built}`;
+
+function segs(){
+  $("#floors").innerHTML = DATA.floors.map((f, i) => `<button data-f="${i}" class="${i == S.f ? "on" : ""}">${esc(f.label)}</button>`).join("");
+  $("#levels").innerHTML = DATA.levels.map((l, i) => `<button data-l="${i}" class="${i == S.l ? "on" : ""}">${l.lv > 0 ? "Lv " + l.lv : "Lv —"}</button>`).join("");
+}
+function rooms(F){
+  const by = new Map();
+  for (const g of F.groups){ if (!by.has(g.room)) by.set(g.room, []); by.get(g.room).push(g); }
+  // numbered rooms first; unnumbered groups (reinforcements, extras) last unless they hold the boss
+  const rk = ([r, gs]) => r || (gs.some(g => g.boss) ? -1 : 1e9);
+  return [...by.entries()].sort((a, b) => rk(a) - rk(b));
+}
+const roomName = (r, gs) => r ? "Room " + r : gs.some(g => g.boss) ? "Boss room" : gs.every(g => /zouen/i.test(g.g)) ? "Reinforcements" : "Other spawns";
+// same monster, same stats, same rules -> one row (a room often splits one pack over many groups)
+function packRows(gs){
+  const out = [];
+  for (const g of gs){
+    const [lv, hp, n] = g.per[S.l], key = [g.eid, lv, hp, g.rep, g.minp, g.boss].join("|");
+    const row = out.find(x => x.key == key);
+    if (row){ row.n += n; row.spots += g.p.length; row.gs.push(g); row.k++; }
+    else out.push({key, g, lv, hp, n, spots: g.p.length, gs: [g], k: 1});
+  }
+  return out;
+}
+function render(){
+  segs();
+  const F = DATA.floors[S.f], svg = $("#map");
+  svg.setAttribute("viewBox", `0 0 ${F.w} ${F.h}`);
+  svg.setAttribute("width", F.w); svg.classList.toggle("draw", S.draw);
+  let h = `<image href="${F.img}" width="${F.w}" height="${F.h}"/>`;
+  if (S.ch) for (const g of F.groups){
+    const c = g.ch; if (!c) continue; const col = roomColor(g.room);
+    h += c.r ? `<circle class="ch" data-room="${g.room}" cx="${c.x}" cy="${c.y}" r="${c.r}" fill="${col}" stroke="${col}"/>`
+             : `<rect class="ch" data-room="${g.room}" x="${c.x - c.w/2}" y="${c.y - c.h/2}" width="${c.w}" height="${c.h}" fill="${col}" stroke="${col}" transform="rotate(${(-c.a*180/Math.PI).toFixed(1)} ${c.x} ${c.y})"/>`;
+  }
+  F.groups.forEach((g, gi) => g.p.forEach(p => { h += `<circle class="dot" data-g="${gi}" data-room="${g.room}" cx="${p[0]}" cy="${p[1]}" r="${g.boss ? 10 : 7}" fill="${roomColor(g.room)}"/>`; }));
+  // room labels at the centre of each room's spots
+  for (const [r, gs] of rooms(F)){
+    if (!r) continue;
+    const ps = gs.flatMap(g => g.p), cx = ps.reduce((a, p) => a + p[0], 0) / ps.length, cy = Math.min(...ps.map(p => p[1])) - 16;
+    h += `<text class="rl" data-room="${r}" x="${cx}" y="${cy}" text-anchor="middle">R${r}</text>`;
+  }
+  for (const p of F.ent) h += `<g transform="translate(${p[0]} ${p[1]})"><circle r="13" fill="#06d6a0" stroke="#fff" stroke-width="2"/><text y="5" text-anchor="middle" font-size="14" font-weight="800" fill="#062">S</text></g>`;
+  for (const p of F.exit) h += `<g transform="translate(${p[0]} ${p[1]})"><rect x="-13" y="-13" width="26" height="26" rx="5" fill="#e3b55b" stroke="#fff" stroke-width="2"/><text y="5" text-anchor="middle" font-size="13" font-weight="800" fill="#321">EX</text></g>`;
+  if (route.length){
+    h += `<polyline points="${route.map(p => p.x + "," + p.y).join(" ")}" fill="none" stroke="#ff4d4d" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/>`;
+    route.forEach((p, i) => { h += `<g transform="translate(${p.x} ${p.y})"><circle r="11" fill="#ff4d4d" stroke="#fff" stroke-width="2"/><text y="4.5" text-anchor="middle" font-size="12" font-weight="800" fill="#fff">${i + 1}</text></g>`; });
+  }
+  svg.innerHTML = h;
+  // side list
+  $("#rooms").innerHTML = rooms(F).map(([r, gs]) => `<div class="room" data-room="${r}"><div class="rh"><span class="sw" style="background:${roomColor(r)}"></span>${roomName(r, gs)}<span class="mute" style="font-weight:500">· ${(t => t + " monster" + (t == 1 ? "" : "s"))(gs.reduce((a, g) => a + g.per[S.l][2], 0))}</span></div>
+    ${packRows(gs).map(({g, gs: grp, lv, hp, n, spots, k}) => `<div class="grp" data-g="${grp.map(x => F.groups.indexOf(x)).join(" ")}"><span class="nm">${esc(g.n)}${g.boss ? ' <span class="proto">boss</span>' : ""}</span><span class="ct">${n}${n < spots ? `<span class="mute"> of ${spots} spots</span>` : ""}</span><span class="sub">Lv ${lv ?? "?"} · HP ${fmt(hp)}${k > 1 ? ` · ${k} groups` : ""}${g.minp ? ` · only with ${g.minp}+ players` : ""}${g.rep ? " · respawns" : ""}</span></div>`).join("")}</div>`).join("");
+  $("#route").innerHTML = route.map((p, i) => `<li><b>${i + 1}</b><input data-i="${i}" value="${esc(p.t || "")}" placeholder="skill / note"></li>`).join("");
+  $("#rhint").style.display = route.length ? "none" : "";
+  $("#draw").classList.toggle("on", S.draw); $("#draw").textContent = S.draw ? "✎ Drawing… (click map)" : "✎ Draw route";
+}
+function focus(sel, on){
+  document.querySelectorAll(".dot,.ch,.rl").forEach(el => el.classList.toggle("dim", on && !el.matches(sel)));
+  document.querySelectorAll(".dot").forEach(el => el.classList.toggle("hi", on && el.matches(sel) && sel.startsWith(".dot[data-g")));
+}
+document.addEventListener("click", e => {
+  const b = e.target.closest("button"); if (!b) return;
+  if (b.dataset.f != null){ S.f = +b.dataset.f; route = loadRoute(); render(); }
+  else if (b.dataset.l != null){ S.l = +b.dataset.l; render(); }
+  else if (b.id == "draw"){ S.draw = !S.draw; render(); }
+  else if (b.id == "undo"){ route.pop(); saveRoute(route); render(); }
+  else if (b.id == "clear"){ if (!route.length || confirm("Clear this route?")){ route = []; saveRoute(route); render(); } }
+  else if (b.id == "copy"){
+    const t = `${DATA.n} — ${DATA.floors[S.f].label} route\n` + route.map((p, i) => `${i + 1}. ${p.t || "-"}`).join("\n");
+    navigator.clipboard.writeText(t).then(() => { b.textContent = "Copied"; setTimeout(() => b.textContent = "Copy as text", 1200); });
+  }
+});
+$("#showch").addEventListener("change", e => { S.ch = e.target.checked; render(); });
+$("#map").addEventListener("click", e => {
+  if (!S.draw) return;
+  const svg = $("#map"), pt = svg.createSVGPoint(); pt.x = e.clientX; pt.y = e.clientY;
+  const p = pt.matrixTransform(svg.getScreenCTM().inverse());
+  route.push({x: Math.round(p.x), y: Math.round(p.y), t: ""}); saveRoute(route); render();
+  const inp = document.querySelector(`#route input[data-i="${route.length - 1}"]`); if (inp) inp.focus({preventScroll: true});
+});
+$("#route").addEventListener("input", e => { const i = +e.target.dataset.i; if (route[i]){ route[i].t = e.target.value; saveRoute(route); } });
+// hover: tooltip on dots, highlight from the list
+const tip = $("#tip");
+$("#map").addEventListener("mousemove", e => {
+  const d = e.target.closest(".dot");
+  if (!d){ tip.style.display = "none"; return; }
+  const g = DATA.floors[S.f].groups[+d.dataset.g], [lv, hp, n] = g.per[S.l];
+  tip.innerHTML = `<b>${esc(g.n)}</b><br><span class="mute">Room ${g.room || "?"} · Lv ${lv ?? "?"} · HP ${fmt(hp)}</span><br>${n} spawn${n > 1 ? "s" : ""} · ${g.p.length} spot${g.p.length > 1 ? "s" : ""} in this group`;
+  tip.style.display = "block"; tip.style.left = Math.min(e.clientX + 14, innerWidth - 270) + "px"; tip.style.top = e.clientY + 14 + "px";
+});
+$("#map").addEventListener("mouseleave", () => tip.style.display = "none");
+$("#rooms").addEventListener("mouseover", e => {
+  const g = e.target.closest(".grp"), r = e.target.closest(".room");
+  if (g) focus(g.dataset.g.split(" ").map(i => `.dot[data-g="${i}"]`).join(","), true);
+  else if (r) focus(`[data-room="${r.dataset.room}"]`, true);
+});
+$("#rooms").addEventListener("mouseleave", () => focus("", false));
+route = loadRoute(); render();
+</script>
+</body>
+</html>

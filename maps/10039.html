@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dungeon map · OnigiriDex</title>
+<style>
+:root{--bg:#17110f;--panel:#221a17;--line:#3a2d27;--ink:#efe6dc;--mute:#a8988a;--acc:#e3b55b;--teal:#2f8f8a;--red:#ff4d4d}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif}
+header{padding:18px 22px 10px;border-bottom:1px solid var(--line)}
+h1{margin:0;font:600 22px/1.2 Georgia,serif;letter-spacing:.2px}
+.jp{color:var(--mute);font-size:13px}
+.proto{display:inline-block;margin-left:8px;padding:1px 8px;border-radius:99px;background:#3b2a12;color:var(--acc);font:600 11px/18px system-ui;vertical-align:middle;letter-spacing:.4px;text-transform:uppercase}
+.bar{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;padding:12px 22px;border-bottom:1px solid var(--line);position:sticky;top:0;background:var(--bg);z-index:5}
+.seg{display:inline-flex;flex-wrap:wrap;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.back{display:inline-block;margin-bottom:6px;color:var(--acc);text-decoration:none;font-size:13px;font-weight:600}
+.back:hover{text-decoration:underline}
+.seg button{background:none;border:0;color:var(--mute);padding:6px 12px;font:600 13px system-ui;cursor:pointer}
+.seg button+button{border-left:1px solid var(--line)}
+.seg button.on{background:var(--teal);color:#fff}
+.lab{color:var(--mute);font-size:12px;margin-right:6px;text-transform:uppercase;letter-spacing:.5px}
+label.chk{display:inline-flex;gap:6px;align-items:center;color:var(--mute);cursor:pointer;font-size:13px}
+.btn{background:var(--panel);border:1px solid var(--line);color:var(--ink);border-radius:8px;padding:6px 12px;font:600 13px system-ui;cursor:pointer}
+.btn:hover{border-color:var(--acc)}
+.btn.on{background:var(--red);border-color:var(--red);color:#fff}
+main{display:grid;grid-template-columns:minmax(0,1fr) 360px;gap:18px;padding:16px 22px 30px;align-items:start}
+.mapbox{background:#0e0a09;border:1px solid var(--line);border-radius:12px;padding:10px;display:flex;justify-content:center;position:sticky;top:64px}
+svg{display:block;max-width:100%;max-height:calc(100vh - 150px);height:auto;touch-action:manipulation}
+svg.draw{cursor:crosshair}
+.dot{stroke:#fff;stroke-width:2;transition:r .12s}
+.dot.dim,.ch.dim,.rl.dim{opacity:.18}
+.dot.hi{r:11}
+.ch{fill-opacity:.07;stroke-dasharray:6 5;stroke-width:2}
+.rl{font:700 16px system-ui;paint-order:stroke;stroke:#000;stroke-width:4px;fill:#fff}
+.side{display:flex;flex-direction:column;gap:14px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px 14px}
+.card h2{margin:0 0 8px;font:600 15px Georgia,serif}
+.room{margin-top:10px}
+.room:first-child{margin-top:0}
+.rh{display:flex;align-items:center;gap:8px;font-weight:700;font-size:13px;cursor:default}
+.sw{width:12px;height:12px;border-radius:50%;border:2px solid #fff;flex:none}
+.grp{display:grid;grid-template-columns:1fr auto;gap:2px 10px;padding:5px 0 5px 20px;border-top:1px dashed #33271f;cursor:default}
+.grp:hover,.room.hov .rh{color:var(--acc)}
+.grp .nm{font-weight:600}
+.grp .ct{text-align:right;font-variant-numeric:tabular-nums}
+.grp .sub{grid-column:1/-1;color:var(--mute);font-size:12px}
+.mute{color:var(--mute)}
+.note{color:var(--mute);font-size:12px;margin-top:8px}
+ol.route{margin:8px 0 0;padding-left:0;list-style:none;counter-reset:s}
+ol.route li{display:flex;gap:8px;align-items:center;margin:5px 0}
+ol.route li b{width:22px;height:22px;border-radius:50%;background:var(--red);color:#fff;display:grid;place-items:center;font-size:12px;flex:none}
+ol.route input{flex:1;min-width:0;background:#150f0d;border:1px solid var(--line);color:var(--ink);border-radius:6px;padding:5px 8px;font:13px system-ui}
+.rbtns{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+#tip{position:fixed;pointer-events:none;background:#0b0807ee;border:1px solid var(--acc);border-radius:8px;padding:7px 10px;font-size:13px;z-index:20;display:none;max-width:260px}
+.legend{display:flex;gap:14px;flex-wrap:wrap;color:var(--mute);font-size:12px;margin-top:6px}
+.legend i{display:inline-block;width:10px;height:10px;margin-right:5px;vertical-align:-1px}
+@media (max-width:860px){main{grid-template-columns:1fr;padding:12px}.mapbox{position:static}.bar{padding:10px 12px;position:static}header{padding:14px 12px 8px}svg{max-height:none}}
+</style>
+</head>
+<body>
+<header>
+  <a class="back" id="back" href="../">← OnigiriDex</a>
+  <h1 id="title"></h1>
+  <div class="jp" id="sub"></div>
+</header>
+<div class="bar">
+  <span><span class="lab">Floor</span><span class="seg" id="floors"></span></span>
+  <span><span class="lab">Level</span><span class="seg" id="levels"></span></span>
+  <label class="chk"><input type="checkbox" id="showch" checked> Aggro areas</label>
+  <button class="btn" id="draw">✎ Draw route</button>
+</div>
+<main>
+  <div class="mapbox"><svg id="map" xmlns="http://www.w3.org/2000/svg"></svg></div>
+  <div class="side">
+    <div class="card" id="routecard">
+      <h2>Route</h2>
+      <div class="mute" id="rhint">Turn on <b>Draw route</b> and click the map to drop numbered points. Write the skill for each leg (e.g. "crushing 1").</div>
+      <ol class="route" id="route"></ol>
+      <div class="rbtns"><button class="btn" id="undo">Undo</button><button class="btn" id="clear">Clear</button><button class="btn" id="copy">Copy as text</button></div>
+    </div>
+    <div class="card"><h2>Spawns by room</h2><div id="rooms"></div>
+      <div class="note">Dots are the spawn spots written in the floor file. When a group spawns fewer monsters than it has spots, we don't know yet which spots the game picks.</div>
+    </div>
+  </div>
+</main>
+<div id="tip"></div>
+<script>
+"use strict";
+const DATA = {"id":10039,"n":"Horseplay Mountain - Treat","j":"悪巫山 とりーと","fp":5,"levels":[{"i":0,"lv":-1},{"i":1,"lv":-1},{"i":2,"lv":-1}],"floors":[{"sid":60240,"label":"Floor 1","jp":"悪巫山","img":"img/60240.webp","w":579,"h":543,"ent":[[487.0,43.5]],"exit":[[65.9,348.4]],"groups":[{"g":"penan1_1","room":1,"eid":1603,"n":"Penanggalan","j":"ペナンガラン","p":[[463.2,272.4],[424.5,289.5],[409.8,216.0]],"ch":{"x":442.8,"y":209.7,"w":193.5,"h":255.2,"a":0.05236},"per":[[30,40,2],[40,90,3],[50,200,3]],"rep":0,"minp":0,"boss":0},{"g":"kappa1_1","room":1,"eid":20134,"n":"Kappa","j":"河童","p":[[463.2,221.7],[443.7,258.0],[378.0,263.7]],"ch":{"x":442.8,"y":209.7,"w":193.5,"h":251.1,"a":0.05236},"per":[[30,80,2],[40,250,3],[50,700,3]],"rep":0,"minp":0,"boss":0},{"g":"momiji1_1","room":1,"eid":620,"n":"Oogama","j":"大蝦蟇","p":[[462.9,252.0]],"ch":{"x":442.8,"y":209.7,"w":193.5,"h":251.1,"a":0.05236},"per":[[30,120,1],[40,350,1],[50,1200,1]],"rep":0,"minp":0,"boss":0},{"g":"momiji1_2","room":1,"eid":1400,"n":"Dorotabo","j":"泥田坊","p":[[380.7,228.9],[403.5,272.7],[454.8,292.8]],"ch":{"x":442.8,"y":209.7,"w":193.5,"h":251.1,"a":0.05236},"per":[[30,80,2],[40,140,3],[50,350,3]],"rep":0,"minp":0,"boss":0},{"g":"gaikotsu6_1","room":6,"eid":800,"n":"Gaikotsu","j":"骸骨","p":[[459.0,138.6]],"ch":{"x":442.8,"y":231.1,"w":164.6,"h":354.0,"a":0.05236},"per":[[30,100,1],[40,200,1],[50,1000,1]],"rep":1,"minp":0,"boss":0},{"g":"gaikotsu6_2","room":6,"eid":800,"n":"Gaikotsu","j":"骸骨","p":[[467.7,145.5]],"ch":{"x":442.8,"y":231.1,"w":164.6,"h":354.0,"a":0.05236},"per":[[30,100,1],[40,200,1],[50,1000,1]],"rep":1,"minp":0,"boss":0},{"g":"gaikotsu6_3","room":6,"eid":800,"n":"Gaikotsu","j":"骸骨","p":[[462.6,149.1]],"ch":{"x":442.8,"y":231.1,"w":164.6,"h":354.0,"a":0.05236},"per":[[30,100,1],[40,200,1],[50,1000,1]],"rep":1,"minp":0,"boss":0},{"g":"gaikotsu6_4","room":6,"eid":800,"n":"Gaikotsu","j":"骸骨","p":[[466.2,129.3]],"ch":{"x":442.8,"y":231.1,"w":164.6,"h":354.0,"a":0.05236},"per":[[30,100,1],[40,200,1],[50,1000,1]],"rep":1,"minp":0,"boss":0},{"g":"gaikotsu6_5","room":6,"eid":800,"n":"Gaikotsu","j":"骸骨","p":[[468.9,134.4]],"ch":{"x":442.8,"y":231.1,"w":164.6,"h":354.0,"a":0.05236},"per":[[30,100,1],[40,200,1],[50,1000,1]],"rep":1,"minp":0,"boss":0},{"g":"gaikotsu6_6","room":6,"eid":800,"n":"Gaikotsu","j":"骸骨","p":[[484.8,127.2],[369.6,216.3]],"ch":{"x":442.8,"y":231.1,"w":164.6,"h":354.0,"a":0.05236},"per":[[30,100,2],[40,200,2],[50,1000,2]],"rep":1,"minp":0,"boss":0},{"g":"kusare2_1","room":2,"eid":1400,"n":"Dorotabo","j":"泥田坊","p":[[287.1,322.5],[304.5,285.6]],"ch":{"x":298.0,"y":307.0,"w":86.4,"h":181.1,"a":0.558505},"per":[[30,80,2],[40,140,2],[50,350,2]],"rep":0,"minp":0,"boss":0},{"g":"momiji2_1","room":2,"eid":20134,"n":"Kappa","j":"河童","p":[[334.8,267.0],[332.1,264.9],[328.5,262.5]],"ch":{"x":298.0,"y":307.0,"w":86.4,"h":181.1,"a":0.558505},"per":[[30,80,2],[40,250,3],[50,700,3]],"rep":0,"minp":0,"boss":0},{"g":"momiji2_2","room":2,"eid":3800,"n":"Reaper","j":"死神","p":[[291.6,306.3],[322.8,279.3]],"ch":{"x":298.0,"y":307.0,"w":86.4,"h":181.1,"a":0.558505},"per":[[30,70,2],[40,220,2],[50,600,2]],"rep":0,"minp":0,"boss":0},{"g":"penan2_1","room":2,"eid":20134,"n":"Kappa","j":"河童","p":[[269.4,347.1]],"ch":{"x":298.0,"y":307.0,"w":86.4,"h":181.1,"a":0.558505},"per":[[30,80,1],[40,250,1],[50,700,1]],"rep":0,"minp":0,"boss":0},{"g":"nurikabe3_1","room":3,"eid":4900,"n":"Grey","j":"グレイ","p":[[190.8,399.6]],"ch":{"x":195.1,"y":401.2,"w":119.4,"h":144.1,"a":0.558505},"per":[[30,30,1],[40,100,1],[50,200,1]],"rep":0,"minp":0,"boss":0},{"g":"zokudaruma3_1","room":3,"eid":4900,"n":"Grey","j":"グレイ","p":[[191.4,420.3]],"ch":{"x":195.1,"y":401.2,"w":119.4,"h":144.1,"a":0.558505},"per":[[30,30,1],[40,100,1],[50,200,1]],"rep":0,"minp":0,"boss":0},{"g":"kappa3_1","room":3,"eid":4900,"n":"Grey","j":"グレイ","p":[[175.8,412.2]],"ch":{"x":195.1,"y":401.2,"w":119.4,"h":144.1,"a":0.558505},"per":[[30,30,1],[40,100,1],[50,200,1]],"rep":0,"minp":0,"boss":0},{"g":"kappa3_2","room":3,"eid":4900,"n":"Grey","j":"グレイ","p":[[220.5,402.3],[200.7,383.4],[177.0,426.3]],"ch":{"x":195.1,"y":401.2,"w":119.4,"h":144.1,"a":0.558505},"per":[[30,30,2],[40,100,3],[50,200,3]],"rep":0,"minp":0,"boss":0},{"g":"shinigami4_1","room":4,"eid":3800,"n":"Reaper","j":"死神","p":[[156.9,472.5]],"ch":{"x":156.0,"y":449.6,"w":160.5,"h":107.0,"a":-0.855211},"per":[[30,70,1],[40,220,1],[50,600,1]],"rep":0,"minp":0,"boss":0},{"g":"shinigami4_2","room":4,"eid":3800,"n":"Reaper","j":"死神","p":[[143.4,453.3]],"ch":{"x":156.0,"y":449.6,"w":160.5,"h":107.0,"a":-0.855211},"per":[[30,70,1],[40,220,1],[50,600,1]],"rep":0,"minp":0,"boss":0},{"g":"kappa4_1","room":4,"eid":153,"n":"Pirate Daruma","j":"賊だるま","p":[[147.3,460.2],[156.9,459.6]],"ch":{"x":156.0,"y":449.6,"w":160.5,"h":107.0,"a":-0.855211},"per":[[30,30,2],[40,50,2],[50,100,2]],"rep":0,"minp":0,"boss":0},{"g":"zokudaruma4_1","room":4,"eid":153,"n":"Pirate Daruma","j":"賊だるま","p":[[150.9,446.7]],"ch":{"x":156.0,"y":449.6,"w":160.5,"h":107.0,"a":-0.855211},"per":[[30,30,1],[40,50,1],[50,100,1]],"rep":0,"minp":0,"boss":0},{"g":"shinigami5_1","room":5,"eid":620,"n":"Oogama","j":"大蝦蟇","p":[[112.5,387.9]],"ch":{"x":117.3,"y":390.7,"w":148.2,"h":135.8,"a":0.0},"per":[[30,120,1],[40,350,1],[50,1200,1]],"rep":0,"minp":0,"boss":0},{"g":"zokudaruma5_1","room":5,"eid":3800,"n":"Reaper","j":"死神","p":[[98.4,373.2]],"ch":{"x":117.3,"y":390.7,"w":148.2,"h":135.8,"a":0.0},"per":[[30,70,1],[40,220,1],[50,600,1]],"rep":0,"minp":0,"boss":0},{"g":"nurikabe5_1","room":5,"eid":3800,"n":"Reaper","j":"死神","p":[[135.3,386.7]],"ch":{"x":117.3,"y":390.7,"w":148.2,"h":135.8,"a":0.0},"per":[[30,70,1],[40,220,1],[50,600,1]],"rep":0,"minp":0,"boss":0},{"g":"kappa5_1","room":5,"eid":153,"n":"Pirate Daruma","j":"賊だるま","p":[[119.1,408.6],[120.6,420.6],[129.0,416.1],[124.5,381.9]],"ch":{"x":117.3,"y":390.7,"w":148.2,"h":135.8,"a":0.0},"per":[[30,30,3],[40,50,3],[50,100,4]],"rep":0,"minp":0,"boss":0}]},{"sid":60241,"label":"Boss room","jp":"悪巫山 頂上","img":"img/60241.webp","w":1032,"h":1035,"ent":[[519.5,860.4]],"exit":[[540.3,451.7]],"groups":[{"g":"boss","room":0,"eid":3802,"n":"Reaper","j":"死神","p":[[526.8,511.8]],"ch":{"x":518.2,"y":499.5,"w":948.0,"h":990.1,"a":0.0},"per":[[30,2000,1],[40,5000,1],[50,9000,1]],"rep":0,"minp":0,"boss":1}]}],"built":"2026-12-21 20:29"};
+const COLORS = ["#ffd166","#4cc9f0","#f78c6b","#9b5de5","#06d6a0","#f15bb5","#a3e635","#ff8fab","#90e0ef","#ffb703"];
+const $ = s => document.querySelector(s);
+const esc = s => String(s).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const fmt = n => n == null ? "?" : n >= 1e9 ? (n/1e9).toFixed(2).replace(/\.?0+$/,"") + "B" : n >= 1e6 ? (n/1e6).toFixed(2).replace(/\.?0+$/,"") + "M" : n >= 1e4 ? Math.round(n/1e3) + "k" : n.toLocaleString("en-US");
+const S = {f: 0, l: DATA.levels.length - 1, ch: true, draw: false};
+const rkey = () => `dmap-route-${DATA.id}-${DATA.floors[S.f].sid}`;
+const loadRoute = () => { try { return JSON.parse(localStorage.getItem(rkey())) || []; } catch { return []; } };
+const saveRoute = r => localStorage.setItem(rkey(), JSON.stringify(r));
+let route = [];
+const roomColor = r => r ? COLORS[(r - 1) % COLORS.length] : "#c9c2ba";   // unnumbered (reinforcements, extras): grey
+
+$("#title").textContent = DATA.n;
+document.title = `${DATA.n} map · OnigiriDex`;
+$("#back").href = `../#/dungeon/${DATA.id}`; $("#back").textContent = `← ${DATA.n} on OnigiriDex`;
+$("#sub").textContent = `${DATA.j} · spawn counts for ${DATA.fp > 0 ? `the fixed party of ${DATA.fp}` : "a party of 5"} · data ${DATA.built}`;
+
+function segs(){
+  $("#floors").innerHTML = DATA.floors.map((f, i) => `<button data-f="${i}" class="${i == S.f ? "on" : ""}">${esc(f.label)}</button>`).join("");
+  $("#levels").innerHTML = DATA.levels.map((l, i) => `<button data-l="${i}" class="${i == S.l ? "on" : ""}">${l.lv > 0 ? "Lv " + l.lv : "Lv —"}</button>`).join("");
+}
+function rooms(F){
+  const by = new Map();
+  for (const g of F.groups){ if (!by.has(g.room)) by.set(g.room, []); by.get(g.room).push(g); }
+  // numbered rooms first; unnumbered groups (reinforcements, extras) last unless they hold the boss
+  const rk = ([r, gs]) => r || (gs.some(g => g.boss) ? -1 : 1e9);
+  return [...by.entries()].sort((a, b) => rk(a) - rk(b));
+}
+const roomName = (r, gs) => r ? "Room " + r : gs.some(g => g.boss) ? "Boss room" : gs.every(g => /zouen/i.test(g.g)) ? "Reinforcements" : "Other spawns";
+// same monster, same stats, same rules -> one row (a room often splits one pack over many groups)
+function packRows(gs){
+  const out = [];
+  for (const g of gs){
+    const [lv, hp, n] = g.per[S.l], key = [g.eid, lv, hp, g.rep, g.minp, g.boss].join("|");
+    const row = out.find(x => x.key == key);
+    if (row){ row.n += n; row.spots += g.p.length; row.gs.push(g); row.k++; }
+    else out.push({key, g, lv, hp, n, spots: g.p.length, gs: [g], k: 1});
+  }
+  return out;
+}
+function render(){
+  segs();
+  const F = DATA.floors[S.f], svg = $("#map");
+  svg.setAttribute("viewBox", `0 0 ${F.w} ${F.h}`);
+  svg.setAttribute("width", F.w); svg.classList.toggle("draw", S.draw);
+  let h = `<image href="${F.img}" width="${F.w}" height="${F.h}"/>`;
+  if (S.ch) for (const g of F.groups){
+    const c = g.ch; if (!c) continue; const col = roomColor(g.room);
+    h += c.r ? `<circle class="ch" data-room="${g.room}" cx="${c.x}" cy="${c.y}" r="${c.r}" fill="${col}" stroke="${col}"/>`
+             : `<rect class="ch" data-room="${g.room}" x="${c.x - c.w/2}" y="${c.y - c.h/2}" width="${c.w}" height="${c.h}" fill="${col}" stroke="${col}" transform="rotate(${(-c.a*180/Math.PI).toFixed(1)} ${c.x} ${c.y})"/>`;
+  }
+  F.groups.forEach((g, gi) => g.p.forEach(p => { h += `<circle class="dot" data-g="${gi}" data-room="${g.room}" cx="${p[0]}" cy="${p[1]}" r="${g.boss ? 10 : 7}" fill="${roomColor(g.room)}"/>`; }));
+  // room labels at the centre of each room's spots
+  for (const [r, gs] of rooms(F)){
+    if (!r) continue;
+    const ps = gs.flatMap(g => g.p), cx = ps.reduce((a, p) => a + p[0], 0) / ps.length, cy = Math.min(...ps.map(p => p[1])) - 16;
+    h += `<text class="rl" data-room="${r}" x="${cx}" y="${cy}" text-anchor="middle">R${r}</text>`;
+  }
+  for (const p of F.ent) h += `<g transform="translate(${p[0]} ${p[1]})"><circle r="13" fill="#06d6a0" stroke="#fff" stroke-width="2"/><text y="5" text-anchor="middle" font-size="14" font-weight="800" fill="#062">S</text></g>`;
+  for (const p of F.exit) h += `<g transform="translate(${p[0]} ${p[1]})"><rect x="-13" y="-13" width="26" height="26" rx="5" fill="#e3b55b" stroke="#fff" stroke-width="2"/><text y="5" text-anchor="middle" font-size="13" font-weight="800" fill="#321">EX</text></g>`;
+  if (route.length){
+    h += `<polyline points="${route.map(p => p.x + "," + p.y).join(" ")}" fill="none" stroke="#ff4d4d" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/>`;
+    route.forEach((p, i) => { h += `<g transform="translate(${p.x} ${p.y})"><circle r="11" fill="#ff4d4d" stroke="#fff" stroke-width="2"/><text y="4.5" text-anchor="middle" font-size="12" font-weight="800" fill="#fff">${i + 1}</text></g>`; });
+  }
+  svg.innerHTML = h;
+  // side list
+  $("#rooms").innerHTML = rooms(F).map(([r, gs]) => `<div class="room" data-room="${r}"><div class="rh"><span class="sw" style="background:${roomColor(r)}"></span>${roomName(r, gs)}<span class="mute" style="font-weight:500">· ${(t => t + " monster" + (t == 1 ? "" : "s"))(gs.reduce((a, g) => a + g.per[S.l][2], 0))}</span></div>
+    ${packRows(gs).map(({g, gs: grp, lv, hp, n, spots, k}) => `<div class="grp" data-g="${grp.map(x => F.groups.indexOf(x)).join(" ")}"><span class="nm">${esc(g.n)}${g.boss ? ' <span class="proto">boss</span>' : ""}</span><span class="ct">${n}${n < spots ? `<span class="mute"> of ${spots} spots</span>` : ""}</span><span class="sub">Lv ${lv ?? "?"} · HP ${fmt(hp)}${k > 1 ? ` · ${k} groups` : ""}${g.minp ? ` · only with ${g.minp}+ players` : ""}${g.rep ? " · respawns" : ""}</span></div>`).join("")}</div>`).join("");
+  $("#route").innerHTML = route.map((p, i) => `<li><b>${i + 1}</b><input data-i="${i}" value="${esc(p.t || "")}" placeholder="skill / note"></li>`).join("");
+  $("#rhint").style.display = route.length ? "none" : "";
+  $("#draw").classList.toggle("on", S.draw); $("#draw").textContent = S.draw ? "✎ Drawing… (click map)" : "✎ Draw route";
+}
+function focus(sel, on){
+  document.querySelectorAll(".dot,.ch,.rl").forEach(el => el.classList.toggle("dim", on && !el.matches(sel)));
+  document.querySelectorAll(".dot").forEach(el => el.classList.toggle("hi", on && el.matches(sel) && sel.startsWith(".dot[data-g")));
+}
+document.addEventListener("click", e => {
+  const b = e.target.closest("button"); if (!b) return;
+  if (b.dataset.f != null){ S.f = +b.dataset.f; route = loadRoute(); render(); }
+  else if (b.dataset.l != null){ S.l = +b.dataset.l; render(); }
+  else if (b.id == "draw"){ S.draw = !S.draw; render(); }
+  else if (b.id == "undo"){ route.pop(); saveRoute(route); render(); }
+  else if (b.id == "clear"){ if (!route.length || confirm("Clear this route?")){ route = []; saveRoute(route); render(); } }
+  else if (b.id == "copy"){
+    const t = `${DATA.n} — ${DATA.floors[S.f].label} route\n` + route.map((p, i) => `${i + 1}. ${p.t || "-"}`).join("\n");
+    navigator.clipboard.writeText(t).then(() => { b.textContent = "Copied"; setTimeout(() => b.textContent = "Copy as text", 1200); });
+  }
+});
+$("#showch").addEventListener("change", e => { S.ch = e.target.checked; render(); });
+$("#map").addEventListener("click", e => {
+  if (!S.draw) return;
+  const svg = $("#map"), pt = svg.createSVGPoint(); pt.x = e.clientX; pt.y = e.clientY;
+  const p = pt.matrixTransform(svg.getScreenCTM().inverse());
+  route.push({x: Math.round(p.x), y: Math.round(p.y), t: ""}); saveRoute(route); render();
+  const inp = document.querySelector(`#route input[data-i="${route.length - 1}"]`); if (inp) inp.focus({preventScroll: true});
+});
+$("#route").addEventListener("input", e => { const i = +e.target.dataset.i; if (route[i]){ route[i].t = e.target.value; saveRoute(route); } });
+// hover: tooltip on dots, highlight from the list
+const tip = $("#tip");
+$("#map").addEventListener("mousemove", e => {
+  const d = e.target.closest(".dot");
+  if (!d){ tip.style.display = "none"; return; }
+  const g = DATA.floors[S.f].groups[+d.dataset.g], [lv, hp, n] = g.per[S.l];
+  tip.innerHTML = `<b>${esc(g.n)}</b><br><span class="mute">Room ${g.room || "?"} · Lv ${lv ?? "?"} · HP ${fmt(hp)}</span><br>${n} spawn${n > 1 ? "s" : ""} · ${g.p.length} spot${g.p.length > 1 ? "s" : ""} in this group`;
+  tip.style.display = "block"; tip.style.left = Math.min(e.clientX + 14, innerWidth - 270) + "px"; tip.style.top = e.clientY + 14 + "px";
+});
+$("#map").addEventListener("mouseleave", () => tip.style.display = "none");
+$("#rooms").addEventListener("mouseover", e => {
+  const g = e.target.closest(".grp"), r = e.target.closest(".room");
+  if (g) focus(g.dataset.g.split(" ").map(i => `.dot[data-g="${i}"]`).join(","), true);
+  else if (r) focus(`[data-room="${r.dataset.room}"]`, true);
+});
+$("#rooms").addEventListener("mouseleave", () => focus("", false));
+route = loadRoute(); render();
+</script>
+</body>
+</html>
