@@ -104,7 +104,7 @@ function supRow(sk, st, opts){
     const per = Math.trunc(e.bp ? Math.max((e.h || 0) + 10 * (st.maxAtk - e.bp) / 9999, 2) : (e.h || 0));
     const ticks = e.t ? Math.floor(e.t / 1000) : 0, land = supMndChance(e.mnd, st.mnd);
     const n1 = v => { const r = Math.round(v * 10) / 10; return Number.isInteger(r) ? fmt(r) : r.toFixed(1); };
-    lines.push(`<div class="su-l"><span class="su-k heal">SP regen</span><b>+${ticks ? fmt(Math.round(per * ticks)) : n1(per)}</b> SP${ticks ? " total" : "/s"} <span class="mute">${ticks ? `(+${n1(per)} every second for ${supSec(e.t)}${e.bp ? ` · ${fmt(e.h || 0)} base + ${n1(per - (e.h || 0))} from ATK` : ""})` : ""}${e.self ? " (on you)" : ""}</span>
+    lines.push(`<div class="su-l"><span class="su-k heal">SP regen</span><b>+${n1(per)} SP/s</b> <span class="mute">(${ticks ? `${fmt(Math.round(per * ticks))} total over ${supSec(e.t)}` : ""}${ticks && e.bp ? " · " : ""}${e.bp ? `${fmt(e.h || 0)} base + ${n1(per - (e.h || 0))} from ATK` : ""})${e.self ? " (on you)" : ""}</span>
       ${e.mnd ? `<span class="su-m ${land < 1 ? "bad" : ""}">${land < 1 ? `${Math.round(land * 100)}% to land · ` : ""}MND ${st.mnd}/${e.mnd}</span>` : ""}</div>`);
   }
   return `<tr><td class="su-n"><a href="#/skill/${sk.id}">${esc(sk.n)}</a>${sk.o ? ` <span class="badge b-elite">OUGI</span>` : ""}
