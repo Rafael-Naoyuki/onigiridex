@@ -99,8 +99,9 @@ function supRow(sk, st, opts){
     lines.push(`<div class="su-l"><span class="su-k heal">HP regen</span><b>+${fmt(e.h || 0)}</b><span class="mute"> every second${e.t ? ` for ${supSec(e.t)}` : ""}${e.self ? " (on you)" : ""}</span><span class="su-m" title="Raw value from the skill file; not checked in game yet">unconfirmed unit</span></div>`);
   }
   for (const e of su.e.filter(e => e.k == "spregen")){
-    // server (AttackEffect SP_HEALING): heal + 10 x (max ATK - base ATK) / 9999 per tick, at least 2; one tick every second
-    const per = e.bp ? Math.max((e.h || 0) + 10 * (st.maxAtk - e.bp) / 9999, 2) : (e.h || 0);
+    // server (AttackEffect SP_HEALING): heal + 10 x (max ATK - base ATK) / 9999 per tick, at least 2, kept as a whole number;
+    // one tick every second. Checked in game: Meditation V at 80,801 max ATK = 15 + 79.8 -> +94 per second
+    const per = Math.trunc(e.bp ? Math.max((e.h || 0) + 10 * (st.maxAtk - e.bp) / 9999, 2) : (e.h || 0));
     const ticks = e.t ? Math.floor(e.t / 1000) : 0, land = supMndChance(e.mnd, st.mnd);
     const n1 = v => { const r = Math.round(v * 10) / 10; return Number.isInteger(r) ? fmt(r) : r.toFixed(1); };
     lines.push(`<div class="su-l"><span class="su-k heal">SP regen</span><b>+${ticks ? fmt(Math.round(per * ticks)) : n1(per)}</b> SP${ticks ? " total" : "/s"} <span class="mute">${ticks ? `(+${n1(per)} every second for ${supSec(e.t)}${e.bp ? ` · ${fmt(e.h || 0)} base + ${n1(per - (e.h || 0))} from ATK` : ""})` : ""}${e.self ? " (on you)" : ""}</span>
