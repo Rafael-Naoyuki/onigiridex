@@ -153,9 +153,11 @@ input[type=number],input[type=text],select{background-color:var(--card);border-c
 :root[data-theme="light"] .eqsec.mag{background:color-mix(in srgb,#5f8d4e 10%,var(--bg2))}
 :root[data-theme="light"] .tile.hl{background:linear-gradient(135deg,color-mix(in srgb,var(--accent) 12%,var(--card)),var(--card))}
 ::-webkit-scrollbar-thumb{background:color-mix(in srgb,var(--gold) 35%,var(--line2))}
-.dtabs{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}
-.dtabs::-webkit-scrollbar{display:none}
-.dtabs button{font-size:12px;padding:6px 8px;white-space:nowrap;flex:none}
+.dtabs{flex-wrap:wrap}
+.dtabs button{font-size:12px;padding:6px 6px;white-space:nowrap;flex:1 0 auto}
+/* narrow panel: an even 4 + 3 instead of one tab left alone on the second row */
+.dpanel{container:dpanel/inline-size}
+@container dpanel (max-width:450px){.dtabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr))}}
 
 /* game logo (鬼斬) */
 .brand .mark{width:48px;height:48px;border-radius:0;box-shadow:none;background:none;filter:drop-shadow(0 2px 6px rgba(0,0,0,.6))}
