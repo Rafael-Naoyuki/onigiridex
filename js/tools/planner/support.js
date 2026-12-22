@@ -75,8 +75,9 @@ function supRow(sk, st, opts){
   const su = sk.su, cd = supCd(sk, st), lines = [];
   for (const e of su.e.filter(e => e.k == "heal")){
     const h = supHeal(sk, e, st), pen = st.mndRate(e.mnd);
-    lines.push(`<div class="su-l"><span class="su-k heal">Heal</span><b>${supNum(h.avg)}</b> HP <span class="mute">(${supNum(h.lo)}–${supNum(h.hi)}) · ${(h.avg / st.hp * 100).toFixed(1)}% of your HP · ${supNum(h.avg / cd)} HP/s</span>
-      ${e.mnd ? `<span class="su-m ${pen < 1 ? "bad" : ""}" title="Heal is multiplied by ${pen} when your MND is below ${e.mnd}">MND ${st.mnd}/${e.mnd}${pen < 1 ? ` · ×${pen}` : ""}</span>` : ""}</div>`);
+    const spread = h.avg > 0 && (h.hi - h.lo) / h.avg > 0.02;
+    lines.push(`<div class="su-l"><span class="su-k heal">Heal</span><b>${supNum(h.avg)} HP</b><span class="mute su-d">${(h.avg / st.hp * 100).toFixed(1)}% of your HP · ${supNum(h.avg / cd)} HP/s${spread ? ` · ${supNum(h.lo)}–${supNum(h.hi)} by ATK roll` : ""}</span>
+      ${e.mnd && pen < 1 ? `<span class="su-m bad" title="Heal is multiplied by ${pen} when your MND is below ${e.mnd}">MND ${st.mnd}/${e.mnd} · ×${pen}</span>` : ""}</div>`);
   }
   for (const grp of supBuffGroups(su.e.filter(e => e.k == "buff"), st)){
     const any = grp.cur || grp.maybe || grp.tiers[0], neg = any.v < 0, pct = any.m != "add" || (SUP_STAT[any.s] != null && PCT_SEC.has(SUP_STAT[any.s]));
@@ -104,12 +105,12 @@ function supRow(sk, st, opts){
     const per = Math.trunc(e.bp ? Math.max((e.h || 0) + 10 * (st.maxAtk - e.bp) / 9999, 2) : (e.h || 0));
     const ticks = e.t ? Math.floor(e.t / 1000) : 0, land = supMndChance(e.mnd, st.mnd);
     const n1 = v => { const r = Math.round(v * 10) / 10; return Number.isInteger(r) ? fmt(r) : r.toFixed(1); };
-    lines.push(`<div class="su-l"><span class="su-k heal">SP regen</span><b>+${n1(per)} SP/s</b> <span class="mute">(${ticks ? `${fmt(Math.round(per * ticks))} total over ${supSec(e.t)}` : ""}${ticks && e.bp ? " · " : ""}${e.bp ? `${fmt(e.h || 0)} base + ${n1(per - (e.h || 0))} from ATK` : ""})${e.self ? " (on you)" : ""}</span>
-      ${e.mnd ? `<span class="su-m ${land < 1 ? "bad" : ""}">${land < 1 ? `${Math.round(land * 100)}% to land · ` : ""}MND ${st.mnd}/${e.mnd}</span>` : ""}</div>`);
+    lines.push(`<div class="su-l"><span class="su-k heal">SP regen</span><b>+${n1(per)} SP/s</b> <span class="mute su-d">${[ticks ? `${fmt(Math.round(per * ticks))} total over ${supSec(e.t)}` : "", e.bp && per - (e.h || 0) >= 1 ? `${fmt(e.h || 0)} base + ${n1(per - (e.h || 0))} from ATK` : ""].filter(Boolean).join(" · ")}${e.self ? " (on you)" : ""}</span>
+      ${e.mnd && land < 1 ? `<span class="su-m bad">${Math.round(land * 100)}% to land · MND ${st.mnd}/${e.mnd}</span>` : ""}</div>`);
   }
-  return `<tr><td class="su-n"><a href="#/skill/${sk.id}">${esc(sk.n)}</a>${sk.o ? ` <span class="badge b-elite">OUGI</span>` : ""}
-      <div class="mute dm-sub">${SUP_TG[su.tg] || esc(su.tg)} · ${cd.toFixed(1)}s cooldown${opts.own ? "" : ` · rank ${sk.r}`}</div></td>
-    <td>${lines.join("")}</td></tr>`;
+  return `<div class="su-row"><div class="su-n"><a href="#/skill/${sk.id}">${esc(sk.n)}</a>${sk.o ? ` <span class="badge b-elite">OUGI</span>` : ""}${opts.n > 1 ? ` <span class="su-x" title="This skill is on your bar ${opts.n} times">×${opts.n}</span>` : ""}
+      <div class="mute dm-sub">${SUP_TG[su.tg] || esc(su.tg)} · ${cd.toFixed(1)}s cooldown${opts.own ? "" : ` · rank ${sk.r}`}</div></div>
+    <div class="su-fx">${lines.join("")}</div></div>`;
 }
 
 // a skill someone can really have: in ikzki's sheet, on a weapon, or its skill card drops / is sold somewhere.
@@ -126,7 +127,10 @@ function buildSupportPanel(r){
   const W = BUILD.weapons[BUILD.active];
   if (!r.weapon) return `<div class="mute" style="padding:10px 2px">Pick a weapon first.</div>`;
   const st = supStats(r);
-  const own = W ? [...(W.skills || []), ...(W.ougi || [])].map(id => SKBY[id]).filter(sk => sk && sk.su) : [];
+  // one row per skill; copies on the bar are counted, not repeated
+  const ownN = new Map();
+  for (const id of W ? [...(W.skills || []), ...(W.ougi || [])] : []){ const sk = SKBY[id]; if (sk && sk.su) ownN.set(sk, (ownN.get(sk) || 0) + 1); }
+  const own = [...ownN.keys()];
   const ownIds = new Set(own.map(s => s.id));
   const showAll = !!UI.supAll;
   // other support skills of this weapon type: highest rank of each skill line (same name without the roman numeral)
@@ -149,7 +153,7 @@ function buildSupportPanel(r){
       <span><i>MND</i><b>${st.mnd}</b></span><span><i>ATK</i><b>${fmt(st.minAtk)}–${fmt(st.maxAtk)}</b></span><span><i>Max HP</i><b>${fmt(st.hp)}</b></span><span><i>CT cut</i><b>${st.cdc}%</b></span>
       <label class="chk su-all"><input type="checkbox" id="supall" ${showAll ? "checked" : ""}> Every ${esc(CATS[r.cat])} support skill</label>
     </div>`;
-  const tbl = list => `<table class="dm-tbl su-tbl"><thead><tr><th>Skill</th><th>Effect with this build</th></tr></thead><tbody>${list.map(sk => supRow(sk, st, {own: ownIds.has(sk.id)})).join("")}</tbody></table>`;
+  const tbl = list => `<div class="su-list">${list.map(sk => supRow(sk, st, {own: ownIds.has(sk.id), n: ownN.get(sk) || 1})).join("")}</div>`;
   return `${head}
     ${own.length ? tbl(own) : `<div class="mute" style="padding:10px 2px">None of the active weapon's skills heal, buff or revive.${showAll ? "" : " Tick the box above to see every one this weapon type has."}</div>`}
     ${showAll ? `<h4 class="su-h">Other ${esc(CATS[r.cat])} support skills <span class="count">${others.length}</span></h4>${others.length ? tbl(others) : `<div class="mute">None.</div>`}
