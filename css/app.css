@@ -771,6 +771,8 @@ h2{font-size:15.5px;margin:30px 0 12px}
 /* ---------- tabs ---------- */
 .tabs{gap:4px;margin:6px 0 18px}
 .tabs a,.tabs button{padding:9px 12px;border-radius:8px 8px 0 0}
+@media (max-width:700px){.tabs{flex-wrap:wrap;overflow-x:visible}}
+.bigsearch kbd{white-space:nowrap;flex:none}
 .tabs a:hover,.tabs button:hover{background:var(--card)}
 
 /* ---------- badges / chips ---------- */
@@ -1126,9 +1128,10 @@ main:has(.bp8-page){padding-top:14px;padding-bottom:14px}
 
 /* ---------- magatama dissolution ---------- */
 .dis{display:grid;grid-template-columns:360px minmax(0,1fr);gap:18px;align-items:start}
-@media (max-width:900px){.dis{grid-template-columns:1fr}}
+@media (max-width:900px){.dis{grid-template-columns:minmax(0,1fr)}}
 .dis-list{position:sticky;top:calc(var(--hdr,58px) + 16px);max-height:calc(100vh - var(--hdr,58px) - 32px);display:flex;flex-direction:column}
 .dis-list input{width:100%}
+@media (max-width:900px){.dis-list{position:static;max-height:55vh;min-width:0}.dis-list .seg{flex-wrap:wrap}}
 .dlist{overflow:auto;display:flex;flex-direction:column;gap:2px;min-height:0;flex:1}
 .drow{display:flex;align-items:center;gap:9px;border:1px solid transparent;background:none;border-radius:8px;padding:5px 8px;cursor:pointer;text-align:left;color:var(--ink);width:100%}
 .drow:hover{background:var(--bg2)}
@@ -1156,7 +1159,7 @@ main:has(.bp8-page){padding-top:14px;padding-bottom:14px}
 .dg .ico{width:16px;height:16px;transform:scale(.67);transform-origin:center;margin:-4px}
 .dg span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:150px}
 .dgm{color:var(--faint);font-weight:700}
-.dis{grid-template-columns:420px minmax(0,1fr)}
+@media (min-width:901px){.dis{grid-template-columns:420px minmax(0,1fr)}}
 .dgl{color:var(--faint);font-weight:700;margin-right:2px}
 
 .pool{margin-top:10px}
