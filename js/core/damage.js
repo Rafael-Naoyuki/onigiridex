@@ -37,7 +37,7 @@ function targetStats(){
     if (v){
       const d = t.did != null ? DUNBY[t.did] : null, L = d && t.diff != null ? d.L[t.diff] : null;
       const fix = {}; (L?.rules || []).forEach(o => { if (o.p == "SecondaryStatusFixed") fix[o.statusType] = o.fixedValue; });
-      const sub = d ? `${d.n} · ${DIFFS[t.diff]} · Lv ${v[0]}` : `${describeVar(t.vname)} · Lv ${v[0]}`;
+      const sub = d ? `${d.n} · ${DIFFS[t.diff]} · Lv ${v[0]}` : `${describeVar(t.vname, t.eid)} · Lv ${v[0]}`;
       return {name:e.n, sub, hp:v[1], def:Math.min(v[3], 65535), defRaw:v[3], res:v[5], cov:!!v[18], wcut:v[19]||null, decay:v[20]||null, decayBda:!!v[21], cav:v[14]||0, atkCut:v[15]||0, mhc:v[16]||0, crc:v[17]||0, phases:v[10], eid:t.eid, vname:t.vname,
         did:t.did, diff:t.diff, fix, rules:L?.rules || [], timeLimit:L ? (L.tl || d.tl || 0) : 0};
     }

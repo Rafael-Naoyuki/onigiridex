@@ -5,7 +5,7 @@ function viewFarm(){
   setCrumbs([["Tools"], ["Farm Finder"]]);
   const party = S.party;
   const chosen = FARM.items.filter(i => ITEMS[i]);
-  app.innerHTML = `${ph({title:"Farm Finder", sub:"Add the items you want: every dungeon and difficulty is ranked by the chance to get them in one full clear, with the server's real spawn counts.", actions: partySeg()})}
+  app.innerHTML = `${ph({title:"Farm Finder", sub:"Add the items you want: every dungeon and difficulty is ranked by the chance to get them in one full clear, with the server's real spawn counts. The drop boost only counts for monster drops, not clear rewards.", actions: boostSel() + partySeg()})}
   <div class="card" style="margin-bottom:14px">
     <div class="picker" style="max-width:620px;position:relative"><input type="text" id="fq" placeholder="Add an item… (type 2+ letters)" style="width:100%" autocomplete="off"><div class="sugg" id="fsugg"></div></div>
     <div class="chips" id="fchips" style="margin-top:10px">${chosen.map(i => `<span class="chip x" data-rm="${i}" title="Remove">${icon(ITEMS[i])} <b>${esc(ITEMS[i][0])}</b> ✕</span>`).join("") || `<span class="mute" style="font-size:12.5px">No items yet — add some above, or press "Farm" on any item.</span>`}</div>

@@ -87,7 +87,7 @@ function howToGet(i){
   if (b) parts.push(`drop ${pct(b.p)}${b.did ? ` <span class="mute">${esc(DUNBY[b.did].n)}</span>` : ""}`);
   const sh = (SHOP_SELL[i] || []).length; if (sh) parts.push(`<a href="#/item/${i}?tab=shops">${sh} shop${sh > 1 ? "s" : ""}</a>`);
   const bx = (BOX_FROM[i] || []).length; if (bx) parts.push(`<a href="#/item/${i}?tab=shops">${bx} box${bx > 1 ? "es" : ""}</a>`);
-  if (COMMON_FROM[i]) parts.push(`<a href="#/item/${i}">every monster ${pct(COMMON_FROM[i].dun)}</a>`);
+  if (COMMON_FROM[i]) parts.push(`<a href="#/item/${i}">every monster ${pct(boostP(COMMON_FROM[i].dun))}</a>`);
   if (MIRO_FROM[i]) parts.push(`<a href="#/item/${i}?tab=shops">Miroku Lv ${MIRO_FROM[i][0].lv}+</a>`);
   if (typeof RCP_MAKE != "undefined" && RCP_MAKE[i]) parts.push(`<a href="#/item/${i}">craft</a>`);
   return parts.join(" · ") || `<span class="faint">event / quest / cash</span>`;
@@ -180,13 +180,14 @@ function viewItem(i, qs){
   setCrumbs([["Items", "#/items"], [KIND[it[2]] || "Item"], [it[0]]]);
   remember(`#/item/${i}`, it[0], KIND[it[2]] || "Item");
   const all = itemSources(S.party);
-  const src = (all[i] || []).slice();
+  const real = r => r.did == null || isPlayable(DUNBY[r.did]);   // leaves out test dungeons
+  const src = (all[i] || []).filter(real);
   const mons = src.filter(r => r.t == "m"), ranks = src.filter(r => r.t == "r"), fields = src.filter(r => r.t == "f"), unk = src.filter(r => r.t == "u");
   const keyed = new Map();
   for (const r of mons){ const k = r.eid + "|" + r.did + "|" + r.diff; const c = keyed.get(k); if (!c || r.p > c.p) keyed.set(k, r); }
   // also places where it only drops with a bigger party
   for (let pp = 1; pp <= 5; pp++){ if (pp == S.party) continue;
-    for (const r of (itemSources(pp)[i] || [])){ if (r.t != "m") continue; const k = r.eid + "|" + r.did + "|" + r.diff; if (!keyed.has(k)) keyed.set(k, Object.assign({}, r, {otherParty: true})); } }
+    for (const r of (itemSources(pp)[i] || [])){ if (r.t != "m" || !real(r)) continue; const k = r.eid + "|" + r.did + "|" + r.diff; if (!keyed.has(k)) keyed.set(k, Object.assign({}, r, {otherParty: true})); } }
   const fdiff = qs.get("d") != null ? +qs.get("d") : -1;
   const rows = [...keyed.values()].filter(r => fdiff < 0 || r.diff == fdiff).sort((a, b) => b.p - a.p);
   const unkContents = it[2] == 13 ? D.unk[it[3]] : null;
@@ -256,7 +257,7 @@ function viewItem(i, qs){
   } else if (tab == "ranks"){
     body = `<div class="wrap"><table class="tbl"><thead><tr><th>Dungeon</th><th>Difficulty</th><th>Rank</th><th class="r">Chance</th></tr></thead><tbody>${ranks.sort((a, b) => b.p - a.p).slice(0, 200).map(r => `<tr><td>${dunLink(r.did)}</td><td><span class="chip d${r.diff}"><b>${DIFFS[r.diff]}</b></span></td><td>${esc(r.rank)}</td><td class="r">${pct(r.p)}</td></tr>`).join("")}</tbody></table></div>`;
   } else {
-    body = `<div class="ctlbar"><div class="seg diff">${[-1,0,1,2,3].map(dd => `<a class="${dd == fdiff ? "on" : ""}" style="padding:5px 12px;border-radius:7px;font-weight:600;font-size:12.5px;color:${dd == fdiff ? "var(--ink)" : "var(--mute)"};${dd == fdiff ? "background:var(--card2)" : ""}" href="${base}?tab=monsters&d=${dd}">${dd < 0 ? "All" : DIFFS[dd]}</a>`).join("")}</div></div>
+    body = `<div class="ctlbar"${keyed.size ? "" : ` style="display:none"`}><div class="seg diff">${[-1,0,1,2,3].filter(dd => dd < 0 || dd == fdiff || [...keyed.values()].some(r => r.diff == dd)).map(dd => `<a class="${dd == fdiff ? "on" : ""}" style="padding:5px 12px;border-radius:7px;font-weight:600;font-size:12.5px;color:${dd == fdiff ? "var(--ink)" : "var(--mute)"};${dd == fdiff ? "background:var(--card2)" : ""}" href="${base}?tab=monsters&d=${dd}">${dd < 0 ? "All" : DIFFS[dd]}</a>`).join("")}</div></div>
       ${groups.size ? `<div class="wrap"><table class="tbl dgtbl"><thead><tr><th>Dungeon</th><th>Difficulty</th><th class="r">Rec. Lv</th>
         <th class="r"><span class="tip" title="Monsters in one full clear that can drop it. Hover for the list, click to open it.">Mobs</span></th>
         <th class="r"><span class="tip" title="Smallest party where it can drop (monster versions change with the party size)">Players</span></th>
@@ -273,13 +274,13 @@ function viewItem(i, qs){
             <td class="r num">${playersCell(di)}${gated ? `<div class="needp-sub">party of ${S.party} is too small</div>` : ""}</td><td class="r">${pct(best)}</td><td class="r">${pct(per)}${oneIn(per)}</td></tr>
           <tr class="mobrow" data-mobrow="${n}" hidden><td colspan="7"><div class="moblist">${mons.map(({r, c}) => `<div class="mobi">${enemyLink(r.eid)}${r.boss ? ` <span class="badge b-boss">BOSS</span>` : ""}${r.metal ? ` <span class="badge b-metal">RARE</span>` : ""}
               <span class="mute">×${fmt(c)} per run</span><span class="mobp">${pct(r.p)} / kill${rollsTxt(r.rolls)}</span></div>`).join("")}</div></td></tr>`; }).join("")}
-      </tbody></table></div>${groups.size > 250 ? `<div class="mute" style="margin-top:6px">Showing 250 of ${groups.size}.</div>` : ""}` : emptyState("No monster drops this", fdiff >= 0 ? "on this difficulty" : "")}`;
+      </tbody></table></div>${groups.size > 250 ? `<div class="mute" style="margin-top:6px">Showing 250 of ${groups.size}.</div>` : ""}` : (COMMON_FROM[i] ? emptyState("No dungeon has a special rate for it", "Any monster can drop it, at the chance shown above.") : emptyState("No monster drops this", fdiff >= 0 ? "on this difficulty" : ""))}`;
   }
   app.innerHTML = `${ph({k: esc(KIND[it[2]] || "Item"), icon: icon(it), title: `<span class="rk-${it[4]}"><span class="nm">${esc(it[0])}</span></span>`, jp: it[1],
-      chips: `${it[4] >= 0 ? `<span class="chip">Rank <b>${"CBAS"[it[4]]}</b></span>` : ""}${it[6] > 1 ? `<span class="chip">Req. Lv <b>${it[6]}</b></span>` : ""}${[[groups.size, "dungeon"], [fields.length, "field map"], [ranks.length, "clear reward"], [sells.length, "shop"], [fromBox.length, "box", "es"], [disFrom.length, "dissolution", "s"], [makes.length, "recipe"]].filter(([n]) => n).map(([n, w, pl]) => `<span class="chip"><b>${n}</b> ${w}${n > 1 ? (pl || "s") : ""}</span>`).join("")}${COMMON_FROM[i] ? `<span class="chip">Every monster <b>${pct(COMMON_FROM[i].dun)}</b></span>` : ""}${miro.length ? `<a class="chip" href="#/item/${i}?tab=shops">Miroku <b>Lv ${miro[0].lv}+</b></a>` : ""}${!(groups.size || fields.length || ranks.length || sells.length || fromBox.length || disFrom.length || makes.length || miro.length || COMMON_FROM[i]) ? `<span class="chip">no known source</span>` : ""}`,
-      actions: `${src.length ? `${partySeg()}<button class="btn pri" id="farmThis">Open in Farm Finder</button>` : ""}${RCP_MAKE[i] ? `<button class="btn" id="planThis" title="Add to the Farm Planner">+ Farm Planner</button>` : ""}`})}
+      chips: `${it[4] >= 0 ? `<span class="chip">Rank <b>${"CBAS"[it[4]]}</b></span>` : ""}${it[6] > 1 ? `<span class="chip">Req. Lv <b>${it[6]}</b></span>` : ""}${[[groups.size, "dungeon"], [fields.length, "field map"], [ranks.length, "clear reward"], [sells.length, "shop"], [fromBox.length, "box", "es"], [disFrom.length, "dissolution", "s"], [makes.length, "recipe"]].filter(([n]) => n).map(([n, w, pl]) => `<span class="chip"><b>${n}</b> ${w}${n > 1 ? (pl || "s") : ""}</span>`).join("")}${COMMON_FROM[i] ? `<span class="chip">Every monster <b>${pct(boostP(COMMON_FROM[i].dun))}</b></span>` : ""}${miro.length ? `<a class="chip" href="#/item/${i}?tab=shops">Miroku <b>Lv ${miro[0].lv}+</b></a>` : ""}${!(groups.size || fields.length || ranks.length || sells.length || fromBox.length || disFrom.length || makes.length || miro.length || COMMON_FROM[i]) ? `<span class="chip">no known source</span>` : ""}`,
+      actions: `${keyed.size || fields.length || COMMON_FROM[i] ? boostSel() : ""}${src.length ? `${partySeg()}<button class="btn pri" id="farmThis">Open in Farm Finder</button>` : ""}${RCP_MAKE[i] ? `<button class="btn" id="planThis" title="Add to the Farm Planner">+ Farm Planner</button>` : ""}`})}
     ${it[7] && !/^[A-Za-z]+\[/.test(it[7]) ? `<div class="note" style="white-space:pre-line;margin:0 0 14px">${esc(it[7])}</div>` : ""}
-    ${COMMON_FROM[i] ? `<div class="note common-drop"><b>Drops from every monster.</b> Each kill has a ${pct(COMMON_FROM[i].dun)} chance in dungeons and ${pct(COMMON_FROM[i].field)} on field maps, on top of the drop tables below. Drop boosts raise it.</div>` : ""}
+    ${COMMON_FROM[i] ? `<div class="note common-drop"><b>Drops from every monster.</b> Each kill has a ${pct(boostP(COMMON_FROM[i].dun))} chance in dungeons and ${pct(boostP(COMMON_FROM[i].field))} on field maps, on top of the drop tables below.${S.boost ? ` Includes your +${S.boost}% drop boost.` : " Drop boosts raise it."}</div>` : ""}
     ${bonusChips(i, true)}
     ${modelOf(i) ? `<div class="item-top">${modelPanel(i)}<div>${itemStatsPanel(i)}</div></div>` : itemStatsPanel(i)}
     ${best.length ? `<h2 style="margin-top:0">Best places to farm <span class="count">one full clear · party of ${S.party}</span></h2>

@@ -39,7 +39,7 @@ function viewField(sid, qs){
   setCrumbs([["Field maps", "#/fields"], [st.n]]);
   remember(`#/field/${sid}`, st.n, "Field");
   const ms = fieldMons(sid), tab = qs.get("tab") || "monsters";
-  const fDrops = () => `<div class="grid" style="grid-template-columns:repeat(auto-fill,minmax(340px,1fr))">${ms.filter(m => m.drop).map(m => `<div class="card"><h3 style="margin-bottom:8px">${enemyLink(m.eid)} <span class="mute" style="font-weight:500">Lv ${m.v[0]}</span></h3>${dropList(m.v[9])}</div>`).join("")}</div>${commonDropsHtml(true)}`;
+  const fDrops = () => `<div class="boostbar">${boostSel()}</div><div class="grid" style="grid-template-columns:repeat(auto-fill,minmax(340px,1fr))">${ms.filter(m => m.drop).map(m => `<div class="card"><h3 style="margin-bottom:8px">${enemyLink(m.eid)} <span class="mute" style="font-weight:500">Lv ${m.v[0]}</span></h3>${dropList(m.v[9])}</div>`).join("")}</div>${commonDropsHtml(true)}`;
   app.innerHTML = `${ph({k:"Field map", title:esc(st.n), jp:st.j})}
     ${isWide() ? pane("Monsters", monTable(ms, {field:true}), ms.length) + pane("Drops", fDrops()) : tabsBar([{id:"monsters", label:"Monsters", n:ms.length}, {id:"drops", label:"Drops"}], tab, `#/field/${sid}`) + (tab == "drops" ? fDrops() : monTable(ms, {field:true}))}`;
 }

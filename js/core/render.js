@@ -87,7 +87,7 @@ function hpPanel(v){
 }
 function skillAttrChips(a){ return `<div class="attrs">${a.map(([i, r]) => `<span class="at neu" style="color:${ATTR_COLORS[i]}">${r}% ${ATTRS[i][0]}</span>`).join("")}</div>`; }
 function natureTag(e){ const n = NATURES[e.na]; return n ? `${n[0]} <span class="jp">${n[1]}</span>` : "—"; }
-function describeVar(nm){ const m = nm.match(/^(.*)_(\d)_(\d)$/); return m ? `${DIFFS[m[2]]||m[2]} · ${m[3]}P` : "Base version"; }
+function describeVar(nm, id){ const m = nm.match(/^(.*)_(\d)_(\d)$/), df = m && id != null && verDiff(id, nm) >= 0 ? verDiff(id, nm) : m && m[2]; return m ? `${DIFFS[df]||df} · ${m[3]}P` : "Base version"; }
 // quick "100% hit" with My ATK
 const mDef = v => Math.min(v[3], 65535);   // game STATUS_LIMIT
 function recAtk(v){ return 2 * mDef(v); }

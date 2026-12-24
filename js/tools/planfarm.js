@@ -278,7 +278,7 @@ function viewPlan(){
         ${farmable.length ? `<button class="btn pri sm" id="pfarm" title="Best dungeons for every raw material that drops">Open ${farmable.length} in Farm Finder</button>` : ""}</div></div>
       ${PLAN.grp != "place" ? `<div class="wrap"><table class="tbl plan-tbl"><thead><tr><th>Item</th><th class="r">Need</th><th class="r">Have</th><th class="r">Missing</th><th>How to get</th></tr></thead><tbody>
         ${planGroups(res.gross)}
-      </tbody></table></div>` : `<div class="hint">Materials are grouped by the dungeon where you get the most of them at once (party of ${S.party}). “Runs” is the average number of full clears to collect what is missing.</div>${planPlaces(res.gross)}`}
+      </tbody></table></div>` : `<div class="hint">Materials are grouped by the dungeon where you get the most of them at once (party of ${S.party}). “Runs” is the average number of full clears to collect what is missing.</div><div class="boostbar">${boostSel()}</div>${planPlaces(res.gross)}`}
       ${recList.length ? `<details class="plan-rec" id="precs" ${PLAN.showRec ? "open" : ""}><summary><h3 class="plan-sub">Recipes needed <span class="mute">${recList.length}</span></h3><span class="plan-rec-t">${PLAN.showRec ? "Hide" : "Show"}</span></summary>
       <div class="wrap"><table class="tbl plan-tbl"><thead><tr><th>Recipe</th><th class="r">Crafts</th><th>How to get</th></tr></thead><tbody>
         ${recList.map(([i, c]) => `<tr><td class="name">${itemLink(i)}</td><td class="r num">${fmt(c)}</td><td>${gearChips(i, gearSources(i))}</td></tr>`).join("")}

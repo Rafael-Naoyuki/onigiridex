@@ -84,7 +84,7 @@ const boostP = (p, nb) => nb ? p : Math.min(1, p * (1 + (+S.boost || 0) / 100));
 let tableMapCache = [], tableMapBoost = 0;
 function syncBoost(){ if (tableMapBoost !== (+S.boost || 0)){ tableMapCache = []; tableMapBoost = +S.boost || 0; for (const k in itemSrcCache) delete itemSrcCache[k]; } }
 const BOOSTS = [0, 50, 100, 200, 500, 1000];
-const boostSel = () => `<label class="boostsel" title="Drop rate boost from items or events, in %: multiplies every monster drop roll (each roll caps at 100%). Type any value from 0 to 1000.">Drop boost +<input type="number" data-boost min="0" max="1000" step="5" value="${+S.boost||0}" list="boostl" inputmode="numeric">%<datalist id="boostl">${BOOSTS.map(b => `<option value="${b}">`).join("")}</datalist></label>`;
+const boostSel = () => `<label class="boostsel" title="Drop rate boost from items or events, in %: multiplies every monster drop roll (each roll caps at 100%). Clear rewards are not boosted. Type any value from 0 to 1000.">Drop boost +<input type="number" data-boost min="0" max="1000" step="5" value="${+S.boost||0}" list="boostl" inputmode="numeric">%<datalist id="boostl">${BOOSTS.map(b => `<option value="${b}">`).join("")}</datalist></label>`;
 document.addEventListener("change", e => { const s = e.target.closest?.("[data-boost]"); if (!s) return; S.boost = Math.max(0, Math.min(1000, Math.round(+s.value) || 0)); saveS(); const y = scrollY; route(); scrollTo(0, y); });
 function tableMap(ti, nb){   // nb: no boost (dungeon clear rewards)
   if (ti == null || ti < 0) return null;
@@ -137,6 +137,20 @@ function bestAny(src, i){
 }
 
 // enemy -> locations
+// difficulties where each placed monster group really appears: "monster id|group name" -> Set(diff)
+const placedDiffs = {};
+for (const d of DUN) d.L.forEach((L, diff) => { if (L) for (const s of L.f){ const st = ST[s]; if (!st) continue;
+  for (const g of st.m ? [...st.g, st.m] : st.g) (placedDiffs[g[0] + "|" + g[1]] ||= new Set()).add(diff); } });
+// the game files carry versions for difficulties no dungeon has (Forest of Chaos Delirium has no Hell): real difficulty of a version, or -1
+function verDiff(id, nm){
+  const m = nm.match(/^(.*)_(\d)_(\d)$/); if (!m) return null;
+  const used = placedDiffs[id + "|" + m[1]], own = placedDiffs[id + "|" + nm], df = +m[2];
+  if (used?.has(df) || own?.has(df)) return df;
+  if (own) return Math.min(...own);   // a floor that asks for this exact version (Hail Tiamat: Hell version, placed on Oni)
+  if (!used) return df;
+  return df == 2 && used.has(3) && !E[id].v[`${m[1]}_3_${m[3]}`] ? 3 : -1;   // Oni falls back to the Hell version
+}
+const realVersions = (id, keep) => { const all = Object.keys(E[id].v), l = all.filter(nm => nm == keep || verDiff(id, nm) !== -1); return l.length ? l : all; };
 const enemyLoc = {};
 DUN.forEach(d => d.L.forEach(L => { if (!L) return; L.f.forEach(sid => { const st = ST[sid]; if (!st) return;
   st.g.forEach(g => (enemyLoc[g[0]] ||= new Map()).set("d"+d.id, {t:"d", did:d.id}));

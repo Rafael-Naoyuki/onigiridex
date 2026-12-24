@@ -57,7 +57,7 @@ const MON_NOTES = {
 };
 function viewMonster(id, qs){
   const e = E[id]; if (!e) return notFound();
-  const names = Object.keys(e.v);
+  const names = realVersions(id, qs.get("v"));
   if (!names.length){   // listed in the game data but never spawned with stats (cutscene or unused monster)
     setCrumbs([["Monsters", "#/monsters"], [e.n]]);
     app.innerHTML = `${ph({k: "Monster", title: esc(e.n), jp: e.j})}${emptyState("No stats in the game data", "This monster has no level, drops or spawn data. It may only appear in a cutscene or not be used.")}`;
@@ -73,7 +73,7 @@ function viewMonster(id, qs){
   // versions grouped by base name
   const groups = new Map();
   names.forEach(nm => { const base = nm.replace(/_\d_\d$/, ""); (groups.get(base) || groups.set(base, []).get(base)).push(nm); });
-  const verSel = `<select id="vsel">${[...groups.entries()].map(([b, ns]) => `<optgroup label="${esc(b)}">${ns.sort((x, y) => e.v[x][0] - e.v[y][0]).map(nm => `<option value="${esc(nm)}" ${nm == sel ? "selected" : ""}>Lv ${e.v[nm][0]} · ${esc(describeVar(nm))}</option>`).join("")}</optgroup>`).join("")}</select>`;
+  const verSel = `<select id="vsel">${[...groups.entries()].map(([b, ns]) => `<optgroup label="${esc(b)}">${ns.sort((x, y) => e.v[x][0] - e.v[y][0]).map(nm => `<option value="${esc(nm)}" ${nm == sel ? "selected" : ""}>Lv ${e.v[nm][0]} · ${esc(describeVar(nm, id))}</option>`).join("")}</optgroup>`).join("")}</select>`;
   const base = `#/monster/${id}?v=${encodeURIComponent(sel)}`;
   let body;
   const mWhere = () => locs.length ? `<div class="grid">${locs.map(l => l.t == "d" ? `<a class="dcard" href="#/dungeon/${l.did}"><div class="t">${esc(DUNBY[l.did].n)} ${l.metal ? `<span class="badge b-metal">RARE</span>` : ""}</div><div class="boss">${esc(DUNBY[l.did].gn || "")}</div><div class="lvpills">${lvPills(DUNBY[l.did])}</div></a>`

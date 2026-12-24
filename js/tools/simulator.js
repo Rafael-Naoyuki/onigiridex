@@ -212,7 +212,7 @@ function simTargetPicker(tg){
   if (t.t == "enemy" && E[t.eid]){
     const e = E[t.eid];
     return `${search}<div class="sx-rows">
-      <div class="sx-row"><span class="sx-k">Version</span><select id="tvar" aria-label="Monster version">${Object.keys(e.v).sort((a, b) => e.v[a][0] - e.v[b][0]).map(nm => `<option value="${esc(nm)}" ${nm == t.vname ? "selected" : ""}>Lv ${e.v[nm][0]} · ${esc(describeVar(nm))}</option>`).join("")}</select></div>
+      <div class="sx-row"><span class="sx-k">Version</span><select id="tvar" aria-label="Monster version">${realVersions(t.eid, t.vname).sort((a, b) => e.v[a][0] - e.v[b][0]).map(nm => `<option value="${esc(nm)}" ${nm == t.vname ? "selected" : ""}>Lv ${e.v[nm][0]} · ${esc(describeVar(nm))}</option>`).join("")}</select></div>
       <div class="sx-row"><span class="sx-k">Players</span><div class="seg" role="group" aria-label="Players">${[1,2,3,4,5].map(n => `<button class="${simPlayers(tg, SIM) == n ? "on" : ""}" data-splayers="${n}">${n}</button>`).join("")}</div></div>
     </div><div class="hint">This monster is not placed in a dungeon, so pick its version by hand.</div>`;
   }
@@ -422,7 +422,7 @@ function bindSimPanel(){
     box.querySelectorAll("[data-t]").forEach(a => a.onclick = () => {
       const eid = +a.dataset.t, duns = simEnemyDuns(eid);
       if (duns.length){ const cur = duns.find(d => d.id == SIM.tgt.did); simSetTarget((cur || duns.find(d => d.L[+S.diff]) || duns[0]).id, null, eid, false); }
-      else { const e = E[eid], names = Object.keys(e.v); const vn = names.find(n => n.endsWith("_" + S.diff + "_" + simParty())) || names.sort((x, y) => e.v[y][0] - e.v[x][0])[0];
+      else { const e = E[eid], names = realVersions(eid); const vn = names.find(n => n.endsWith("_" + S.diff + "_" + simParty())) || names.sort((x, y) => e.v[y][0] - e.v[x][0])[0];
         SIM.tgt = {t:"enemy", eid, vname:vn, noDun:true}; SIM.players = simParty(); saveSim(); }
       go();
     });
