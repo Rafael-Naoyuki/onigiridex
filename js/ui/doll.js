@@ -89,6 +89,9 @@ void main(){ vec4 c = texture2D(t, u + off); if (c.a < cut) discard; c.rgb = col
   float h = dot(N, normalize(vec3(-.35, .6, .75))) * .5 + .5, e = dot(N.xy, N.xy), s = mix(1., min(h * h * .62 + .44 + N.y * .05 + e * e * .08, 1.08), lit);
   vec3 o = c.rgb * kd * s; if (hasEm > .5) o += texture2D(em, u).rgb; gl_FragColor = vec4(o, (cut != .02 ? 1. : c.a) * op); }`;
 
+// a colour is one number: a palette place, or 100 and up for any mix (hue 0-360, saturation and brightness 0-100)
+const dollMix = (h, s, v) => 100 + h * 10201 + s * 101 + v, DOLL_MIX_MAX = dollMix(360, 100, 100);
+const dollHSV = (pal, n) => n < 100 ? pal[n] : [Math.floor((n - 100) / 10201), Math.floor((n - 100) % 10201 / 101) / 100, (n - 100) % 10201 % 101 / 100];
 const accTime = l => l ? {t0: l[0], t1: l[1], speed: l[2], fin: l[3], fout: l[4], per: l[5], fc: l[6], fci: l[7], fco: l[8]} : null;
 
 class Doll {
@@ -101,7 +104,8 @@ class Doll {
     const T = this.T = window.THREE, r = this.r = new T.WebGLRenderer({antialias: true, alpha: true, preserveDrawingBuffer: false});
     if (!r.capabilities.isWebGL2) throw new Error("This browser has no WebGL 2, which the 3D character needs.");
     r.setPixelRatio(Math.min(devicePixelRatio, 2)); r.outputEncoding = T.LinearEncoding; r.setClearColor(0, 0);
-    this.scene = new T.Scene(); this.root = new T.Group(); this.scene.add(this.root); this.cam = new T.PerspectiveCamera(20, 1, .1, 60);
+    this.scene = new T.Scene(); this.root = new T.Group(); this.root.scale.x = -1; this.scene.add(this.root);      // the game counts X the other way: without this the left arm is on the right
+     this.cam = new T.PerspectiveCamera(20, 1, .1, 60);
     this.white = new T.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1); this.white.needsUpdate = true;
     this.fit = () => { const w = this.stage.clientWidth, h = this.stage.clientHeight; if (!w || !h) return; r.setSize(w, h, false); this.cam.aspect = w / h; this.cam.updateProjectionMatrix(); };
     this.ro = new ResizeObserver(this.fit); this.ro.observe(this.stage); this.fit(); this.stage.prepend(r.domElement); this.input(r.domElement);
@@ -154,7 +158,7 @@ class Doll {
     return this.tex.get(n);
   }
   tint(kind, name){
-    name = name.replace(/^new_/, ""); const c = kind == "hair" && /^hair/.test(name) || kind == "face" && /^(eyelash|beard)/.test(name) ? this.ix.hc[this.look.hc] : kind == "face" && /^eye$/.test(name) ? this.ix.ec[this.look.ec] : null;
+    name = name.replace(/^new_/, ""); const c = kind == "hair" && /^hair/.test(name) || kind == "face" && /^(eyelash|beard)/.test(name) ? dollHSV(this.ix.hc, this.look.hc) : kind == "face" && /^eye$/.test(name) ? dollHSV(this.ix.ec, this.look.ec) : null;
     return c ? [c[0], c[1] * 2, c[2] * 2] : [0, 1, 1];
   }
   /* look: {st, face, hair, hc, ec, body, arm, leg, head, ac: [right, left]}; ids or -1. Only the last call wins. */

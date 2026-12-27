@@ -20,7 +20,8 @@ function oeCheck(ix){   // everything worn exists and fits the body type
   for (const [p] of OE_PARTS) if (l[p] >= 0 && !oeFits(ix.p[p][l[p]], st)) l[p] = -1;
   if (l.body < 0) l.body = n; if (l.leg < 0 && !(ix.p.body[l.body].sp & 4)) l.leg = n;   // body and legs always wear something
   l.ac = [0, 1].map(n => ix.acc.a[l.ac?.[n]]?.[n] >= 0 ? l.ac[n] : -1); OE.slot = OE.slot ? 1 : 0;
-  if (!ix.hc[l.hc]) l.hc = 4; if (!ix.ec[l.ec]) l.ec = 4; return l;
+  for (const k of ["hc", "ec"]) if (!ix[k][l[k]] && !(l[k] >= 100 && l[k] <= DOLL_MIX_MAX)) l[k] = 4;
+  return l;
 }
 const oeCode = l => [l.st, l.face, l.hair, l.hc, l.ec, l.body, l.arm, l.leg, l.head, ...(l.ac?.some(x => x >= 0) ? l.ac : [])].join(".");
 function oeRead(code){ const v = String(code).split(".").map(Number); if (v.length != 9 && v.length != 11 || v.some(x => !Number.isInteger(x)) || !(v[0] >= 0 && v[0] < 8)) return; OE.st = v[0]; OE.sex[oeSex(v[0])] = {face: v[1], hair: v[2], hc: v[3], ec: v[4], body: v[5], arm: v[6], leg: v[7], head: v[8], ac: [v[9] ?? -1, v[10] ?? -1]}; }
@@ -85,9 +86,14 @@ function oeGrid(k){
     <div class="oe-foot"><span>${fmt(all.length)} ${k == "sets" ? "sets" : k == "hair" ? "hairstyles" : k == "face" ? "faces" : k == "acc" ? "accessories" : "pieces"}</span><span>Page ${pg + 1} of ${pages}</span></div>`;
 }
 const oeSearch = k => `<input type="search" class="oe-q" data-oe-q="${k}" placeholder="Search by name" aria-label="Search by name" value="${esc(OE.q[k] || "")}" autocomplete="off" spellcheck="false">`;
-function oeSwatch(k){   // the colour the game's default (reddish brown) texture turns into
-  const pal = AV.ix[k], cur = oeLook()[k];
-  return `<h3 class="oe-h">${k == "hc" ? "Hair color" : "Eye color"}</h3><div class="oe-pal">${pal.map(([h, s, v], i) => { const l = v * (1 - s / 2); return `<button type="button" class="oe-sw ${i == cur ? "on" : ""}" data-oe-col="${k}.${i}" aria-pressed="${i == cur}" aria-label="Color ${i + 1}" style="--c:hsl(${h} ${Math.round(l > 0 && l < 1 ? (v - l) / Math.min(l, 1 - l) * 100 : 0)}% ${Math.round(l * 100)}%)"></button>`; }).join("")}</div>`;
+const oeCss = ([h, s, v]) => { const l = v * (1 - s / 2); return `hsl(${h} ${Math.round(l > 0 && l < 1 ? (v - l) / Math.min(l, 1 - l) * 100 : 0)}% ${Math.round(l * 100)}%)`; };
+const OE_HSV = [["Hue", 360], ["Saturation", 100], ["Brightness", 100]], oeNums = c => [Math.round(c[0]), Math.round(c[1] * 100), Math.round(c[2] * 100)];
+// the tracks show what each bar changes, starting from the colour in use
+const oeTracks = c => [`linear-gradient(90deg,${[0, 60, 120, 180, 240, 300, 360].map(h => oeCss([h, .8, .8])).join()})`, `linear-gradient(90deg,${oeCss([c[0], 0, c[2]])},${oeCss([c[0], 1, c[2]])})`, `linear-gradient(90deg,#000,${oeCss([c[0], c[1], 1])})`];
+function oeSwatch(k){   // the palette of the character screen and the three bars of the beauty salon
+  const pal = AV.ix[k], cur = oeLook()[k], c = dollHSV(pal, cur), n = oeNums(c), tr = oeTracks(c);
+  return `<h3 class="oe-h">${k == "hc" ? "Hair color" : "Eye color"}</h3><div class="oe-pal">${pal.map((p, i) => `<button type="button" class="oe-sw ${i == cur ? "on" : ""}" data-oe-col="${k}.${i}" aria-pressed="${i == cur}" aria-label="Color ${i + 1}" style="--c:${oeCss(p)}"></button>`).join("")}</div>
+    <div class="oe-mix"><i class="oe-now" style="--c:${oeCss(c)}"></i><div>${OE_HSV.map(([t, max], i) => `<label class="oe-bar3"><span>${t}</span><input type="range" min="0" max="${max}" value="${n[i]}" data-oe-hsv="${k}.${i}" style="--t:${tr[i]}"><output>${n[i]}</output></label>`).join("")}</div></div>`;
 }
 const OE_BODY = {
   style: ix => `<div class="oe-styles">${OE_ORDER.map(s => `<button type="button" class="oe-st ${s == OE.st ? "on" : ""}" data-oe-st="${s}" aria-pressed="${s == OE.st}">${esc(ix.st[s].n)}</button>`).join("")}</div>`,
@@ -142,3 +148,11 @@ document.addEventListener("click", e => {
   else if (s.oeAct == "image") oeDoll.image().then(bl => { const a = document.createElement("a"); a.href = URL.createObjectURL(bl); a.download = "onigiri-outfit.png"; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); });
 });
 document.addEventListener("input", e => { const k = e.target.dataset?.oeQ; if (!k) return; OE.q[k] = e.target.value; OE.page[k] = 0; const at = e.target.selectionStart; oePanel(); const n = $(`[data-oe-q="${k}"]`); n.focus({preventScroll: true}); try { n.setSelectionRange(at, at); } catch(_){} });
+// the colour bars: the character follows the hand, the list is not drawn again
+document.addEventListener("input", e => {
+  const k = e.target.dataset?.oeHsv; if (!k || !AV.ix || !oeDoll) return;
+  const p = k.split(".")[0], box = e.target.closest(".oe-mix"), bars = [...box.querySelectorAll("[data-oe-hsv]")], v = bars.map(x => +x.value), l = oeLook(), c = [v[0], v[1] / 100, v[2] / 100], tr = oeTracks(c);
+  l[p] = dollMix(...v); bars.forEach((x, i) => { x.style.setProperty("--t", tr[i]); x.nextElementSibling.value = v[i]; }); box.querySelector(".oe-now").style.setProperty("--c", oeCss(c));
+  box.parentElement.querySelectorAll(".oe-sw.on").forEach(x => { x.classList.remove("on"); x.setAttribute("aria-pressed", "false"); }); oeDoll.recolor({...l});
+});
+document.addEventListener("change", e => { if (e.target.dataset?.oeHsv && oeDoll) oeSave(); });
