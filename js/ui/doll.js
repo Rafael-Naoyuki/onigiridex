@@ -13,7 +13,7 @@ const AV = {
     throw new Error("Could not load " + path);
   },
   _p: null,
-  index(){ return this._p || (this._p = Promise.all([this.get("index.json", "json"), this.get("acc.json", "json").catch(() => null)]).then(([j, a]) => { j.acc = a || {a: {}, e: []}; return this.ix = j; }).catch(e => { this._p = null; throw e; })); },
+  index(){ return this._p || (this._p = Promise.all([this.get("index.json", "json"), this.get("acc.json", "json").catch(() => null), this.get("wpn.json", "json").catch(() => null)]).then(([j, a, w]) => { j.acc = a || {a: {}, e: []}; j.wpn = w || {w: {}, e: []}; return this.ix = j; }).catch(e => { this._p = null; throw e; })); },
   async bin(path){
     const z = await this.get(path, "blob"), ab = await new Response(z.stream().pipeThrough(new DecompressionStream("deflate-raw"))).arrayBuffer();
     const n = new DataView(ab).getUint32(0, true), h = JSON.parse(new TextDecoder().decode(new Uint8Array(ab, 4, n))); let o = 4 + n;
@@ -79,7 +79,7 @@ void main(){ u = uv; vec3 P = position, N = normal;
   P = p; N = m;
 #endif
   n = normalize(normalMatrix * N); gl_Position = projectionMatrix * modelViewMatrix * vec4(P, 1.); }`;
-const DOLL_FS = `uniform sampler2D t, em; uniform float cut, lit, hasEm; uniform vec3 kd, hsv; uniform vec2 off; uniform float op; varying vec2 u; varying vec3 n;
+const DOLL_FS = `uniform sampler2D t, em; uniform float cut, lit, hasEm; uniform vec3 kd, hsv; uniform vec2 off; uniform float op; uniform vec3 ek; varying vec2 u; varying vec3 n;
 vec3 col(vec3 c){ float a = radians(hsv.x), l = dot(c, vec3(.299, .587, .114)); vec3 k = vec3(.57735), r = c * cos(a) + cross(k, c) * sin(a) + k * dot(k, c) * (1. - cos(a));
   float g = dot(r, vec3(.299, .587, .114)); return max(mix(vec3(g), r, hsv.y), 0.) * hsv.z; }
 void main(){ vec4 c = texture2D(t, u + off); if (c.a < cut) discard; c.rgb = col(c.rgb); vec3 N = normalize(n);
@@ -87,7 +87,7 @@ void main(){ vec4 c = texture2D(t, u + off); if (c.a < cut) discard; c.rgb = col
   // the game's own light: a soft half-lambert, a little more from above, and a brighter outline. No hard shadow step and no
   // turned normals on the back of a strand: both made the hair look striped.
   float h = dot(N, normalize(vec3(-.35, .6, .75))) * .5 + .5, e = dot(N.xy, N.xy), s = mix(1., min(h * h * .62 + .44 + N.y * .05 + e * e * .08, 1.08), lit);
-  vec3 o = c.rgb * kd * s; if (hasEm > .5) o += texture2D(em, u).rgb; gl_FragColor = vec4(o, (cut != .02 ? 1. : c.a) * op); }`;
+  vec3 o = c.rgb * kd * s; if (hasEm > .5) o += texture2D(em, u).rgb * ek; gl_FragColor = vec4(o, (cut != .02 ? 1. : c.a) * op); }`;
 
 // a colour is one number: a palette place, or 100 and up for any mix (hue 0-360, saturation and brightness 0-100)
 const dollMix = (h, s, v) => 100 + h * 10201 + s * 101 + v, DOLL_MIX_MAX = dollMix(360, 100, 100);
@@ -133,11 +133,18 @@ class Doll {
   // ---- loading
   async motions(a){
     if (!this.anim.has(a)) this.anim.set(a, AV.bin(`a/${a}.bin`).then(({h, take}) => {
-      const n = h.bones.length, track = {}; for (const m in h.m){ const [f0, f1] = h.m[m], c = (f1 - f0 + 1) * n, q = take(Int16Array, c * 4), p = take(Float32Array, c * 3), Q = new Float32Array(q.length); for (let i = 0; i < q.length; i++) Q[i] = q[i] / 32767; track[m] = {a: f0, b: f1, q: Q, p}; }
+      const n = h.bones?.length ?? h.nb, track = {}; for (const m in h.m){ const [f0, f1] = h.m[m], c = (f1 - f0 + 1) * n, q = take(Int16Array, c * 4), p = take(Float32Array, c * 3), Q = new Float32Array(q.length); for (let i = 0; i < q.length; i++) Q[i] = q[i] / 32767; track[m] = {a: f0, b: f1, q: Q, p}; }
+      if (!h.bones) return {n, track, clips: h.clips};      // the motions of a weapon type: same bones as the body type
       const order = [], done = new Set(); while (order.length < n) h.bones.forEach(([, p], i) => { if (!done.has(i) && (p < 0 || done.has(p))){ done.add(i); order.push(i); } });
       const by = {}; h.bones.forEach(([nm], i) => by[nm] = i); return {n, track, order, par: h.bones.map(b => b[1]), by, clips: h.clips};
     }));
     return this.anim.get(a);
+  }
+  // the body type's motions, with those of the weapon type on top; emotes stay as they are
+  async motionOf(st, type){
+    const a = this.ix.st[st].a; if (type == null) return this.motions(a); const k = a + type;
+    if (!this.anim.has(k)) this.anim.set(k, Promise.all([this.motions(a), this.motions(this.ix.wpn.mo[st][type])]).then(([m, w]) => ({...m, track: {...m.track, ...w.track}, clips: {...m.clips, ...w.clips}, armed: w.clips, of: m})));
+    return this.anim.get(k);
   }
   mesh(i){      // a number: a piece of clothing; a path: an accessory
     if (!this.geo.has(i)) this.geo.set(i, AV.bin(`${typeof i == "string" ? i : "m/" + this.ix.m[i]}.bin`).then(({h, take}) => {
@@ -161,7 +168,7 @@ class Doll {
     name = name.replace(/^new_/, ""); const c = kind == "hair" && /^hair/.test(name) || kind == "face" && /^(eyelash|beard)/.test(name) ? dollHSV(this.ix.hc, this.look.hc) : kind == "face" && /^eye$/.test(name) ? dollHSV(this.ix.ec, this.look.ec) : null;
     return c ? [c[0], c[1] * 2, c[2] * 2] : [0, 1, 1];
   }
-  /* look: {st, face, hair, hc, ec, body, arm, leg, head, ac: [right, left]}; ids or -1. Only the last call wins. */
+  /* look: {st, face, hair, hc, ec, body, arm, leg, head, ac: [right, left]}; wp: weapon}; ids or -1. Only the last call wins. */
   async dress(look){
     const job = ++this.job, ix = this.ix, st = look.st, P = ix.p, want = new Map();
     const put = (kind, r, extra = {}) => { r?.l?.forEach((l, k) => { const g = ix.g[l.m], m = Array.isArray(g) ? g[st] : g; if (m >= 0) want.set(kind + k, {kind, m, l, t: ix.to[r.t] || {}, e: ix.to[r.e] || {}, ...extra}); }); };
@@ -170,17 +177,20 @@ class Doll {
     if (!(sp & 2)) put("arm", on("arm")); if (!(sp & 4)) put("leg", on("leg") || P.leg[ix.st[st].leg]); put("head", head);
     if (!head?.hh) put("hair", ix.hair[look.hair]);
     // accessories: effect meshes and particles on a bone, one list per slot
-    const C = ix.acc, rays = new Map(); (look.ac || []).forEach((id, n) => (C.e[C.a[id]?.[n]] || []).forEach((r, k) => {
-      const at = C.at[Array.isArray(r.at) ? r.at[st] : r.at], w = {kind: "acc", r, at, l: r, e: {}, t: C.t[r.t] || {}};
-      if (r.p != null) rays.set(`p${n}.${k}`, {...w, def: C.pt[r.p]}); else want.set(`acc${n}.${k}`, {...w, m: C.m[r.m]}); }));
-    const mo = this.motions(ix.st[st].a);
+    const rays = new Map(), hold = (C, n, arm) => (r, k) => {
+      const at = C.at[Array.isArray(r.at) ? r.at[st] : r.at], w = {kind: "acc", r, at, l: r, e: {}, t: C.t[r.t] || {}, C, arm, solid: arm && !r.tl};
+      if (r.p != null) rays.set(`p${n}.${k}`, {...w, def: C.pt[r.p]}); else want.set(`acc${n}.${k}`, {...w, m: C.m[r.m]}); };
+    (look.ac || []).forEach((id, n) => (ix.acc.e[ix.acc.a[id]?.[n]] || []).forEach(hold(ix.acc, n, false)));
+    const wp = ix.wpn.w[look.wp]; if (wp) ix.wpn.e[wp[0]].forEach(hold(ix.wpn, "w", true));      // in the hand, the same way
+    const mo = this.motionOf(st, wp?.[1]);
     const made = await Promise.all([...want].map(async ([key, w]) => {
       const old = this.items.get(key); if (old && old.w.m == w.m && old.w.l == w.l && old.w.at == w.at && JSON.stringify(old.w.t) == JSON.stringify(w.t)) return [key, old];
       const d = await this.mesh(w.m), tx = await Promise.all(d.h.f.map(f => { const o = w.t[f[0]], e = w.e[f[0]], a = w.kind == "acc", n = a ? o?.[0] || f[3] : o != null ? ix.tx[o] : f[3], en = a ? o?.[1] || f[7] : e != null ? ix.tx[e] : f[7]; return Promise.all([n ? this.texture(n) : this.white, en ? this.texture(en) : null]).catch(() => [this.white, null]); }));
       return [key, {w, d, tx, fresh: true}];
     }));
     const motion = await mo; if (job != this.job || !this.alive) return false;
-    this.look = look; if (this.motion != motion){ this.motion = motion; this.pose = newPose(motion.n); this.start = null; this.G = Array.from({length: motion.n}, () => new Float32Array(12)); if (!motion.clips[this.clip]) this.clip = "idle"; }
+    this.look = look; const was = this.motion; if (was && was != motion && (was.of || was) == (motion.of || motion)){ this.motion = motion; this.play(motion.clips[this.clip] ? this.clip : "idle"); }
+    else if (was != motion){ this.motion = motion; this.pose = newPose(motion.n); this.start = null; this.G = Array.from({length: motion.n}, () => new Float32Array(12)); if (!motion.clips[this.clip]) this.clip = "idle"; }
     const keep = new Set();
     for (const [key, it] of made){ keep.add(it); if (it.fresh){ it.fresh = false; this.build(it); } }
     for (const it of this.items.values()) if (!keep.has(it)) this.drop(it);
@@ -195,18 +205,18 @@ class Doll {
     const T = this.T, {h, g} = it.d; it.meshes = []; it.group = new T.Group(); this.root.add(it.group);
     if (h.s){ it.bones = new Float32Array(h.s.length * 16); it.bt = new T.DataTexture(it.bones, 4, h.s.length, T.RGBAFormat, T.FloatType); it.xg = h.x?.map(() => new Float32Array(12)); it.hr = []; if (h.own){ it.op = newPose(h.x.length); it.ot = Math.random() * 900; } }
     else { it.group.matrixAutoUpdate = false; }
-    const order = {skin: 0, face: 1, body: 2, leg: 3, arm: 3, hair: 4, head: 5, acc: 6}[it.w.kind], fx = it.w.kind == "acc" && this.ix.acc.fx[it.w.r.fx];
+    const order = {skin: 0, face: 1, body: 2, leg: 3, arm: 3, hair: 4, head: 5, acc: 6}[it.w.kind], solid = it.w.solid, fx = it.w.kind == "acc" && it.w.C.fx[it.w.r.fx];
     if (it.w.kind == "acc"){ it.fx = fx; it.tl = accTime(it.w.r.tl); it.t = it.ot = 0; it.spin = [0, 0, 0]; it.grow = [0, 0, 0]; }
     const says = (what, name) => !!fx && [...fx.init, ...fx.ev].some(e => e[1] == what && (e[2] == name || e[2] == "*" || e[2] == null)), fades = it.tl && (it.tl.fin || it.tl.fout || it.tl.fc);
     // each piece draws its own index ranges, so the shared geometry is never changed
     h.f.forEach(([name, start, count, , fl, kd, ref], k) => {
       const own = Math.max(...kd) < .1; if (own) kd = [1, 1, 1];      // no diffuse colour: the texture shows as it is, only by ambient light
-      const add = fl & 2 || says("add", name), mix = !add && (fl & 1 || fades || says("d", name)), [map, em] = it.tx[k];
+      const add = fl & 2 || says("add", name), mix = !add && (fl & 1 || !solid && (fades || says("d", name))), [map, em] = it.tx[k];
       const m = new T.ShaderMaterial({vertexShader: DOLL_VS, fragmentShader: DOLL_FS, side: T.DoubleSide, transparent: !!(mix || add), defines: h.s ? {SKIN: 1} : {},
-        uniforms: {t: {value: map}, em: {value: em || this.white}, hasEm: {value: em ? 1 : 0}, cut: {value: fl & 3 || add || mix && !(fl & 8) ? .02 : fl & 8 ? Math.max(.12, ref) : 0}, off: {value: new T.Vector2()}, op: {value: 1}, lit: {value: fl & 4 || add || says("unlit", name) || own ? 0 : 1}, kd: {value: new T.Vector3(...kd)}, hsv: {value: new T.Vector3(0, 1, 1)}, bt: {value: it.bt || null}}});
+        uniforms: {t: {value: map}, em: {value: em || this.white}, hasEm: {value: em ? 1 : 0}, cut: {value: fl & 3 || add || mix && !(fl & 8) ? .02 : fl & 8 ? Math.max(.12, ref) : 0}, off: {value: new T.Vector2()}, op: {value: 1}, ek: {value: new T.Vector3(1, 1, 1)}, lit: {value: fl & 4 || add || says("unlit", name) || own ? 0 : 1}, kd: {value: new T.Vector3(...kd)}, hsv: {value: new T.Vector3(0, 1, 1)}, bt: {value: it.bt || null}}});
       if (add) addBlend(T, m);
       const s = new T.BufferGeometry(); for (const a in g.attributes) s.setAttribute(a, g.attributes[a]); s.setIndex(g.index); s.setDrawRange(start, count);
-      const o = new T.Mesh(s, m); o.frustumCulled = false; o.renderOrder = order + (mix ? 10 : add ? 20 : 0); o.userData = {name, start, count, kd, add}; it.group.add(o); it.meshes.push(o);
+      const o = new T.Mesh(s, m); o.frustumCulled = false; o.renderOrder = order + (mix ? 10 : add ? 20 : 0); o.userData = {name, start, count, kd, add, lit: m.uniforms.lit.value, em: !!em}; it.group.add(o); it.meshes.push(o);
     });
   }
   drop(it){ this.root.remove(it.group); for (const o of it.meshes || []){ o.geometry.index = null; for (const a in o.geometry.attributes) delete o.geometry.attributes[a]; o.geometry.dispose(); o.material.dispose(); } it.bt?.dispose(); }
@@ -249,10 +259,11 @@ class Doll {
     for (const b of M.order){ mTRS(p.subarray(b * 3, b * 3 + 3), q.subarray(b * 4, b * 4 + 4), L); if (M.par[b] < 0) G[b].set(L); else mMul(L, G[M.par[b]], G[b]); }
     if (this.fresh){ this.fresh = false; const s = newPose(M.n); sampleFrame(M.track.base, M.n, 10, s); this.eye = this.headAt(s); }
     { const a = this.waist0, b = G[M.by.waist], w = (i, j) => a[i] * b[j] + a[3 + i] * b[3 + j] + a[6 + i] * b[6 + j], s = w(2, 0) - w(0, 2), c = w(0, 0) + w(2, 2), l = Math.hypot(s, c) || 1; this.turnS = s / l; this.turnC = c / l; }     // where the body faces
+    this.away = !!M.armed && !M.armed[this.clip];      // the game puts the weapon away for sitting and emotes
     const head = G[M.by.head1], hd = this.skin?.d.h.hd, W = this._w || (this._w = new Float32Array(12)), A = this._a || (this._a = new Float32Array(12)), B = this._b || (this._b = new Float32Array(12));
     for (const it of this.items.values()){
       const h = it.d.h; let at = null;
-      if (it.w.kind == "acc"){ at = this.accAt(it, dt); if (!at) continue; } else if (it.w.kind == "face") at = hd ? mMul(hd, head) : head; else if (it.local) at = mMul(it.local, head);
+      if (it.w.kind == "acc"){ at = this.accAt(it, dt); if (at) it.group.visible = !(it.w.arm && this.away); if (!at || !it.group.visible) continue; } else if (it.w.kind == "face") at = hd ? mMul(hd, head) : head; else if (it.local) at = mMul(it.local, head);
       if (!h.s){ it.group.matrix.set(at[0], at[3], at[6], at[9], at[1], at[4], at[7], at[10], at[2], at[5], at[8], at[11], 0, 0, 0, 1); continue; }
       if (h.x){
         if (h.own){ if (!this.still && !it.tl) it.ot += dt; clipPose(h.own.tl, it.ot, h.own.tr, h.x.length, null, it.op); }
@@ -273,7 +284,8 @@ class Doll {
     if (this.ptc?.size) this.sparks(dt);
     const k = 1 - Math.exp(-dt / 90); this.yaw += (this.yawTo - this.yaw) * k; this.zoom += (this.zoomTo - this.zoom) * k; if (this.speed) this.yawTo += this.speed * dt / 1000;
     // framed on the standing body, so crouching or jumping motions do not move the camera; hats and hair need air on top
-    const eye = this.eye, tall = eye + .38, narrow = Math.max(1, 1.02 / this.cam.aspect / tall), z = this.zoom, y = (tall / 2 - .06) * (1 - z) + (eye + .07) * z, d = (tall * 1.06 * narrow * (1 - z) + .62 * z) / (2 * Math.tan(this.cam.fov * Math.PI / 360));
+    this.room = (this.room || 0) + ((M.armed ? 1 : 0) - (this.room || 0)) * k;      // a weapon needs more room around the character
+    const eye = this.eye, tall = eye + .38 + this.room * .2, narrow = Math.max(1, (1.02 + this.room * .5) / this.cam.aspect / tall), z = this.zoom, y = (tall / 2 - .06) * (1 - z) + (eye + .07) * z, d = (tall * 1.06 * narrow * (1 - z) + .62 * z) / (2 * Math.tan(this.cam.fov * Math.PI / 360));
     this.root.rotation.y = Math.PI + this.yaw; this.cam.position.set(0, y + Math.sin(this.pitch) * d, Math.cos(this.pitch) * d); this.cam.lookAt(0, y, 0); this.r.render(this.scene, this.cam);
   }
   // the matrix an accessory hangs from: its place on the bone (posLink: only the position of the bone), before it the place inside the effect
@@ -287,10 +299,13 @@ class Doll {
     if (!this.still) it.t += dt; let t = it.t, a = 1, tint = null; const go = this.still ? 0 : dt / 1000;
     if (it.tl){ const e = efxTime(it.tl, t); it.group.visible = !!e; if (!e) return null; t = e.st; a = e.a; tint = e.c; it.ot = t; }
     let at = this.hook(it.w); if (!it.fx && !it.tl) return at;
-    const s = it.fx ? fxState(it.fx, t) : {d: {}, uv: {}, uvto: {}}, of = (o, n) => o[n] !== undefined ? o[n] : o["*"], k = tint || [1, 1, 1, 1];
+    const s = it.fx ? fxState(it.fx, t) : {d: {}, e: {}, uv: {}, uvto: {}}, of = (o, n) => o[n] !== undefined ? o[n] : o["*"], k = tint || [1, 1, 1, 1];
     for (const o of it.meshes){
       const {name, kd, add} = o.userData, u = o.material.uniforms, d = of(s.d, name), v = d ? Math.max(...d) : 1, to = of(s.uvto, name), uv = of(s.uv, name);
-      if (add){ const g = a * k[3]; u.kd.value.set(...(d || kd).map((x, i) => x * k[i] * g)); u.op.value = 1; } else { u.kd.value.set(...(d ? d.map(x => x / (v || 1)) : kd).map((x, i) => x * k[i])); u.op.value = v * a * k[3]; }
+      if (it.w.solid && !add){      // the weapon itself: colour and glow of its script; black without a glow means it shines by its own texture
+        const e = of(s.e, name), self = d && !e && v < .05; u.kd.value.set(...kd.map((x, i) => self ? 1 : x * (d ? d[i] : 1))); u.lit.value = self ? 0 : o.userData.lit;
+        if (e){ u.ek.value.set(...e); u.hasEm.value = 1; }
+      } else if (add){ const g = a * k[3]; u.kd.value.set(...(d || kd).map((x, i) => x * k[i] * g)); u.op.value = 1; } else { u.kd.value.set(...(d ? d.map(x => x / (v || 1)) : kd).map((x, i) => x * k[i])); u.op.value = v * a * k[3]; }
       if (to) u.off.value.set(...to); else if (uv){ u.off.value.x = (u.off.value.x + uv[0] * go) % 1; u.off.value.y = (u.off.value.y + uv[1] * go) % 1; }
     }
     if (s.zoomat) it.grow = it.grow.map((x, i) => t < 50 ? 0 : x + s.zoomat[i] * go); if (s.rot) it.spin = it.spin.map((x, i) => (x + s.rot[i] * go) % 360);
@@ -301,7 +316,7 @@ class Doll {
     const T = this.T, size = this.r.domElement.height / (2 * Math.tan(this.cam.fov * Math.PI / 360));
     for (const p of this.ptc.values()){
       const m = this.hook(p.w), e = efxTime(p.ps.def, p.t += this.still ? 0 : dt), W = new T.Matrix4().set(m[0], m[3], m[6], m[9], m[1], m[4], m[7], m[10], m[2], m[5], m[8], m[11], 0, 0, 0, 1);
-      for (const g of p.ps.groups) g.mat.uniforms.uScale.value = size; stepParticles(T, p.ps, p.t, this.still ? 0 : dt / 1000, W, e ? e.a : 1, e && e.c);
+      for (const g of p.ps.groups){ g.mat.uniforms.uScale.value = size; g.pts.visible = !(p.w.arm && this.away); } stepParticles(T, p.ps, p.t, this.still ? 0 : dt / 1000, W, e ? e.a : 1, e && e.c);
     }
   }
   // sleeves, ribbons, long hair: the bone stays partly the way it hangs on a standing body, and gets there with a little delay
