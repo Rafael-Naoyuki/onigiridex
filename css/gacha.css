@@ -1,0 +1,39 @@
+/* Nyankoropon history */
+.ga-t0{--tier:#9fd8e6}.ga-t1{--tier:#e0b04e}.ga-t2{--tier:#b4bcc6}.ga-t3{--tier:#d9635a}.ga-t4{--tier:#5bb884}.ga-t5{--tier:#5f9be6}
+:root[data-theme="light"] .ga-t0{--tier:#3a97ad}:root[data-theme="light"] .ga-t1{--tier:#b57d14}:root[data-theme="light"] .ga-t2{--tier:#7f8893}
+.ga-ctl input[type=text]{flex:1 1 240px;max-width:380px}
+.ga-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:14px}
+.ga-card{display:flex;flex-direction:column;min-width:0;overflow:hidden;background:var(--card);border:1px solid color-mix(in srgb,var(--gold) 28%,var(--line));border-radius:var(--radius,14px)}
+.ga-ban{display:block;aspect-ratio:2.35;overflow:hidden;background:var(--bg2)}
+.ga-ban img{width:100%;height:100%;object-fit:cover;display:block;transition:transform .25s}
+.ga-ban.none{display:grid;place-items:center;color:color-mix(in srgb,var(--gold) 55%,transparent);background:radial-gradient(circle at 50% 45%,color-mix(in srgb,var(--gold) 18%,var(--card2)),var(--bg2) 75%)}
+.ga-ban.none svg{width:64px;height:64px}
+.ga-ban:hover img{transform:scale(1.03)}
+.ga-body{padding:12px 14px 14px;display:flex;flex-direction:column;gap:4px;min-width:0}
+.ga-when{font-size:12px;color:var(--mute)}
+.ga-name{font-weight:700;color:var(--ink);line-height:1.35}
+.ga-name .badge{margin-left:4px}
+.ga-name:hover{color:var(--gold)}
+.badge.ga-lim{color:var(--gold);border:1px solid color-mix(in srgb,var(--gold) 55%,transparent);background:none}
+.ga-top{list-style:none;margin:6px 0 0;padding:0;display:grid;gap:2px;font-size:13px}
+.ga-top li{display:flex;align-items:center;min-width:0;padding-left:8px;border-left:3px solid var(--tier)}
+.ga-top .it,.ga-prize .it{min-width:0}
+.ga-top .nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ga-more{font-size:12px}
+.ga-src{max-width:760px;margin:14px 0 0;font-size:12.5px}
+#gaAll,#gaMore{margin-top:6px}
+.ga-one{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:18px;align-items:start}
+.ga-img{display:block;width:100%;border-radius:var(--radius,14px);border:1px solid color-mix(in srgb,var(--gold) 28%,var(--line))}
+.ga-again{padding:14px 16px;margin-top:14px;font-size:13px}
+.ga-one aside>:first-child{margin-top:0}
+.ga-again .sub-h{margin-top:0}
+.ga-again ul{list-style:none;margin:0;padding:0;display:grid;gap:5px}
+td[class^="ga-t"]{white-space:nowrap}
+.ga-dot{display:inline-block;width:10px;height:10px;margin-right:8px;border-radius:50%;background:var(--tier)}
+.ga-tbl tr.g td{font-weight:700;background:var(--bg2)}
+.ga-tbl td{vertical-align:middle}
+.ga-prize,.ga-ex{display:flex;flex-wrap:wrap;align-items:center;gap:2px 10px}
+.ga-prize>span{display:inline-flex;flex-wrap:wrap;align-items:center;gap:0 6px}
+.ga-ex{font-size:12px;color:var(--mute);margin-top:2px;gap:2px 6px}
+@media (max-width:1000px){.ga-one{grid-template-columns:minmax(0,1fr)}.ga-one aside{order:-1}.ga-one aside .ga-again{display:none}.ga-img{max-width:520px}}
+@media (max-width:700px){.ga-kind{display:none}.ga-tbl td{white-space:normal}.ga-tbl .g td:first-child{width:auto}.ga-ctl input[type=text]{flex-basis:100%;max-width:none}.ga-ctl select{flex:1 1 40%;min-width:0}}

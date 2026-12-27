@@ -30,6 +30,7 @@ function route(){
     else if (k == "item") viewItem(+parts[1], qs);
     else if (k == "shops") viewShops();
     else if (k == "shop") viewShop(parts[1]);
+    else if (k == "gacha") parts[1] ? viewGachaOne(+parts[1]) : viewGacha();
     else if (k == "gear") viewGear(parts[1]);
     else if (k == "compare") viewCompare(qs);
     else if (k == "partners") viewPartners(parts[1]);
