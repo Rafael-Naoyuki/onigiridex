@@ -1,7 +1,7 @@
 /* Outfit editor: the game's character screen (gold bars, teal captions, icon slots, side arrows) */
 .oe{display:grid;grid-template-columns:minmax(0,1fr) 440px;gap:18px;align-items:start}
 .oe-left{position:sticky;top:calc(var(--hdr,60px) + 12px);min-width:0}
-.oe-stage{position:relative;height:clamp(380px,calc(100vh - 408px),720px);overflow:hidden;border:1px solid color-mix(in srgb,var(--gold) 38%,var(--line));border-radius:var(--radius,14px);background:radial-gradient(circle at 50% 38%,#6d3d3c,#35191b 62%,#1c0d10)}
+.oe-stage{position:relative;height:clamp(380px,calc(100vh - 466px),720px);overflow:hidden;border:1px solid color-mix(in srgb,var(--gold) 38%,var(--line));border-radius:var(--radius,14px);background:radial-gradient(circle at 50% 38%,#6d3d3c,#35191b 62%,#1c0d10)}
 :root[data-theme="light"] .oe-stage{background:radial-gradient(circle at 50% 38%,#fffaf0,#ecdcbd 60%,#d8bf92)}
 .oe-stage canvas{position:relative;z-index:1;display:block;width:100%;height:100%;cursor:grab;touch-action:pan-y}
 .oe-stage canvas:active{cursor:grabbing}
@@ -82,3 +82,4 @@
   .oe-worn{gap:6px}.oe-slot{gap:7px;padding:5px}.oe-x{width:24px}.oe-cap{width:190px}
 }
 .oe-no{display:grid;place-items:center;width:45px;height:45px;font-size:14px;color:var(--mute,inherit)}
+.oe-parts.two{grid-template-columns:repeat(2,minmax(0,1fr))}

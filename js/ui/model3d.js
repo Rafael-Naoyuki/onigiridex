@@ -122,7 +122,7 @@ function makeParticles(T, def, scene){
       fragmentShader: "uniform sampler2D map; uniform float uHas; varying vec4 vC; void main(){ vec4 t = uHas > 0.5 ? texture2D(map, gl_PointCoord) : vec4(1.0, 1.0, 1.0, 1.0 - smoothstep(0.3, 0.5, length(gl_PointCoord - 0.5))); vec4 c = t * vC; if (c.a < 0.01) discard; gl_FragColor = c; }",
       transparent: true, depthWrite: false, blending: T.NormalBlending});
     if (add) addBlend(T, mat);   // KGL_ADD: adds light; KGL_MIX (dark fire, smoke): drawn over with its own colour and alpha
-    if (m.tex) new T.TextureLoader().load(`models/ptc/${m.tex}`, t => { mat.uniforms.map.value = t; mat.uniforms.uHas.value = 1; });
+    if (m.tex) new T.TextureLoader().load(m.url || `models/ptc/${m.tex}`, t => { mat.uniforms.map.value = t; mat.uniforms.uHas.value = 1; });
     const pts = new T.Points(geo, mat); pts.frustumCulled = false; pts.renderOrder = 5; scene.add(pts);
     return {m, mat, pts, geo, pos, col, size, live: []};
   });
