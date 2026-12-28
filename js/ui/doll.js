@@ -141,8 +141,12 @@ class Doll {
     return this.anim.get(a);
   }
   // the body type's motions, with those of the weapon type on top; emotes stay as they are
-  async motionOf(st, type){
-    const a = this.ix.st[st].a; if (type == null) return this.motions(a); const k = a + type;
+  async motionOf(st, type, soft){
+    const a = this.ix.st[st].a, S = soft && this.ix.wpn.soft, w8 = type ?? 8; if (S && S.mo[st]?.[w8] && (soft & 2 || soft & 1 && type == 0)){      // clothes with their own stance or run
+      const k = `${a}s${w8}.${soft}`; if (!this.anim.has(k)) this.anim.set(k, Promise.all([this.motionOf(st, type), this.motions(S.mo[st][w8])]).then(([m, x]) => { const c = {...m.clips}; if (soft & 1 && x.clips.idle) c.idle = x.clips.idle; if (soft & 2) c.run = x.clips.run; return {...m, soft: !!(soft & 1 && x.clips.idle), track: {...m.track, ...x.track}, clips: c, of: m.of || m}; }));
+      return this.anim.get(k);
+    }
+    if (type == null) return this.motions(a); const k = a + type;
     if (!this.anim.has(k)) this.anim.set(k, Promise.all([this.motions(a), this.motions(this.ix.wpn.mo[st][type])]).then(([m, w]) => ({...m, track: {...m.track, ...w.track}, clips: {...m.clips, ...w.clips}, armed: w.clips, of: m})));
     return this.anim.get(k);
   }
@@ -177,14 +181,15 @@ class Doll {
     if (!(sp & 2)) put("arm", on("arm")); if (!(sp & 4)) put("leg", on("leg") || P.leg[ix.st[st].leg]); put("head", head);
     if (!head?.hh) put("hair", ix.hair[look.hair]);
     // accessories: effect meshes and particles on a bone, one list per slot
-    const rays = new Map(), hold = (C, n, arm) => (r, k) => {
-      const at = C.at[Array.isArray(r.at) ? r.at[st] : r.at], w = {kind: "acc", r, at, l: r, e: {}, t: C.t[r.t] || {}, C, arm, solid: arm && !r.tl};
+    const rays = new Map(), hold = (C, n, arm, hsv) => (r, k) => {
+      const at = C.at[Array.isArray(r.at) ? r.at[st] : r.at], w = {kind: "acc", r, at, l: r, e: {}, t: C.t[r.t] || {}, C, arm, solid: arm && !r.tl, hsv: r.s?.[4] ? hsv : null};
       if (r.p != null) rays.set(`p${n}.${k}`, {...w, def: C.pt[r.p]}); else want.set(`acc${n}.${k}`, {...w, m: C.m[r.m]}); };
     (look.ac || []).forEach((id, n) => (ix.acc.e[ix.acc.a[id]?.[n]] || []).forEach(hold(ix.acc, n, false)));
     const wp = ix.wpn.w[look.wp]; if (wp) ix.wpn.e[wp[0]].forEach(hold(ix.wpn, "w", true));      // in the hand, the same way
-    const mo = this.motionOf(st, wp?.[1]);
+    this.wt = wp?.[1]; if (wp) (ix.wpn.e[ix.wpn.atk?.[wp[1]]] || []).forEach(hold(ix.wpn, "atk", true, ix.wpn.hs[wp[2]]));      // what its attack leaves in the air
+    const S = ix.wpn.soft, sg = S?.gr[S.who.leg[sp & 4 ? -1 : look.leg] || S.who.body[look.body]], mo = this.motionOf(st, wp?.[1], sg ? (sg[0] >> st & 1) | (sg[1] >> st & 1) << 1 : 0);
     const made = await Promise.all([...want].map(async ([key, w]) => {
-      const old = this.items.get(key); if (old && old.w.m == w.m && old.w.l == w.l && old.w.at == w.at && JSON.stringify(old.w.t) == JSON.stringify(w.t)) return [key, old];
+      const old = this.items.get(key); if (old && old.w.m == w.m && old.w.l == w.l && old.w.at == w.at && old.w.hsv == w.hsv && JSON.stringify(old.w.t) == JSON.stringify(w.t)) return [key, old];
       const d = await this.mesh(w.m), tx = await Promise.all(d.h.f.map(f => { const o = w.t[f[0]], e = w.e[f[0]], a = w.kind == "acc", n = a ? o?.[0] || f[3] : o != null ? ix.tx[o] : f[3], en = a ? o?.[1] || f[7] : e != null ? ix.tx[e] : f[7]; return Promise.all([n ? this.texture(n) : this.white, en ? this.texture(en) : null]).catch(() => [this.white, null]); }));
       return [key, {w, d, tx, fresh: true}];
     }));
@@ -220,7 +225,7 @@ class Doll {
     });
   }
   drop(it){ this.root.remove(it.group); for (const o of it.meshes || []){ o.geometry.index = null; for (const a in o.geometry.attributes) delete o.geometry.attributes[a]; o.geometry.dispose(); o.material.dispose(); } it.bt?.dispose(); }
-  colors(){ for (const it of this.items.values()) for (const o of it.meshes) o.material.uniforms.hsv.value.set(...this.tint(it.w.kind, o.userData.name)); }
+  colors(){ for (const it of this.items.values()) for (const o of it.meshes) o.material.uniforms.hsv.value.set(...(it.w.hsv || this.tint(it.w.kind, o.userData.name))); }
   recolor(look){ this.look = look; if (this.items.size) this.colors(); }
   // body triangles with every corner inside a box of a piece are hidden
   erase(){
@@ -255,6 +260,7 @@ class Doll {
     if (!this.still) this.t += dt;
     clipPose(clip, this.still ? (clip.loop ?? clip.len / 2) : this.t, M.track, M.n, this.start, this.pose);
     if (!this.still && clip.loop == null && this.t > clip.len){ this.play("idle"); this.onend?.(); }
+    { let y = 0; for (const [t0, v, g] of clip.hop || []){ const s = (this.t - t0) / 1000; if (s > 0) y = Math.max(y, v * s - g * s * s / 2); } if (y || this.up){ this.root.position.y = y; this.up = y > 0; } }      // jump attacks
     const L = this._l || (this._l = new Float32Array(12)), G = this.G, {q, p} = this.pose;
     for (const b of M.order){ mTRS(p.subarray(b * 3, b * 3 + 3), q.subarray(b * 4, b * 4 + 4), L); if (M.par[b] < 0) G[b].set(L); else mMul(L, G[M.par[b]], G[b]); }
     if (this.fresh){ this.fresh = false; const s = newPose(M.n); sampleFrame(M.track.base, M.n, 10, s); this.eye = this.headAt(s); }
@@ -284,9 +290,10 @@ class Doll {
     if (this.ptc?.size) this.sparks(dt);
     const k = 1 - Math.exp(-dt / 90); this.yaw += (this.yawTo - this.yaw) * k; this.zoom += (this.zoomTo - this.zoom) * k; if (this.speed) this.yawTo += this.speed * dt / 1000;
     // framed on the standing body, so crouching or jumping motions do not move the camera; hats and hair need air on top
-    this.room = (this.room || 0) + ((M.armed ? 1 : 0) - (this.room || 0)) * k;      // a weapon needs more room around the character
-    const eye = this.eye, tall = eye + .38 + this.room * .2, narrow = Math.max(1, (1.02 + this.room * .5) / this.cam.aspect / tall), z = this.zoom, y = (tall / 2 - .06) * (1 - z) + (eye + .07) * z, d = (tall * 1.06 * narrow * (1 - z) + .62 * z) / (2 * Math.tan(this.cam.fov * Math.PI / 360));
-    this.root.rotation.y = Math.PI + this.yaw; this.cam.position.set(0, y + Math.sin(this.pitch) * d, Math.cos(this.pitch) * d); this.cam.lookAt(0, y, 0); this.r.render(this.scene, this.cam);
+    this.room = (this.room || 0) + ((M.armed ? this.wt == 1 ? 2.6 : M.soft ? 1.6 : 1 : 0) - (this.room || 0)) * k;      // a weapon needs more room around the character, a greatsword above it too
+    this.far = (this.far || 0) + ((M.armed && this.clip == "atk" ? this.wt == 6 ? .35 : 1 : 0) - (this.far || 0)) * (1 - Math.exp(-dt / 160));      // step back to see the blade trails
+    const eye = this.eye, tall = eye + .38 + this.room * .2, narrow = Math.max(1, (1.02 + this.room * .5) / this.cam.aspect / tall), z = this.zoom, tilt = this.pitch + this.far * .34, y = ((tall / 2 - .06) * (1 - z) + (eye + .07) * z) * (1 + this.far * (1 - z) * .62), d = (tall * 1.06 * narrow * (1 - z) + .62 * z) * (1 + this.far * .8) / (2 * Math.tan(this.cam.fov * Math.PI / 360));
+    this.root.rotation.y = Math.PI + this.yaw; this.cam.position.set(0, y + Math.sin(tilt) * d, Math.cos(tilt) * d); this.cam.lookAt(0, y, 0); this.r.render(this.scene, this.cam);
   }
   // the matrix an accessory hangs from: its place on the bone (posLink: only the position of the bone), before it the place inside the effect
   hook(w){
@@ -294,11 +301,16 @@ class Doll {
     if (pl && b) for (let i = 9; i < 12; i++) m[i] += b[i];
     const o = b && !pl ? mMul(m, b) : m; return w.r.k ? mMul(w.r.k, o) : o;
   }
+  // part of an attack: [start, length or 0, m/s forward, stays where it appeared, takes the weapon's colour]; time since it began, or -1
+  since([t, len]){ const s = this.clip == "atk" && this.motion.armed ? this.t - t : -1; return len && s > len ? -1 : s; }
+  shotAt(o, s){ const r = o.w.r.s, m = r[3] ? o.hold || (o.hold = this.hook(o.w).slice()) : this.hook(o.w); if (r[2]) m[11] -= r[2] * s / 1000; return m; }
   // an accessory now: its timeline, colours, scrolling textures, spin and size. null = not showing
   accAt(it, dt){
-    if (!this.still) it.t += dt; let t = it.t, a = 1, tint = null; const go = this.still ? 0 : dt / 1000;
+    const sh = it.w.r.s; if (sh){ it.t = this.since(sh); if (it.t < 0){ it.hold = null; it.group.visible = false; return null; } } else if (!this.still) it.t += dt;
+    if (it.w.r.fb != null){ const lap = it.tl?.per > 0 ? Math.floor(it.t / it.tl.per) : 0; if (lap !== it.lap){ it.lap = lap; it.fx = it.w.C.fx[Math.random() < .5 ? it.w.r.fb : it.w.r.fx]; } }      // a script that picks its scene at random
+    let t = it.t, a = 1, tint = null; const go = this.still ? 0 : dt / 1000;
     if (it.tl){ const e = efxTime(it.tl, t); it.group.visible = !!e; if (!e) return null; t = e.st; a = e.a; tint = e.c; it.ot = t; }
-    let at = this.hook(it.w); if (!it.fx && !it.tl) return at;
+    let at = sh ? this.shotAt(it, it.t) : this.hook(it.w); if (!it.fx && !it.tl) return at;
     const s = it.fx ? fxState(it.fx, t) : {d: {}, e: {}, uv: {}, uvto: {}}, of = (o, n) => o[n] !== undefined ? o[n] : o["*"], k = tint || [1, 1, 1, 1];
     for (const o of it.meshes){
       const {name, kd, add} = o.userData, u = o.material.uniforms, d = of(s.d, name), v = d ? Math.max(...d) : 1, to = of(s.uvto, name), uv = of(s.uv, name);
@@ -315,7 +327,7 @@ class Doll {
   sparks(dt){
     const T = this.T, size = this.r.domElement.height / (2 * Math.tan(this.cam.fov * Math.PI / 360));
     for (const p of this.ptc.values()){
-      const m = this.hook(p.w), e = efxTime(p.ps.def, p.t += this.still ? 0 : dt), W = new T.Matrix4().set(m[0], m[3], m[6], m[9], m[1], m[4], m[7], m[10], m[2], m[5], m[8], m[11], 0, 0, 0, 1);
+      const sh = p.w.r.s, s = sh ? this.since(sh) : 0; if (s < 0) p.hold = null; const m = sh && s >= 0 ? this.shotAt(p, s) : this.hook(p.w), e = efxTime(p.ps.def, p.t = sh ? s : p.t + (this.still ? 0 : dt)), W = new T.Matrix4().set(m[0], m[3], m[6], m[9], m[1], m[4], m[7], m[10], m[2], m[5], m[8], m[11], 0, 0, 0, 1);
       for (const g of p.ps.groups){ g.mat.uniforms.uScale.value = size; g.pts.visible = !(p.w.arm && this.away); } stepParticles(T, p.ps, p.t, this.still ? 0 : dt / 1000, W, e ? e.a : 1, e && e.c);
     }
   }

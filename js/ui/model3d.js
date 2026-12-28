@@ -4,7 +4,7 @@
    - material extras {unlit, add, nodepth}
    - script timelines {init, ev, loop, len}; events:
        [t, "d", mat, rgb, ms] diffuse fade · [t, "e", mat, from, to, ms] glow · [t, "uv", mat, u, v] scroll per second
-       [t, "uvto", mat, u, v, ms] scroll to · [t, "rot", h, p, b] spin deg/s · [t, "rotto", h, p, b] turn to
+       [t, "uvto", mat, u, v, ms] scroll to · [t, "rot", h, p, b] spin deg/s · [t, "rotto", h, p, b, ms] turn to
        [t, "zoom", x, y, z, ms] scale to · [t, "zoomat", x, y, z] scale per second · [t, "bb"] faces the camera
        [t, "mv", x, y, z, local] drift per second · [t, "mvto", x, y, z, ms, local] move to an offset
        [t, "add"|"unlit"|"nodepth", mat] material mode
@@ -50,7 +50,7 @@ function fxState(fx, tau){
       case "uv": st.uv[e[2]] = [e[3], e[4]]; break;
       case "uvto": st.uvto[e[2]] = {t: te, from: at(st.uvto[e[2]], te) || [0, 0], to: [e[3], e[4]], ms: e[5]}; break;
       case "rot": st.rot = [e[2], e[3], e[4]]; break;
-      case "rotto": st.rotto = [e[2], e[3], e[4]]; break;
+      case "rotto": st.rotto = {t: te, from: at(st.rotto, te) || [0, 0, 0], to: [e[2], e[3], e[4]], ms: e[5] || 0}; break;
       case "zoom": st.zoom = {t: te, from: at(st.zoom, te) || [1, 1, 1], to: [e[2], e[3], e[4]], ms: e[5]}; break;
       case "zoomat": st.zoomat = [e[2], e[3], e[4]]; break;
       case "bb": st.bb = true; break;
@@ -69,7 +69,7 @@ function fxState(fx, tau){
     run(lap, local + k * len, k * len);
     tau = local + k * len;
   } else run(ev, tau, 0);
-  const out = {d: {}, e: {}, uv: st.uv, uvto: {}, rot: st.rot, rotto: st.rotto, zoom: at(st.zoom, tau), zoomat: st.zoomat, bb: st.bb,
+  const out = {d: {}, e: {}, uv: st.uv, uvto: {}, rot: st.rot, rotto: at(st.rotto, tau), zoom: at(st.zoom, tau), zoomat: st.zoomat, bb: st.bb,
     mv: st.mv ? mvAt(st.mv, tau) : st.mvto ? at(st.mvto, tau) : null, mvLocal: (st.mv || st.mvto)?.local};
   for (const k in st.d) out.d[k] = at(st.d[k], tau);
   for (const k in st.e) out.e[k] = at(st.e[k], tau);
@@ -130,6 +130,7 @@ function makeParticles(T, def, scene){
 }
 const rnd = r => (Math.random() * 2 - 1) * r;
 function stepParticles(T, ps, t, dt, world, alpha, tint){
+  dt *= ps.def.speed || 1;      // the effect's speed also slows its particles down
   const tl = efxTime(ps.def, t);
   if (tl){
     if (tl.st < ps.lastSt) ps.fired.clear();             // the .kfx looped: the bursts can fire again
@@ -158,7 +159,7 @@ function stepParticles(T, ps, t, dt, world, alpha, tint){
       g.pos[n * 3] = q.p.x; g.pos[n * 3 + 1] = q.p.y; g.pos[n * 3 + 2] = q.p.z;
       const k4 = tint || [1, 1, 1, 1];
       g.col[n * 4] = c[0] * k4[0]; g.col[n * 4 + 1] = c[1] * k4[1]; g.col[n * 4 + 2] = c[2] * k4[2]; g.col[n * 4 + 3] = c[3] * alpha * k4[3];
-      g.size[n] = q.size * sc; n++;
+      g.size[n] = q.size * sc * 2; n++;      // the size is from the middle to the edge (measured on game footage)
     }
     g.geo.setDrawRange(0, n);
     g.geo.attributes.position.needsUpdate = g.geo.attributes.color.needsUpdate = g.geo.attributes.size.needsUpdate = true;
