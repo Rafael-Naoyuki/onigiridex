@@ -45,6 +45,7 @@ function fxState(fx, tau){
   const at = (tr, t) => tr ? (tr.ms > 0 ? lerp(tr.from, tr.to, Math.min(1, Math.max(0, (t - tr.t) / tr.ms))) : tr.to) : null;
   const run = (list, t, shift) => { for (const e of list){ const te = e[0] + shift; if (te > t) break;
     switch (e[1]){
+      case "hsv": st.hsv = [-e[2], e[3], e[4]]; break;
       case "d": st.d[e[2]] = {t: te, from: at(st.d[e[2]], te) || [1, 1, 1], to: e[3], ms: e[4]}; break;
       case "e": st.e[e[2]] = {t: te, from: e[3], to: e[4], ms: e[5]}; break;
       case "uv": st.uv[e[2]] = [e[3], e[4]]; break;
@@ -69,7 +70,7 @@ function fxState(fx, tau){
     run(lap, local + k * len, k * len);
     tau = local + k * len;
   } else run(ev, tau, 0);
-  const out = {d: {}, e: {}, uv: st.uv, uvto: {}, rot: st.rot, rotto: at(st.rotto, tau), zoom: at(st.zoom, tau), zoomat: st.zoomat, bb: st.bb,
+  const out = {d: {}, e: {}, uv: st.uv, uvto: {}, hsv: st.hsv, rot: st.rot, rotto: at(st.rotto, tau), zoom: at(st.zoom, tau), zoomat: st.zoomat, bb: st.bb,
     mv: st.mv ? mvAt(st.mv, tau) : st.mvto ? at(st.mvto, tau) : null, mvLocal: (st.mv || st.mvto)?.local};
   for (const k in st.d) out.d[k] = at(st.d[k], tau);
   for (const k in st.e) out.e[k] = at(st.e[k], tau);
@@ -80,7 +81,7 @@ function fxState(fx, tau){
 function mvAt(mv, t){ const k = Math.max(0, t - mv.t) / 1000; return mv.from.map((x, n) => x + mv.v[n] * k); }
 // where an effect is in its .kfx at weapon time t: null = not showing
 function efxTime(tl, t){
-  const kt = tl.per > 0 ? t % tl.per : t;
+  const kt = tl.per > 0 && t > tl.t0 ? tl.t0 + (t - tl.t0) % tl.per : t;      // its lap begins when it first shows
   if (kt < tl.t0 || kt > tl.t1 + (tl.fout || 0)) return null;
   let a = 1;
   if (tl.fin && kt < tl.t0 + tl.fin) a = (kt - tl.t0) / tl.fin;
@@ -88,11 +89,15 @@ function efxTime(tl, t){
   return {st: (kt - tl.t0) * (tl.speed || 1), a: Math.max(0, Math.min(1, a)), c: fadeTint(tl, kt)};
 }
 const WHITE = {r: 1, g: 1, b: 1};
-// .kfx colour fade (FADE_RGB/RGBA): tinted by fc from the start (over fci ms) and again toward the end of the life (last fco ms)
+/* .kfx colour fade (FADE_RGB/RGBA): from the colour fc to white over fci ms, and back to it over the last fco ms of its life.
+   A fade-in of exactly 1 ms keeps the colour for good, in place of the material's own: that is how the game paints one effect
+   in many colours (butterfly_blu / _red / _yel are the same file but for this colour). There, 0 as its alpha does not hide it. */
+const fadeKeeps = tl => !!tl && !!tl.fc && tl.fci === 1;
 function fadeTint(tl, kt){
   if (!tl.fc) return null;
+  if (fadeKeeps(tl)) return [...tl.fc.slice(0, 3), tl.fc[3] || 1];
   let f = 0;
-  if (tl.fci >= 0) f = tl.fci > 0 ? Math.max(0, 1 - (kt - tl.t0) / tl.fci) : (kt <= tl.t0 ? 1 : 0);
+  if (tl.fci > 0) f = Math.max(0, 1 - (kt - tl.t0) / tl.fci);
   if (tl.fco > 0) f = Math.max(f, Math.min(1, (kt - (tl.t1 - tl.fco)) / tl.fco));
   f = Math.max(0, Math.min(1, f));
   return tl.fc.map(x => 1 + (x - 1) * f);
@@ -273,7 +278,7 @@ function mountModel(){
         for (const m of gr.mats){
           const d = get(s.d, m.name) || [1, 1, 1], f = gr.tl ? a : 1;
           // an effect's setDiffuse replaces its material colour (the fire Meditation aura's material is cyan, the script makes it orange)
-          const B = gr.tl && (s.d[m.name] || s.d["*"]) ? WHITE : m.base;
+          const B = gr.tl && (fadeKeeps(gr.tl) || s.d[m.name] || s.d["*"]) ? WHITE : m.base;
           if (gr.tl && !m.add){   // blended effect mesh: the script colour is how visible it is (black = gone), not a tint
             const v = Math.max(d[0], d[1], d[2]);
             m.mt.color.setRGB(B.r * Math.min(1, d[0] / (v || 1)) * k[0], B.g * Math.min(1, d[1] / (v || 1)) * k[1], B.b * Math.min(1, d[2] / (v || 1)) * k[2]);

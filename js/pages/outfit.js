@@ -29,17 +29,23 @@ const oeCode = l => [l.st, l.face, l.hair, l.hc, l.ec, l.body, l.arm, l.leg, l.h
 function oeRead(code){ const v = String(code).split(".").map(Number); if (![9, 11, 12].includes(v.length) || v.some(x => !Number.isInteger(x)) || !(v[0] >= 0 && v[0] < 8)) return; OE.st = v[0]; OE.sex[oeSex(v[0])] = {face: v[1], hair: v[2], hc: v[3], ec: v[4], body: v[5], arm: v[6], leg: v[7], head: v[8], ac: [v[9] ?? -1, v[10] ?? -1], wp: v[11] ?? -1}; }
 function oeSave(){ store("od2-outfit", OE); if (/^#\/outfit/.test(location.hash)) history.replaceState(null, "", "#/outfit?o=" + oeCode(oeLook())); }
 
+const OE_TOOLS = [["in", "Zoom in", '<path d="M12 5v14M5 12h14"/>'], ["out", "Zoom out", '<path d="M5 12h14"/>'], ["flip", "Turn around", '<path d="M4 12a8 4 0 1 1 8 4H8M11 13l-3 3 3 3"/>'], ["big", "Large view", '<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>']];
+function oeBig(on){ const s = $("#oeStage"); if (!s) return; document.documentElement.classList.toggle("oe-full", on); const b = s.querySelector('[data-oe-act="big"]'), t = on ? "Close the large view" : "Large view"; b.title = t; b.setAttribute("aria-label", t); b.setAttribute("aria-pressed", on); }
+document.addEventListener("keydown", e => { if (e.key == "Escape" && document.documentElement.classList.contains("oe-full")) oeBig(false); });
+window.addEventListener("hashchange", () => document.documentElement.classList.remove("oe-full"));      // leaving the page
 function viewOutfit(qs){
-  setCrumbs([["Tools"], ["Outfit Editor"]]); oeDoll?.dispose(); oeDoll = null;
+  setCrumbs([["Tools"], ["Outfit Editor"]]); document.documentElement.classList.remove("oe-full"); oeDoll?.dispose(); oeDoll = null;
   const go = n => `<button type="button" class="oe-turn ${n}" data-oe-turn="${n == "l" ? 1 : -1}" aria-label="Turn ${n == "l" ? "left" : "right"}"></button>`;
   app.innerHTML = `${ph({title: "Outfit Editor", sub: "Every outfit, hairstyle, face and weapon of the game on a moving character. Mix the pieces like in the character screen."})}
     <div class="oe"><section class="oe-left"><div class="oe-stage" id="oeStage"><i class="oe-tomoe"></i><i class="oe-cloud"></i>
         <div class="oe-load" id="oeLoad" role="status">Loading the character…</div>${go("l")}${go("r")}
-        <div class="oe-tools"><button type="button" class="oe-ib" data-oe-act="zoom" title="Zoom: whole body, upper body, face" aria-label="Zoom"><img src="avatar/ui/zoom.png" alt=""></button></div></div>
+        <div class="oe-tools"><button type="button" class="oe-ib" data-oe-act="zoom" title="Whole body, upper body, face" aria-label="Whole body, upper body or face"><img src="avatar/ui/zoom.png" alt=""></button>${OE_TOOLS.map(([a, t, p]) => `<button type="button" class="oe-ib" data-oe-act="${a}" title="${t}" aria-label="${t}">${oeS(p)}</button>`).join("")}</div>
+        <p class="oe-hint" id="oeHint"><span class="m">Drag to turn, wheel to zoom, right button to move, double click to reset</span><span class="t">Drag to turn, two fingers to zoom and move</span></p></div>
       <div class="oe-worn" id="oeWorn"></div>
       <div class="oe-acts"><button type="button" class="btn sm" data-oe-act="random">Random outfit</button><button type="button" class="btn sm ghost" data-oe-act="link">Copy link</button><button type="button" class="btn sm ghost" data-oe-act="image">Save image</button><span class="oe-say" id="oeSay" role="status"></span></div></section>
       <section class="oe-panel" id="oePanel"><div class="oe-load">Loading the list…</div></section></div>`;
   const d = oeDoll = new Doll($("#oeStage"));
+  d.touched = () => $("#oeHint")?.classList.add("off");
   d.onend = () => { $$("#oePanel [data-oe-clip]").forEach(b => b.setAttribute("aria-pressed", b.dataset.oeClip == "idle")); };
   AV.index().then(ix => {
     if (!d.alive || oeDoll != d) return;
@@ -149,17 +155,21 @@ document.addEventListener("click", e => {
   const b = e.target.closest?.("[data-oe-turn],[data-oe-act],[data-oe-open],[data-oe-page],[data-oe-pick],[data-oe-col],[data-oe-st],[data-oe-part],[data-oe-clip],[data-oe-goto],[data-oe-off],[data-oe-slot],[data-oe-wt]"); if (!b || !AV.ix || !oeDoll) return;
   const s = b.dataset, l = oeLook(), refocus = sel => $(sel)?.focus({preventScroll: true});
   if (s.oeTurn) oeDoll.turn(s.oeTurn * Math.PI / 4);
-  else if (s.oeOpen){ OE.open = OE.open == s.oeOpen ? "" : s.oeOpen; if (OE_LISTS.includes(OE.open)) oeReveal(AV.ix); if (OE.open == "face") oeDoll.zoomTo = 1; else if (OE.open == "hair") oeDoll.zoomTo = .85; else if (OE.open) oeDoll.zoomTo = 0; oeSave(); oePanel(); refocus(`[data-oe-open="${s.oeOpen}"]`); }
+  else if (s.oeOpen){ OE.open = OE.open == s.oeOpen ? "" : s.oeOpen; if (OE_LISTS.includes(OE.open)) oeReveal(AV.ix); if (OE.open) oeDoll.focus(OE.open == "face" ? 1 : OE.open == "hair" ? .85 : 0); oeSave(); oePanel(); refocus(`[data-oe-open="${s.oeOpen}"]`); }
   else if (s.oePage){ const k = b.closest(".oe-list").dataset.k, n = Math.ceil(oeList(AV.ix, k).length / oePer(k)); OE.page[k] = ((OE.page[k] || 0) + +s.oePage + n) % n; oePanel(); refocus(`[data-oe-page="${s.oePage}"]`); }
   else if (s.oePick){ oeWear(b.closest(".oe-list").dataset.k, +s.oePick); oeChanged(); refocus(`[data-oe-pick="${s.oePick}"]`); }
   else if (s.oeCol){ const [k, i] = s.oeCol.split("."); l[k] = +i; oeSave(); oePanel(); oeDoll.recolor({...l}); refocus(`[data-oe-col="${s.oeCol}"]`); }
   else if (s.oeSt){ const old = l; OE.st = +s.oeSt; const n = oeCheck(AV.ix); if (oeSex(OE.st) == oeSex(old.st)) Object.assign(n, {hc: old.hc, ec: old.ec}); n.wp = old.wp; oeChanged(); refocus(`[data-oe-st="${s.oeSt}"]`); }
-  else if (s.oePart || s.oeGoto){ OE.open = "pieces"; OE.part = s.oePart || s.oeGoto; oeReveal(AV.ix); oeDoll.zoomTo = 0; oeSave(); oePanel(); refocus(`[data-oe-part="${OE.part}"]`); if (s.oeGoto && innerWidth < 1000) $("#oePanel").scrollIntoView({block: "start"}); }
-  else if (s.oeSlot){ OE.open = "acc"; OE.slot = +s.oeSlot; oeReveal(AV.ix); oeDoll.zoomTo = 0; oeSave(); oePanel(); refocus(`#oePanel [data-oe-slot="${OE.slot}"]`); if (b.closest("#oeWorn") && innerWidth < 1000) $("#oePanel").scrollIntoView({block: "start"}); }
-  else if (s.oeWt != null){ OE.open = "wpn"; if (s.oeWt) OE.wt = +s.oeWt; else if (l.wp >= 0) OE.wt = AV.ix.wpn.w[l.wp][1]; oeReveal(AV.ix); oeDoll.zoomTo = 0; oeSave(); oePanel(); refocus(`#oePanel [data-oe-wt="${OE.wt}"]`); if (b.closest("#oeWorn") && innerWidth < 1000) $("#oePanel").scrollIntoView({block: "start"}); }
+  else if (s.oePart || s.oeGoto){ OE.open = "pieces"; OE.part = s.oePart || s.oeGoto; oeReveal(AV.ix); oeDoll.focus(0); oeSave(); oePanel(); refocus(`[data-oe-part="${OE.part}"]`); if (s.oeGoto && innerWidth < 1000) $("#oePanel").scrollIntoView({block: "start"}); }
+  else if (s.oeSlot){ OE.open = "acc"; OE.slot = +s.oeSlot; oeReveal(AV.ix); oeDoll.focus(0); oeSave(); oePanel(); refocus(`#oePanel [data-oe-slot="${OE.slot}"]`); if (b.closest("#oeWorn") && innerWidth < 1000) $("#oePanel").scrollIntoView({block: "start"}); }
+  else if (s.oeWt != null){ OE.open = "wpn"; if (s.oeWt) OE.wt = +s.oeWt; else if (l.wp >= 0) OE.wt = AV.ix.wpn.w[l.wp][1]; oeReveal(AV.ix); oeDoll.focus(0); oeSave(); oePanel(); refocus(`#oePanel [data-oe-wt="${OE.wt}"]`); if (b.closest("#oeWorn") && innerWidth < 1000) $("#oePanel").scrollIntoView({block: "start"}); }
   else if (s.oeOff){ if (s.oeOff < 2) l.ac[s.oeOff] = -1; else l[s.oeOff] = -1; oeChanged(); }
-  else if (s.oeClip){ oeDoll.still = false; oeDoll.zoomTo = Math.min(oeDoll.zoomTo, .5); if (oeDoll.zoomTo) oeDoll.zoomTo = 0; oeDoll.play(s.oeClip); $$("#oePanel [data-oe-clip]").forEach(x => x.setAttribute("aria-pressed", x == b)); }
+  else if (s.oeClip){ oeDoll.still = false; oeDoll.focus(0); oeDoll.play(s.oeClip); $$("#oePanel [data-oe-clip]").forEach(x => x.setAttribute("aria-pressed", x == b)); }
   else if (s.oeAct == "zoom") oeDoll.zoomStep();
+  else if (s.oeAct == "in") oeDoll.zoomBy(.25);
+  else if (s.oeAct == "out") oeDoll.zoomBy(-.25);
+  else if (s.oeAct == "flip") oeDoll.flip();
+  else if (s.oeAct == "big") oeBig(!document.documentElement.classList.contains("oe-full"));
   else if (s.oeAct == "random"){ const pick = a => a[Math.floor(Math.random() * a.length)], r = pick(AV.ix.sets.map((x, i) => i).filter(i => AV.ix.sets[i][1] >> OE.st & 1)); OE.q = {}; oeWear("sets", r); l.hair = pick(oeList(AV.ix, "hair")).id; l.hc = Math.floor(Math.random() * AV.ix.hc.length); l.ec = Math.floor(Math.random() * AV.ix.ec.length); if (OE.open == "sets" || OE.open == "pieces") oeReveal(AV.ix); oeChanged(); }
   else if (s.oeAct == "link"){ const u = (location.hostname.endsWith("github.io") ? location.href.split("#")[0] : "https://rafael-naoyuki.github.io/onigiridex/") + "#/outfit?o=" + oeCode(l); navigator.clipboard.writeText(u).then(() => oeSay("Link copied"), () => oeSay(u)); }
   else if (s.oeAct == "image") oeDoll.image().then(bl => { const a = document.createElement("a"); a.href = URL.createObjectURL(bl); a.download = "onigiri-outfit.png"; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); });

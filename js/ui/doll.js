@@ -97,7 +97,7 @@ const accTime = l => l ? {t0: l[0], t1: l[1], speed: l[2], fin: l[3], fout: l[4]
 class Doll {
   constructor(stage){
     this.stage = stage; this.alive = true; this.items = new Map(); this.geo = new Map(); this.tex = new Map(); this.anim = new Map(); this.job = 0;
-    this.yaw = 0; this.yawTo = 0; this.pitch = 0; this.zoom = 0; this.zoomTo = 0; this.speed = 0; this.clip = "idle"; this.t = 0; this.still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    this.yaw = 0; this.yawTo = 0; this.pitch = 0; this.zoom = 0; this.zoomTo = 0; this.pan = [0, 0]; this.panTo = [0, 0]; this.held = false; this.speed = 0; this.clip = "idle"; this.t = 0; this.still = matchMedia("(prefers-reduced-motion: reduce)").matches;
   }
   async init(){
     const [, ix] = await Promise.all([loadThree(), AV.index()]); if (!this.alive) return; this.ix = ix;
@@ -118,15 +118,55 @@ class Doll {
     for (const it of this.items.values()) this.drop(it); for (const g of this.geo.values()) g.then?.(x => x.g.dispose()).catch(() => {}); for (const t of this.tex.values()) t.then?.(x => x.dispose()).catch(() => {});
     this.r.dispose(); this.r.forceContextLoss?.(); this.r.domElement.remove();
   }
+  /* one finger or the left button: turn (and tilt, with a mouse); two fingers: zoom and move; right or middle button, or Shift: move;
+     wheel: zoom towards the pointer; double click: whole body again */
   input(el){
-    let id = null, x = 0, y = 0;
-    el.addEventListener("pointerdown", e => { id = e.pointerId; x = e.clientX; y = e.clientY; el.setPointerCapture(id); });
-    el.addEventListener("pointermove", e => { if (e.pointerId != id) return; this.yaw += (e.clientX - x) * .01; this.yawTo = this.yaw; if (e.pointerType == "mouse") this.pitch = Math.max(-.35, Math.min(.6, this.pitch + (e.clientY - y) * .005)); x = e.clientX; y = e.clientY; });
-    for (const k of ["pointerup", "pointercancel"]) el.addEventListener(k, () => id = null);
-    el.addEventListener("wheel", e => { e.preventDefault(); this.zoomTo = Math.max(0, Math.min(1, this.zoomTo - e.deltaY * .0012)); }, {passive: false});
+    const on = new Map(), mid = () => { const p = [...on.values()], n = p.length; return {x: p.reduce((a, q) => a + q.x, 0) / n, y: p.reduce((a, q) => a + q.y, 0) / n, d: n > 1 ? Math.hypot(p[0].x - p[1].x, p[0].y - p[1].y) : 0}; };
+    const spot = (x, y) => { const r = el.getBoundingClientRect(); return [(x - r.left - r.width / 2) / r.height, .5 - (y - r.top) / r.height]; };
+    let was = null, move = false;
+    el.addEventListener("pointerdown", e => { if (on.size > 1) return; on.set(e.pointerId, {x: e.clientX, y: e.clientY}); move = e.pointerType == "mouse" && (e.button > 0 || e.shiftKey); if (e.button == 1) e.preventDefault(); try { el.setPointerCapture(e.pointerId); } catch(_){} was = mid(); this.touched?.(); });
+    el.addEventListener("pointermove", e => {
+      if (!on.has(e.pointerId)) return; on.set(e.pointerId, {x: e.clientX, y: e.clientY}); const m = mid(), dx = m.x - was.x, dy = m.y - was.y;
+      if (on.size > 1){ this.slide(dx / el.clientHeight, dy / el.clientHeight); if (was.d > 20 && m.d > 20) this.zoomBy(Math.log(m.d / was.d) * .62, ...spot(m.x, m.y)); this.zoom = this.zoomTo; this.pan = this.panTo.slice(); }
+      else if (move){ this.slide(dx / el.clientHeight, dy / el.clientHeight); this.pan = this.panTo.slice(); }
+      else { this.yaw += dx * .01; this.yawTo = this.yaw; if (e.pointerType == "mouse") this.pitch = Math.max(-.5, Math.min(1.2, this.pitch + dy * .005)); }
+      was = m;
+    });
+    for (const k of ["pointerup", "pointercancel"]) el.addEventListener(k, e => { on.delete(e.pointerId); if (on.size) was = mid(); });
+    el.addEventListener("touchstart", e => { if (e.touches.length > 1) e.preventDefault(); }, {passive: false}); el.addEventListener("touchmove", e => { if (e.touches.length > 1) e.preventDefault(); }, {passive: false});
+    el.addEventListener("contextmenu", e => e.preventDefault()); el.addEventListener("dblclick", () => this.whole());
+    el.addEventListener("wheel", e => { e.preventDefault(); this.zoomBy(-Math.max(-240, Math.min(240, e.deltaY * (e.deltaMode ? 33 : 1))) * .0012, ...spot(e.clientX, e.clientY)); this.touched?.(); }, {passive: false});
   }
+  /* the camera. zoom -.7: from far, 0: whole body, 1: face, 1.45: very near. pan: how far the middle of the picture was moved, in metres.
+     framing gives the height of the middle and the height that is seen, for a zoom */
+  framing(z){
+    const eye = this.eye || 1.5, a = this.cam.aspect, tall = Math.max(eye + .38 + (this.room || 0) * .2, (this.top || 0) + .1), wide = Math.max(1, (1.02 + (this.room || 0) * .5) / a / tall, (this.side || 0) * 2.05 / a / tall), far = this.far || 0, k = Math.max(0, Math.min(1, z)), all = tall * 1.06 * wide;
+    const high = z < 0 ? all * (1 - z * 1.3) : z > 1 ? .62 * (1 - (z - 1) * 1.6) : all * (1 - k) + .62 * k;
+    return [((Math.max(high, all) / 2 - .06 - .03 * tall) * (1 - k) + (eye + .07) * k) * (1 + far * (1 - k) * .62), high * (1 + far * .8)];      // however far away, the feet stay on the ground
+  }
+  zoomBy(d, x, y){      // x, y: the point that stays where it is, in picture heights from the middle; none: the buttons, which go for the face
+    const z0 = this.zoomTo, z = this.zoomTo = Math.max(-.7, Math.min(1.45, z0 + d)), [y0, h0] = this.framing(z0), [y1, h1] = this.framing(z), p = this.panTo; this.held = true;
+    if (z <= 0) this.panTo = [0, 0]; else if (z < z0) this.panTo = p.map(v => v * z / z0); else if (x != null) this.keep(p[0] + x * (h0 - h1), p[1] + y0 - y1 + y * (h0 - h1));
+  }
+  slide(dx, dy){ const h = this.framing(this.zoomTo)[1]; this.held = true; this.keep(this.panTo[0] - dx * h, this.panTo[1] + dy * h); }
+  keep(x, y){ const m = this.framing(this.zoomTo)[0]; this.panTo = [Math.max(-1.3, Math.min(1.3, x)), Math.max(-.1, Math.min((this.eye || 1.5) + 1.2, m + y)) - m]; }
+  whole(){ this.zoomTo = 0; this.pitch = 0; this.panTo = [0, 0]; this.held = false; }
+  focus(z){ if (!this.held){ this.zoomTo = z; this.panTo = [0, 0]; } }      // a menu asks for a part of the body: not when the visitor chose the view
   // the game's zoom button: whole body, chest up, face, whole body...
-  zoomStep(){ this.zoomTo = this.zoomTo < .45 ? .55 : this.zoomTo < .95 ? 1 : 0; if (!this.zoomTo) this.pitch = 0; }
+  zoomStep(){ const z = this.zoomTo < .45 && !(this.panTo[0] || this.panTo[1]) && this.zoomTo >= 0 ? .55 : this.zoomTo > .45 && this.zoomTo < .95 && !this.held ? 1 : 0; this.whole(); this.zoomTo = z; }
+  flip(){ this.yawTo = (Math.round(this.yawTo / Math.PI) + 1) * Math.PI; }
+  // how high and how wide the accessories reach, so that wings and little ghosts fit in the picture
+  reach(){
+    let top = 0, side = 0; const half = this.T.DataUtils.fromHalfFloat;
+    for (const it of this.items.values()){
+      if (it.w.kind != "acc" || it.w.arm || it.w.r.s || it.meshes.every(o => o.userData.add)) continue; const d = it.d;
+      if (!d.box){ const lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9]; for (let i = 0; i < d.h.v * 3; i++){ const v = half(d.P[i]); if (v < lo[i % 3]) lo[i % 3] = v; if (v > hi[i % 3]) hi[i % 3] = v; } d.box = [lo, hi]; }
+      let m = this.hook(it.w); if (it.w.r.k2) m = mMul(it.w.r.k2, m); if (it.fx) m = this.moved({}, fxState(it.fx, 400), 400, 0, m);
+      for (let c = 0; c < 8; c++){ const x = d.box[c & 1][0], y = d.box[c >> 1 & 1][1], z = d.box[c >> 2][2]; top = Math.max(top, x * m[1] + y * m[4] + z * m[7] + m[10]); side = Math.max(side, Math.hypot(x * m[0] + y * m[3] + z * m[6] + m[9], x * m[2] + y * m[5] + z * m[8] + m[11])); }
+    }
+    for (const p of this.ptc?.values() || []) if (!p.w.arm && !p.w.r.s){ let m = this.hook(p.w); if (p.w.r.k2) m = mMul(p.w.r.k2, m); for (const e of p.w.def.emit) side = Math.max(side, Math.min(1.1, Math.hypot(...[0, 2].map(i => e.pos[0] * m[i] + e.pos[1] * m[3 + i] + e.pos[2] * m[6 + i] + m[9 + i])) + .1)); }
+    this.topTo = Math.min(top, this.eye + 1.5); this.sideTo = Math.min(side, 1.5);
+  }
   turn(d){ this.yawTo += d; }
   play(c){ if (!this.motion) { this.clip = c; return; } this.start = {q: this.pose.q.slice(), p: this.pose.p.slice()}; this.clip = c; this.t = 0; }
 
@@ -229,7 +269,7 @@ class Doll {
   recolor(look){ this.look = look; if (this.items.size) this.colors(); }
   // body triangles with every corner inside a box of a piece are hidden
   erase(){
-    const s = this.skin; if (!s) return; const boxes = [...this.items.values()].filter(i => i.w.kind != "skin").flatMap(i => i.d.h.e || []), {P, I} = s.d, half = this.T.DataUtils.fromHalfFloat, v = s.d.h.v;
+    const s = this.skin; if (!s) return; const boxes = [...this.items.values()].filter(i => i.w.kind != "skin" && i.w.kind != "acc").flatMap(i => i.d.h.e || []), {P, I} = s.d, half = this.T.DataUtils.fromHalfFloat, v = s.d.h.v;
     if (!s.d.F){ s.d.F = new Float32Array(P.length); for (let i = 0; i < P.length; i++) s.d.F[i] = half(P[i]); }
     const F = s.d.F, hit = new Uint32Array(v), inside = new Uint8Array(I.length / 3);
     for (const B of boxes){
@@ -263,7 +303,7 @@ class Doll {
     { let y = 0; for (const [t0, v, g] of clip.hop || []){ const s = (this.t - t0) / 1000; if (s > 0) y = Math.max(y, v * s - g * s * s / 2); } if (y || this.up){ this.root.position.y = y; this.up = y > 0; } }      // jump attacks
     const L = this._l || (this._l = new Float32Array(12)), G = this.G, {q, p} = this.pose;
     for (const b of M.order){ mTRS(p.subarray(b * 3, b * 3 + 3), q.subarray(b * 4, b * 4 + 4), L); if (M.par[b] < 0) G[b].set(L); else mMul(L, G[M.par[b]], G[b]); }
-    if (this.fresh){ this.fresh = false; const s = newPose(M.n); sampleFrame(M.track.base, M.n, 10, s); this.eye = this.headAt(s); }
+    if (this.fresh){ this.fresh = false; const s = newPose(M.n); sampleFrame(M.track.base, M.n, 10, s); this.eye = this.headAt(s); this.reach(); }
     { const a = this.waist0, b = G[M.by.waist], w = (i, j) => a[i] * b[j] + a[3 + i] * b[3 + j] + a[6 + i] * b[6 + j], s = w(2, 0) - w(0, 2), c = w(0, 0) + w(2, 2), l = Math.hypot(s, c) || 1; this.turnS = s / l; this.turnC = c / l; }     // where the body faces
     this.away = !!M.armed && !M.armed[this.clip];      // the game puts the weapon away for sitting and emotes
     const head = G[M.by.head1], hd = this.skin?.d.h.hd, W = this._w || (this._w = new Float32Array(12)), A = this._a || (this._a = new Float32Array(12)), B = this._b || (this._b = new Float32Array(12));
@@ -292,8 +332,9 @@ class Doll {
     // framed on the standing body, so crouching or jumping motions do not move the camera; hats and hair need air on top
     this.room = (this.room || 0) + ((M.armed ? this.wt == 1 ? 2.6 : M.soft ? 1.6 : 1 : 0) - (this.room || 0)) * k;      // a weapon needs more room around the character, a greatsword above it too
     this.far = (this.far || 0) + ((M.armed && this.clip == "atk" ? this.wt == 6 ? .35 : 1 : 0) - (this.far || 0)) * (1 - Math.exp(-dt / 160));      // step back to see the blade trails
-    const eye = this.eye, tall = eye + .38 + this.room * .2, narrow = Math.max(1, (1.02 + this.room * .5) / this.cam.aspect / tall), z = this.zoom, tilt = this.pitch + this.far * .34, y = ((tall / 2 - .06) * (1 - z) + (eye + .07) * z) * (1 + this.far * (1 - z) * .62), d = (tall * 1.06 * narrow * (1 - z) + .62 * z) * (1 + this.far * .8) / (2 * Math.tan(this.cam.fov * Math.PI / 360));
-    this.root.rotation.y = Math.PI + this.yaw; this.cam.position.set(0, y + Math.sin(tilt) * d, Math.cos(tilt) * d); this.cam.lookAt(0, y, 0); this.r.render(this.scene, this.cam);
+    this.top = (this.top || 0) + ((this.topTo || 0) - (this.top || 0)) * k; this.side = (this.side || 0) + ((this.sideTo || 0) - (this.side || 0)) * k; this.pan = this.pan.map((v, i) => v + (this.panTo[i] - v) * k);
+    const [mid, high] = this.framing(this.zoom), tilt = this.pitch + this.far * .34, y = mid + this.pan[1], d = high / (2 * Math.tan(this.cam.fov * Math.PI / 360)), x = this.pan[0];
+    this.root.rotation.y = Math.PI + this.yaw; this.cam.position.set(x, y + Math.sin(tilt) * d, Math.cos(tilt) * d); this.cam.lookAt(x, y, 0); this.r.render(this.scene, this.cam);
   }
   // the matrix an accessory hangs from: its place on the bone (posLink: only the position of the bone), before it the place inside the effect
   hook(w){
@@ -310,24 +351,36 @@ class Doll {
     if (it.w.r.fb != null){ const lap = it.tl?.per > 0 ? Math.floor(it.t / it.tl.per) : 0; if (lap !== it.lap){ it.lap = lap; it.fx = it.w.C.fx[Math.random() < .5 ? it.w.r.fb : it.w.r.fx]; } }      // a script that picks its scene at random
     let t = it.t, a = 1, tint = null; const go = this.still ? 0 : dt / 1000;
     if (it.tl){ const e = efxTime(it.tl, t); it.group.visible = !!e; if (!e) return null; t = e.st; a = e.a; tint = e.c; it.ot = t; }
-    let at = sh ? this.shotAt(it, it.t) : this.hook(it.w); if (!it.fx && !it.tl) return at;
-    const s = it.fx ? fxState(it.fx, t) : {d: {}, e: {}, uv: {}, uvto: {}}, of = (o, n) => o[n] !== undefined ? o[n] : o["*"], k = tint || [1, 1, 1, 1];
+    let at = sh ? this.shotAt(it, it.t) : this.along(it, it.t, go); if (!it.fx && !it.tl) return at;
+    const s = it.fx ? fxState(it.fx, t) : {d: {}, e: {}, uv: {}, uvto: {}}, of = (o, n) => o[n] !== undefined ? o[n] : o["*"], k = tint || [1, 1, 1, 1], paint = fadeKeeps(it.tl);
     for (const o of it.meshes){
       const {name, kd, add} = o.userData, u = o.material.uniforms, d = of(s.d, name), v = d ? Math.max(...d) : 1, to = of(s.uvto, name), uv = of(s.uv, name);
       if (it.w.solid && !add){      // the weapon itself: colour and glow of its script; black without a glow means it shines by its own texture
         const e = of(s.e, name), self = d && !e && v < .05; u.kd.value.set(...kd.map((x, i) => self ? 1 : x * (d ? d[i] : 1))); u.lit.value = self ? 0 : o.userData.lit;
         if (e){ u.ek.value.set(...e); u.hasEm.value = 1; }
-      } else if (add){ const g = a * k[3]; u.kd.value.set(...(d || kd).map((x, i) => x * k[i] * g)); u.op.value = 1; } else { u.kd.value.set(...(d ? d.map(x => x / (v || 1)) : kd).map((x, i) => x * k[i])); u.op.value = v * a * k[3]; }
+      } else if (add){ const g = a * k[3]; u.kd.value.set(...(d || (paint ? [1, 1, 1] : kd)).map((x, i) => x * k[i] * g)); u.op.value = 1; } else { u.kd.value.set(...(d ? d.map(x => x / (v || 1)) : paint ? [1, 1, 1] : kd).map((x, i) => x * k[i])); u.op.value = v * a * k[3]; }
       if (to) u.off.value.set(...to); else if (uv){ u.off.value.x = (u.off.value.x + uv[0] * go) % 1; u.off.value.y = (u.off.value.y + uv[1] * go) % 1; }
     }
-    if (s.zoomat) it.grow = it.grow.map((x, i) => t < 50 ? 0 : x + s.zoomat[i] * go); if (s.rot) it.spin = it.spin.map((x, i) => (x + s.rot[i] * go) % 360);
-    if (s.zoom || s.zoomat || s.rot || s.rotto || s.mv) at = mMul(mHPB(s.mv || [0, 0, 0], [0, 1, 2].map(i => ((s.rotto?.[i] || 0) + it.spin[i]) * Math.PI / 180), (s.zoom || [1, 1, 1]).map((x, i) => Math.max(.001, x + it.grow[i]))), at);
-    return at;
+    if (s.hsv && !it.w.hsv) for (const o of it.meshes) o.material.uniforms.hsv.value.set(...s.hsv);
+    return this.moved(it, s, t, go, at);
+  }
+  // spin, size and drift that a script gives its effect; o keeps what adds up over time
+  moved(o, s, t, go, at){
+    if (!o.spin || t < (o.last || 0)){ o.spin = [0, 0, 0]; o.grow = [0, 0, 0]; } o.last = t;
+    if (s.zoomat) o.grow = o.grow.map((x, i) => t < 50 ? 0 : x + s.zoomat[i] * go); if (s.rot) o.spin = o.spin.map((x, i) => (x + s.rot[i] * go) % 360);
+    if (!(s.zoom || s.zoomat || s.rot || s.rotto || s.mv)) return at;
+    return mMul(mHPB(s.mv || [0, 0, 0], [0, 1, 2].map(i => ((s.rotto?.[i] || 0) + o.spin[i]) * Math.PI / 180), (s.zoom || [1, 1, 1]).map((x, i) => Math.max(.001, x + o.grow[i]))), at);
+  }
+  // where a piece hangs now; one started by another effect's script goes along with that effect
+  along(o, t, go){
+    const {px, k2} = o.w.r; let m = this.hook(o.w);
+    if (px){ const [f, t0, per, speed] = px, u = Math.max(0, per > 0 && t > t0 ? (t - t0) % per : t - t0) * speed; m = this.moved(o.by || (o.by = {}), fxState(o.w.C.fx[f], u), u, go, m); }
+    return k2 ? mMul(k2, m) : m;
   }
   sparks(dt){
     const T = this.T, size = this.r.domElement.height / (2 * Math.tan(this.cam.fov * Math.PI / 360));
     for (const p of this.ptc.values()){
-      const sh = p.w.r.s, s = sh ? this.since(sh) : 0; if (s < 0) p.hold = null; const m = sh && s >= 0 ? this.shotAt(p, s) : this.hook(p.w), e = efxTime(p.ps.def, p.t = sh ? s : p.t + (this.still ? 0 : dt)), W = new T.Matrix4().set(m[0], m[3], m[6], m[9], m[1], m[4], m[7], m[10], m[2], m[5], m[8], m[11], 0, 0, 0, 1);
+      const sh = p.w.r.s, s = sh ? this.since(sh) : 0; if (s < 0) p.hold = null; p.t = sh ? s : p.t + (this.still ? 0 : dt); const m = sh && s >= 0 ? this.shotAt(p, s) : this.along(p, p.t, this.still ? 0 : dt / 1000), e = efxTime(p.ps.def, p.t), W = new T.Matrix4().set(m[0], m[3], m[6], m[9], m[1], m[4], m[7], m[10], m[2], m[5], m[8], m[11], 0, 0, 0, 1);
       for (const g of p.ps.groups){ g.mat.uniforms.uScale.value = size; g.pts.visible = !(p.w.arm && this.away); } stepParticles(T, p.ps, p.t, this.still ? 0 : dt / 1000, W, e ? e.a : 1, e && e.c);
     }
   }

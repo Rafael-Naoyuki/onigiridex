@@ -16,6 +16,16 @@
 .oe-turn:hover{opacity:1;transform:translateY(-2px)}.oe-turn.r:hover{transform:scaleX(-1) translateY(-2px)}
 .oe-tools{position:absolute;z-index:2;right:12px;top:12px;display:grid;gap:8px}
 .oe-ib{display:grid;place-items:center;width:40px;height:40px;padding:0;border-radius:10px;border:1px solid #c99a45;background:rgba(20,12,12,.72);cursor:pointer}
+.oe-ib svg{width:20px;height:20px;color:#f0dcae}
+.oe-hint{position:absolute;z-index:2;left:14px;top:12px;max-width:min(172px,34%);margin:0;font-size:12.5px;line-height:1.45;color:#ecdcc4;opacity:.85;pointer-events:none;transition:opacity .5s}
+:root[data-theme="light"] .oe-hint{color:#5a4128}
+.oe-hint.off{opacity:0}.oe-hint .t{display:none}
+@media (pointer:coarse){.oe-hint .m{display:none}.oe-hint .t{display:inline}}
+/* the large view: the character on the whole screen, the lists beside it */
+html.oe-full{overflow:hidden}html.oe-full .side,html.oe-full .topbar,html.oe-full .oe-worn,html.oe-full .oe-acts{display:none}
+html.oe-full .oe{position:fixed;inset:0;z-index:300;gap:0;align-items:stretch;background:var(--bg)}
+html.oe-full .oe-left{position:relative;top:0}html.oe-full .oe-stage{height:100dvh;min-height:0;border:0;border-radius:0}
+html.oe-full .oe-panel{align-content:start;height:100dvh;overflow-y:auto;overscroll-behavior:contain;border-width:0 0 0 1px;border-radius:0}
 .oe-ib:hover{border-color:#f0c96d;background:rgba(60,30,28,.85)}
 .oe-worn{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:12px}
 .oe-slot{display:flex;align-items:center;gap:10px;min-width:0;padding:6px 8px;border:1px solid var(--line);border-radius:10px;background:var(--card)}
@@ -94,3 +104,4 @@
 .oe-bar3 input::-webkit-slider-thumb{-webkit-appearance:none;width:16px;height:22px;margin-top:-7px;border-radius:5px;border:1px solid #6b4a1c;background:linear-gradient(180deg,#f7dc94,#c9953c)}
 .oe-bar3 input::-moz-range-thumb{width:14px;height:20px;border-radius:5px;border:1px solid #6b4a1c;background:linear-gradient(180deg,#f7dc94,#c9953c)}
 .oe-bar3 input:focus-visible{outline:2px solid var(--gold);outline-offset:2px;border-radius:6px}
+@media (max-width:1000px){html.oe-full .oe-panel{display:none}}
