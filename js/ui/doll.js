@@ -79,20 +79,22 @@ void main(){ u = uv; vec3 P = position, N = normal;
   P = p; N = m;
 #endif
   n = normalize(normalMatrix * N); gl_Position = projectionMatrix * modelViewMatrix * vec4(P, 1.); }`;
-const DOLL_FS = `uniform sampler2D t, em; uniform float cut, lit, hasEm; uniform vec3 kd, hsv; uniform vec2 off; uniform float op; uniform vec3 ek; varying vec2 u; varying vec3 n;
+const DOLL_FS = `uniform sampler2D t, em; uniform float cut, see, lit, hasEm; uniform vec3 kd, hsv; uniform vec2 off; uniform float op; uniform vec3 ek, mu, ad; varying vec2 u; varying vec3 n;
 vec3 col(vec3 c){ float a = radians(hsv.x), l = dot(c, vec3(.299, .587, .114)); vec3 k = vec3(.57735), r = c * cos(a) + cross(k, c) * sin(a) + k * dot(k, c) * (1. - cos(a));
   float g = dot(r, vec3(.299, .587, .114)); return max(mix(vec3(g), r, hsv.y), 0.) * hsv.z; }
-void main(){ vec4 c = texture2D(t, u + off); if (c.a < cut) discard; c.rgb = col(c.rgb); vec3 N = normalize(n);
+void main(){ vec4 c = texture2D(t, u + off); if (c.a < cut) discard; c.rgb = col(c.rgb) * mu + ad * c.a; vec3 N = normalize(n);
  
   // the game's own light: a soft half-lambert, a little more from above, and a brighter outline. No hard shadow step and no
   // turned normals on the back of a strand: both made the hair look striped.
   float h = dot(N, normalize(vec3(-.35, .6, .75))) * .5 + .5, e = dot(N.xy, N.xy), s = mix(1., min(h * h * .62 + .44 + N.y * .05 + e * e * .08, 1.08), lit);
-  vec3 o = c.rgb * kd * s; if (hasEm > .5) o += texture2D(em, u).rgb * ek; gl_FragColor = vec4(o, (cut != .02 ? 1. : c.a) * op); }`;
+  vec3 o = c.rgb * kd * s; if (hasEm > .5) o += texture2D(em, u).rgb * ek; gl_FragColor = vec4(o, (see < .5 ? 1. : c.a) * op); }`;
 
 // a colour is one number: a palette place, or 100 and up for any mix (hue 0-360, saturation and brightness 0-100)
 const dollMix = (h, s, v) => 100 + h * 10201 + s * 101 + v, DOLL_MIX_MAX = dollMix(360, 100, 100);
 const dollHSV = (pal, n) => n < 100 ? pal[n] : [Math.floor((n - 100) / 10201), Math.floor((n - 100) % 10201 / 101) / 100, (n - 100) % 10201 % 101 / 100];
-const accTime = l => l ? {t0: l[0], t1: l[1], speed: l[2], fin: l[3], fout: l[4], per: l[5], fc: l[6], fci: l[7], fco: l[8]} : null;
+// the same number for an effect and for the ones that go along with it: their random picks have to agree
+const fxSeed = (f, r) => fxHash(JSON.stringify([f, r.at, r.k]));
+const STILL = 700;      // the moment that is shown when the system asks for less motion
 
 class Doll {
   constructor(stage){
@@ -159,9 +161,9 @@ class Doll {
   reach(){
     let top = 0, side = 0; const half = this.T.DataUtils.fromHalfFloat;
     for (const it of this.items.values()){
-      if (it.w.kind != "acc" || it.w.arm || it.w.r.s || it.meshes.every(o => o.userData.add)) continue; const d = it.d;
+      if (it.w.kind != "acc" || it.w.arm || it.w.r.s || it.meshes.every(o => o.userData.glow)) continue; const d = it.d;
       if (!d.box){ const lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9]; for (let i = 0; i < d.h.v * 3; i++){ const v = half(d.P[i]); if (v < lo[i % 3]) lo[i % 3] = v; if (v > hi[i % 3]) hi[i % 3] = v; } d.box = [lo, hi]; }
-      let m = this.hook(it.w); if (it.w.r.k2) m = mMul(it.w.r.k2, m); if (it.fx) m = this.moved({}, fxState(it.fx, 400), 400, 0, m);
+      let m = this.hook(it.w); if (it.w.r.k2) m = mMul(it.w.r.k2, m); if (it.sim) m = mMul(new FxSim(it.sim.prog, it.sim.mats, null, it.sim.seed).to(400).matrix(), m);
       for (let c = 0; c < 8; c++){ const x = d.box[c & 1][0], y = d.box[c >> 1 & 1][1], z = d.box[c >> 2][2]; top = Math.max(top, x * m[1] + y * m[4] + z * m[7] + m[10]); side = Math.max(side, Math.hypot(x * m[0] + y * m[3] + z * m[6] + m[9], x * m[2] + y * m[5] + z * m[8] + m[11])); }
     }
     for (const p of this.ptc?.values() || []) if (!p.w.arm && !p.w.r.s){ let m = this.hook(p.w); if (p.w.r.k2) m = mMul(p.w.r.k2, m); for (const e of p.w.def.emit) side = Math.max(side, Math.min(1.1, Math.hypot(...[0, 2].map(i => e.pos[0] * m[i] + e.pos[1] * m[3 + i] + e.pos[2] * m[6 + i] + m[9 + i])) + .1)); }
@@ -239,29 +241,33 @@ class Doll {
     const keep = new Set();
     for (const [key, it] of made){ keep.add(it); if (it.fresh){ it.fresh = false; this.build(it); } }
     for (const it of this.items.values()) if (!keep.has(it)) this.drop(it);
-    this.items = new Map(made); this.rays(rays); this.skin = this.items.get("skin0"); this.erase(); this.colors(); this.place(); this.trim(); this.fresh = true; return true;
+    this.items = new Map(made); this.rays(rays); this.skin = this.items.get("skin0"); this.erase(); this.colors(); this.place(); this.trim(); this.fresh = true;
+    this.r.domElement.parentElement?.classList.toggle("glow", [...this.items.values()].some(it => it.w.kind == "acc" && it.meshes.some(o => o.userData.glow)) || [...this.ptc.values()].some(p => p.w.def.mats.some(m => /ADD/.test(m.blend))));      // light needs a dark stage to be seen
+    return true;
   }
   rays(want){
     const now = this.ptc || (this.ptc = new Map());
     for (const [k, p] of now){ const w = want.get(k); if (w && w.r == p.w.r && w.at == p.w.at) continue; for (const g of p.ps.groups){ this.root.remove(g.pts); g.geo.dispose(); g.mat.uniforms.map.value?.dispose(); g.mat.dispose(); } now.delete(k); }
-    for (const [k, w] of want) if (!now.has(k)) now.set(k, {w, t: 0, ps: makeParticles(this.T, {...w.def, ...accTime(w.r.tl), mats: w.def.mats.map(m => ({...m, url: m.tex ? `${AV.base}${m.tex}.webp` : null}))}, this.root)});
+    for (const [k, w] of want) if (!now.has(k)) now.set(k, {w, t: 0, ps: makeParticles(this.T, {...w.def, t0: 0, D: 0, speed: 1, per: 0, cut: 0, ...accTime(w.r.tl), over: w.r.o, mats: w.def.mats.map(m => ({...m, url: m.tex ? `${AV.base}${m.tex}.webp` : null}))}, this.root)});
   }
   build(it){
     const T = this.T, {h, g} = it.d; it.meshes = []; it.group = new T.Group(); this.root.add(it.group);
     if (h.s){ it.bones = new Float32Array(h.s.length * 16); it.bt = new T.DataTexture(it.bones, 4, h.s.length, T.RGBAFormat, T.FloatType); it.xg = h.x?.map(() => new Float32Array(12)); it.hr = []; if (h.own){ it.op = newPose(h.x.length); it.ot = Math.random() * 900; } }
     else { it.group.matrixAutoUpdate = false; }
     const order = {skin: 0, face: 1, body: 2, leg: 3, arm: 3, hair: 4, head: 5, acc: 6}[it.w.kind], solid = it.w.solid, fx = it.w.kind == "acc" && it.w.C.fx[it.w.r.fx];
-    if (it.w.kind == "acc"){ it.fx = fx; it.tl = accTime(it.w.r.tl); it.t = it.ot = 0; it.spin = [0, 0, 0]; it.grow = [0, 0, 0]; }
-    const says = (what, name) => !!fx && [...fx.init, ...fx.ev].some(e => e[1] == what && (e[2] == name || e[2] == "*" || e[2] == null)), fades = it.tl && (it.tl.fin || it.tl.fout || it.tl.fc);
+    if (it.w.kind == "acc"){
+      it.tl = accTime(it.w.r.tl); it.t = it.ot = 0;
+      if (fx || it.tl) it.sim = new FxSim(fx, h.f.map(([name, , , , fl, kd]) => ({name, kd: [kd[0], kd[1], kd[2], kd[3] ?? 1], blend: fl & 32 ? "add" : fl & 2 ? "mixadd" : fl & 1 ? "mix" : "off", flat: !!(fl & 4)})), it.tl, fxSeed(it.w.r.fx, it.w.r));
+    }
     // each piece draws its own index ranges, so the shared geometry is never changed
     h.f.forEach(([name, start, count, , fl, kd, ref], k) => {
-      const own = Math.max(...kd) < .1; if (own) kd = [1, 1, 1];      // no diffuse colour: the texture shows as it is, only by ambient light
-      const add = fl & 2 || says("add", name), mix = !add && (fl & 1 || !solid && (fades || says("d", name))), [map, em] = it.tx[k];
+      const al = kd[3] ?? 1; kd = kd.slice(0, 3); const own = Math.max(...kd) < .1 && !(it.sim && !solid && fl & 4); if (own) kd = [1, 1, 1];      // no diffuse colour: the texture shows as it is, only by ambient light
+      const add = fl & 2, mix = !add && fl & 1, [map, em] = it.tx[k];
       const m = new T.ShaderMaterial({vertexShader: DOLL_VS, fragmentShader: DOLL_FS, side: T.DoubleSide, transparent: !!(mix || add), defines: h.s ? {SKIN: 1} : {},
-        uniforms: {t: {value: map}, em: {value: em || this.white}, hasEm: {value: em ? 1 : 0}, cut: {value: fl & 3 || add || mix && !(fl & 8) ? .02 : fl & 8 ? Math.max(.12, ref) : 0}, off: {value: new T.Vector2()}, op: {value: 1}, ek: {value: new T.Vector3(1, 1, 1)}, lit: {value: fl & 4 || add || says("unlit", name) || own ? 0 : 1}, kd: {value: new T.Vector3(...kd)}, hsv: {value: new T.Vector3(0, 1, 1)}, bt: {value: it.bt || null}}});
-      if (add) addBlend(T, m);
+        uniforms: {t: {value: map}, see: {value: add || mix ? 1 : 0}, em: {value: em || this.white}, hasEm: {value: em ? 1 : 0}, cut: {value: add ? 0 : mix ? .02 : fl & 8 ? Math.max(.12, ref) : 0}, off: {value: new T.Vector2()}, op: {value: al}, mu: {value: new T.Vector3(1, 1, 1)}, ad: {value: new T.Vector3()}, ek: {value: new T.Vector3(1, 1, 1)}, lit: {value: fl & 4 || add || own ? 0 : 1}, kd: {value: new T.Vector3(...kd)}, hsv: {value: new T.Vector3(0, 1, 1)}, bt: {value: it.bt || null}}});
+      setBlend(T, m, fl & 32 ? "add" : add ? "mixadd" : mix ? "mix" : "off"); if (it.w.r?.o) m.depthTest = false;
       const s = new T.BufferGeometry(); for (const a in g.attributes) s.setAttribute(a, g.attributes[a]); s.setIndex(g.index); s.setDrawRange(start, count);
-      const o = new T.Mesh(s, m); o.frustumCulled = false; o.renderOrder = order + (mix ? 10 : add ? 20 : 0); o.userData = {name, start, count, kd, add, lit: m.uniforms.lit.value, em: !!em}; it.group.add(o); it.meshes.push(o);
+      const o = new T.Mesh(s, m); o.frustumCulled = false; o.renderOrder = order + (add ? 20 : mix ? 10 : 0); o.userData = {name, start, count, kd, glow: !!add, own, lit: m.uniforms.lit.value, em: !!em}; it.group.add(o); it.meshes.push(o);
     });
   }
   drop(it){ this.root.remove(it.group); for (const o of it.meshes || []){ o.geometry.index = null; for (const a in o.geometry.attributes) delete o.geometry.attributes[a]; o.geometry.dispose(); o.material.dispose(); } it.bt?.dispose(); }
@@ -345,43 +351,45 @@ class Doll {
   // part of an attack: [start, length or 0, m/s forward, stays where it appeared, takes the weapon's colour]; time since it began, or -1
   since([t, len]){ const s = this.clip == "atk" && this.motion.armed ? this.t - t : -1; return len && s > len ? -1 : s; }
   shotAt(o, s){ const r = o.w.r.s, m = r[3] ? o.hold || (o.hold = this.hook(o.w).slice()) : this.hook(o.w); if (r[2]) m[11] -= r[2] * s / 1000; return m; }
-  // an accessory now: its timeline, colours, scrolling textures, spin and size. null = not showing
+  // an effect or accessory now: its clock, script, colours and place. null = not showing
   accAt(it, dt){
-    const sh = it.w.r.s; if (sh){ it.t = this.since(sh); if (it.t < 0){ it.hold = null; it.group.visible = false; return null; } } else if (!this.still) it.t += dt;
-    if (it.w.r.fb != null){ const lap = it.tl?.per > 0 ? Math.floor(it.t / it.tl.per) : 0; if (lap !== it.lap){ it.lap = lap; it.fx = it.w.C.fx[Math.random() < .5 ? it.w.r.fb : it.w.r.fx]; } }      // a script that picks its scene at random
-    let t = it.t, a = 1, tint = null; const go = this.still ? 0 : dt / 1000;
-    if (it.tl){ const e = efxTime(it.tl, t); it.group.visible = !!e; if (!e) return null; t = e.st; a = e.a; tint = e.c; it.ot = t; }
-    let at = sh ? this.shotAt(it, it.t) : this.along(it, it.t, go); if (!it.fx && !it.tl) return at;
-    const s = it.fx ? fxState(it.fx, t) : {d: {}, e: {}, uv: {}, uvto: {}}, of = (o, n) => o[n] !== undefined ? o[n] : o["*"], k = tint || [1, 1, 1, 1], paint = fadeKeeps(it.tl);
-    for (const o of it.meshes){
-      const {name, kd, add} = o.userData, u = o.material.uniforms, d = of(s.d, name), v = d ? Math.max(...d) : 1, to = of(s.uvto, name), uv = of(s.uv, name);
-      if (it.w.solid && !add){      // the weapon itself: colour and glow of its script; black without a glow means it shines by its own texture
-        const e = of(s.e, name), self = d && !e && v < .05; u.kd.value.set(...kd.map((x, i) => self ? 1 : x * (d ? d[i] : 1))); u.lit.value = self ? 0 : o.userData.lit;
-        if (e){ u.ek.value.set(...e); u.hasEm.value = 1; }
-      } else if (add){ const g = a * k[3]; u.kd.value.set(...(d || (paint ? [1, 1, 1] : kd)).map((x, i) => x * k[i] * g)); u.op.value = 1; } else { u.kd.value.set(...(d ? d.map(x => x / (v || 1)) : paint ? [1, 1, 1] : kd).map((x, i) => x * k[i])); u.op.value = v * a * k[3]; }
-      if (to) u.off.value.set(...to); else if (uv){ u.off.value.x = (u.off.value.x + uv[0] * go) % 1; u.off.value.y = (u.off.value.y + uv[1] * go) % 1; }
-    }
-    if (s.hsv && !it.w.hsv) for (const o of it.meshes) o.material.uniforms.hsv.value.set(...s.hsv);
-    return this.moved(it, s, t, go, at);
+    const r = it.w.r, sh = r.s; if (sh){ it.t = this.since(sh); if (it.t < 0){ it.hold = null; it.group.visible = false; return null; } } else if (!this.still) it.t += dt;
+    const T0 = this.still && !sh ? STILL + (it.tl?.t0 || 0) : it.t, c = fxClock(it.tl, T0); it.group.visible = !!c; if (!c){ it.stay = null; return null; }
+    if (it.tl) it.ot = c.s;
+    let at = sh ? this.shotAt(it, it.t) : this.along(it, T0);
+    if (r.w && !sh) at = this.stay(it, at, c.lap);
+    if (!it.sim) return at;
+    const sim = it.sim.to(c.s, c.lap); if (sim.dead){ it.group.visible = false; return null; }
+    for (const o of it.meshes) if (it.w.solid) this.paintWeapon(it, o, sim); else { const m = o.material, own = o.userData.own && !sim.touched[o.userData.name]; fxPaint(this.T, m, sim, o.userData.name); if (own) m.uniforms.kd.value.set(1, 1, 1); if (it.w.hsv) m.uniforms.hsv.value.set(...it.w.hsv);
+      const k = sim.mode[o.userData.name]; if (k){ o.renderOrder = k == "off" ? 6 : k == "mix" ? 16 : 26; m.uniforms.see.value = k == "off" ? 0 : 1; if (k != "off") m.uniforms.cut.value = k == "mix" ? .004 : 0; } m.uniforms.lit.value = own || sim.flat[o.userData.name] || o.userData.glow ? 0 : 1; }
+    at = mMul(sim.matrix(it.mv), at, it.mo || (it.mo = new Float32Array(12))); return sim.bb ? this.face(at, sim.bank) : at;
   }
-  // spin, size and drift that a script gives its effect; o keeps what adds up over time
-  moved(o, s, t, go, at){
-    if (!o.spin || t < (o.last || 0)){ o.spin = [0, 0, 0]; o.grow = [0, 0, 0]; } o.last = t;
-    if (s.zoomat) o.grow = o.grow.map((x, i) => t < 50 ? 0 : x + s.zoomat[i] * go); if (s.rot) o.spin = o.spin.map((x, i) => (x + s.rot[i] * go) % 360);
-    if (!(s.zoom || s.zoomat || s.rot || s.rotto || s.mv)) return at;
-    return mMul(mHPB(s.mv || [0, 0, 0], [0, 1, 2].map(i => ((s.rotto?.[i] || 0) + o.spin[i]) * Math.PI / 180), (s.zoom || [1, 1, 1]).map((x, i) => Math.max(.001, x + o.grow[i]))), at);
+  // the weapon itself: its script sets colour, glow and scrolling, the light stays. Black without a glow: it shines by its own texture
+  paintWeapon(it, o, sim){
+    const {name, kd, lit} = o.userData, u = o.material.uniforms, k = sim.kd.v[name], c = sim.cm.v[name]; if (!k) return; const said = sim.touched[name], self = said && Math.max(k[0], k[1], k[2]) < .05;
+    u.kd.value.set(...(self ? [1, 1, 1] : said ? k : kd)); u.lit.value = self || sim.flat[name] ? 0 : lit; u.off.value.set(...sim.uv.v[name].map(x => x % 1)); u.hsv.value.set(-c[0], c[1], c[2]); u.mu.value.set(c[3], c[4], c[5]); u.ad.value.set(c[6], c[7], c[8]); setBlend(this.T, o.material, sim.mode[name]);
+  }
+  // an effect that stays in the air where it appeared, until its next lap
+  stay(o, at, lap){ if (!o.stay || o.lap !== lap){ o.lap = lap; o.stay = at.slice(); } return o.stay; }
+  // turned to the camera, with the size it has
+  face(m, bank){
+    const T = this.T, q = this._q || (this._q = new T.Matrix4()), e = q.copy(this.root.matrixWorld).invert().multiply(this.cam.matrixWorld).elements, o = new Float32Array(12), a = bank * Math.PI / 180, c = Math.cos(a), s = Math.sin(a), n = i => Math.hypot(e[i], e[i + 1], e[i + 2]) || 1;
+    const X = [0, 1, 2].map(i => e[i] / n(0)), Y = [0, 1, 2].map(i => e[4 + i] / n(4)), Z = [0, 1, 2].map(i => e[8 + i] / n(8)), L = [0, 3, 6].map(i => Math.hypot(m[i], m[i + 1], m[i + 2]));
+    for (let i = 0; i < 3; i++){ o[i] = (X[i] * c + Y[i] * s) * L[0]; o[3 + i] = (Y[i] * c - X[i] * s) * L[1]; o[6 + i] = Z[i] * L[2]; o[9 + i] = m[9 + i]; } return o;
   }
   // where a piece hangs now; one started by another effect's script goes along with that effect
-  along(o, t, go){
+  along(o, t){
     const {px, k2} = o.w.r; let m = this.hook(o.w);
-    if (px){ const [f, t0, per, speed] = px, u = Math.max(0, per > 0 && t > t0 ? (t - t0) % per : t - t0) * speed; m = this.moved(o.by || (o.by = {}), fxState(o.w.C.fx[f], u), u, go, m); }
+    if (px){ const [f, t0, per, speed] = px, u = Math.max(0, t - t0), lap = per > 0 ? Math.floor(u / per) : 0, sim = o.by || (o.by = new FxSim(o.w.C.fx[f], [], null, fxSeed(f, o.w.r))); m = mMul(sim.to((u - lap * per) * speed, Math.round(t0 + lap * per)).matrix(), m); if (sim.bb) m = this.face(m, sim.bank); }
     return k2 ? mMul(k2, m) : m;
   }
   sparks(dt){
-    const T = this.T, size = this.r.domElement.height / (2 * Math.tan(this.cam.fov * Math.PI / 360));
+    const T = this.T; if (this.still){ if (this.warm == this.ptc.size) return; this.warm = this.ptc.size; }
     for (const p of this.ptc.values()){
-      const sh = p.w.r.s, s = sh ? this.since(sh) : 0; if (s < 0) p.hold = null; p.t = sh ? s : p.t + (this.still ? 0 : dt); const m = sh && s >= 0 ? this.shotAt(p, s) : this.along(p, p.t, this.still ? 0 : dt / 1000), e = efxTime(p.ps.def, p.t), W = new T.Matrix4().set(m[0], m[3], m[6], m[9], m[1], m[4], m[7], m[10], m[2], m[5], m[8], m[11], 0, 0, 0, 1);
-      for (const g of p.ps.groups){ g.mat.uniforms.uScale.value = size; g.pts.visible = !(p.w.arm && this.away); } stepParticles(T, p.ps, p.t, this.still ? 0 : dt / 1000, W, e ? e.a : 1, e && e.c);
+      const sh = p.w.r.s, s = sh ? this.since(sh) : 0; if (s < 0) p.hold = null;
+      const step = d => { p.t = sh ? s : p.t + d; let m = sh && s >= 0 ? this.shotAt(p, s) : this.along(p, p.t); if (p.w.r.w && !sh){ const c = fxClock(p.ps.def, p.t); if (c) m = this.stay(p, m, c.lap); else p.stay = null; } const W = new T.Matrix4().set(m[0], m[3], m[6], m[9], m[1], m[4], m[7], m[10], m[2], m[5], m[8], m[11], 0, 0, 0, 1); stepParticles(T, p.ps, p.t, d / 1000, W); };
+      if (this.still) for (let i = 0; i < STILL + (p.ps.def.t0 || 0); i += 40) step(40); else step(dt);
+      for (const g of p.ps.groups) g.pts.visible = !(p.w.arm && this.away);
     }
   }
   // sleeves, ribbons, long hair: the bone stays partly the way it hangs on a standing body, and gets there with a little delay

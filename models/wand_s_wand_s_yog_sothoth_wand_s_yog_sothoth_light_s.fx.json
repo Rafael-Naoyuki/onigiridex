@@ -1,1 +1,1 @@
-{"fx":{"init":[],"ev":[[0,"d","wand_s_yog_sothoth",[0.0,0.0,0.0],0]],"len":1000},"e":[]}
+{"fx":{"f":{"setup":[[],[]],"start":[[],[["l","mat",["'","wand_s_yog_sothoth"]],["x",["f","setDiffuse",[255,["$","mat"]]]],["x",["f","pass",[1000]]]]]},"s":"start"},"e":[]}

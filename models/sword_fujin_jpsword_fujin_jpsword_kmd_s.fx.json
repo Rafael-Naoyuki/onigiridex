@@ -1,1 +1,1 @@
-{"fx":{"init":[],"ev":[[0,"nodepth","katana"],[0,"d","katana",[0.0,0.0,0.0],10.0]],"len":0},"e":[]}
+{"fx":{"f":{"setup":[[],[]],"show_weapon":[[],[["x",["f","setShaderMode",[["$","KGL_SHADING"],["'","katana"]]]],["x",["f","setBlendMode",[["$","KGL_MIX"],["'","katana"]]]],["x",["f","setDepthMask",[["$","KGL_OFF"],["'","katana"]]]],["x",["f","fadeDiffuseTo",[0,10,["'","katana"]]]]]],"start":[[],[["x",["f","show_weapon",[]]]]]},"s":"start"},"e":[]}

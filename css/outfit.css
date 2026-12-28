@@ -2,7 +2,7 @@
 .oe{display:grid;grid-template-columns:minmax(0,1fr) 440px;gap:18px;align-items:start}
 .oe-left{position:sticky;top:calc(var(--hdr,60px) + 12px);min-width:0}
 .oe-stage{position:relative;height:clamp(380px,calc(100vh - 466px),720px);overflow:hidden;border:1px solid color-mix(in srgb,var(--gold) 38%,var(--line));border-radius:var(--radius,14px);background:radial-gradient(circle at 50% 38%,#6d3d3c,#35191b 62%,#1c0d10)}
-:root[data-theme="light"] .oe-stage{background:radial-gradient(circle at 50% 38%,#fffaf0,#ecdcbd 60%,#d8bf92)}
+:root[data-theme="light"] .oe-stage:not(.glow){background:radial-gradient(circle at 50% 38%,#fffaf0,#ecdcbd 60%,#d8bf92)}
 .oe-stage canvas{position:relative;z-index:1;display:block;width:100%;height:100%;cursor:grab;touch-action:pan-y}
 .oe-stage canvas:active{cursor:grabbing}
 .oe-tomoe{position:absolute;left:50%;top:34%;width:300px;height:285px;margin:-142px 0 0 -150px;background:url(../avatar/ui/tomoe.png) center/100% 100%;opacity:.28;animation:oe-spin 60s linear infinite}
@@ -18,7 +18,7 @@
 .oe-ib{display:grid;place-items:center;width:40px;height:40px;padding:0;border-radius:10px;border:1px solid #c99a45;background:rgba(20,12,12,.72);cursor:pointer}
 .oe-ib svg{width:20px;height:20px;color:#f0dcae}
 .oe-hint{position:absolute;z-index:2;left:14px;top:12px;max-width:min(172px,34%);margin:0;font-size:12.5px;line-height:1.45;color:#ecdcc4;opacity:.85;pointer-events:none;transition:opacity .5s}
-:root[data-theme="light"] .oe-hint{color:#5a4128}
+:root[data-theme="light"] .oe-stage:not(.glow) .oe-hint{color:#5a4128}
 .oe-hint.off{opacity:0}.oe-hint .t{display:none}
 @media (pointer:coarse){.oe-hint .m{display:none}.oe-hint .t{display:inline}}
 /* the large view: the character on the whole screen, the lists beside it */
