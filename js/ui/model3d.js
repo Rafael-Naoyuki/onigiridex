@@ -171,9 +171,17 @@ function setBlend(T, m, mode){
 }
 const FX_COLOR = `vec3 col(vec3 c, vec3 q){ float a = radians(q.x), l = dot(c, vec3(.299, .587, .114)); vec3 k = vec3(.57735), r = c * cos(a) + cross(k, c) * sin(a) + k * dot(k, c) * (1. - cos(a));
   float g = dot(r, vec3(.299, .587, .114)); return max(mix(vec3(g), r, q.y), 0.) * q.z; }`;
-const FX_VS = `varying vec2 u; void main(){ u = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }`;
-const FX_FS = `uniform sampler2D t; uniform vec3 kd, hsv, mu, ad; uniform vec2 off; uniform float op; varying vec2 u; ${FX_COLOR}
-void main(){ vec4 c = texture2D(t, u + off) * vec4(kd, op); c.rgb = col(c.rgb, hsv) * mu + ad * c.a; gl_FragColor = c; }`;
+const FX_VS = `varying vec2 u; varying vec4 vc;
+#ifdef VC
+attribute vec4 color;
+#endif
+void main(){ u = uv; vc = vec4(1.);
+#ifdef VC
+  vc = color;      // colour of each vertex, it often fades a mesh out at its ends
+#endif
+  gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }`;
+const FX_FS = `uniform sampler2D t; uniform vec3 kd, hsv, mu, ad; uniform vec2 off; uniform float op; varying vec2 u; varying vec4 vc; ${FX_COLOR}
+void main(){ vec4 c = texture2D(t, u + off) * vec4(kd, op) * vc; c.rgb = col(c.rgb, hsv) * mu + ad * c.a; gl_FragColor = c; }`;
 // what a script and the fades of its .kfx make of one material
 function fxPaint(T, m, sim, name){
   const u = m.uniforms, k = sim.kd.v[name], c = sim.cm.v[name]; if (!k) return;
@@ -272,10 +280,10 @@ function mountModel(){
         if (e){
           if (!x.tex){ o.visible = false; return; }      // the game files do not have its texture: it would be a solid shell
           const c = mt.color, mode = x.blend || "off";
-          mt = new T.ShaderMaterial({vertexShader: FX_VS, fragmentShader: FX_FS, side: T.DoubleSide, transparent: true, depthTest: !e.o, uniforms: {t: {value: fxTex(x.tex)}, kd: {value: new T.Vector3(c.r, c.g, c.b)}, op: {value: x.a ?? 1}, off: {value: new T.Vector2()}, hsv: {value: new T.Vector3(0, 1, 1)}, mu: {value: new T.Vector3(1, 1, 1)}, ad: {value: new T.Vector3()}}});
+          mt = new T.ShaderMaterial({defines: o.geometry.attributes.color ? {VC: 1} : {}, vertexShader: FX_VS, fragmentShader: FX_FS, side: T.DoubleSide, transparent: true, depthTest: !e.o, uniforms: {t: {value: fxTex(x.tex)}, kd: {value: new T.Vector3(c.r, c.g, c.b)}, op: {value: x.a ?? 1}, off: {value: new T.Vector2()}, hsv: {value: new T.Vector3(0, 1, 1)}, mu: {value: new T.Vector3(1, 1, 1)}, ad: {value: new T.Vector3()}}});
           setBlend(T, mt, mode); defs.push({name, kd: [c.r, c.g, c.b, x.a ?? 1], blend: mode, flat: !!x.unlit}); o.renderOrder = /add/.test(mode) ? 3 : 2;
         } else {
-          if (x.unlit || x.add){ const b = new T.MeshBasicMaterial({map: mt.map, color: mt.color.clone(), side: T.DoubleSide, transparent: true, alphaTest: mt.alphaTest}); b.name = name; mt = b; }
+          if (x.unlit || x.add){ const b = new T.MeshBasicMaterial({map: mt.map, color: mt.color.clone(), side: T.DoubleSide, transparent: true, alphaTest: mt.alphaTest, vertexColors: !!o.geometry.attributes.color}); b.name = name; mt = b; }
           if (x.add) setBlend(T, mt, "mixadd");
           if (mt.map){ mt.map = mt.map.clone(); mt.map.wrapS = mt.map.wrapT = T.RepeatWrapping; mt.map.needsUpdate = true; }
           if (mt.emissive && !mt.emissiveMap) mt.emissive.setRGB(0, 0, 0);

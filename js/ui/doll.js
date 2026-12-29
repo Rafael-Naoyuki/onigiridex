@@ -69,8 +69,15 @@ function clipPose(clip, t, track, n, start, o, tmp){
   return at(i, t, o);
 }
 
-const DOLL_VS = `attribute vec4 aj, aw; varying vec2 u; varying vec3 n; uniform highp sampler2D bt;
-void main(){ u = uv; vec3 P = position, N = normal;
+const DOLL_VS = `attribute vec4 aj, aw; varying vec2 u; varying vec3 n; uniform highp sampler2D bt; varying vec4 vc;
+#ifdef VC
+attribute vec4 tint;
+#endif
+void main(){ u = uv; vc = vec4(1.);
+#ifdef VC
+  vc = tint;      // colour of each vertex, it often fades an effect out at its ends
+#endif
+  vec3 P = position, N = normal;
 #ifdef SKIN
   vec3 p = vec3(0.), m = vec3(0.);
   for (int i = 0; i < 4; i++){ float w = aw[i]; if (w <= 0.) continue; int j = int(aj[i] + .5);
@@ -79,15 +86,15 @@ void main(){ u = uv; vec3 P = position, N = normal;
   P = p; N = m;
 #endif
   n = normalize(normalMatrix * N); gl_Position = projectionMatrix * modelViewMatrix * vec4(P, 1.); }`;
-const DOLL_FS = `uniform sampler2D t, em; uniform float cut, see, lit, hasEm; uniform vec3 kd, hsv; uniform vec2 off; uniform float op; uniform vec3 ek, mu, ad; varying vec2 u; varying vec3 n;
+const DOLL_FS = `uniform sampler2D t, em; uniform float cut, see, lit, hasEm; uniform vec3 kd, hsv; uniform vec2 off; uniform float op; uniform vec3 ek, mu, ad; varying vec2 u; varying vec3 n; varying vec4 vc;
 vec3 col(vec3 c){ float a = radians(hsv.x), l = dot(c, vec3(.299, .587, .114)); vec3 k = vec3(.57735), r = c * cos(a) + cross(k, c) * sin(a) + k * dot(k, c) * (1. - cos(a));
   float g = dot(r, vec3(.299, .587, .114)); return max(mix(vec3(g), r, hsv.y), 0.) * hsv.z; }
-void main(){ vec4 c = texture2D(t, u + off); if (c.a < cut) discard; c.rgb = col(c.rgb) * mu + ad * c.a; vec3 N = normalize(n);
+void main(){ vec4 c = texture2D(t, u + off); c.a *= vc.a; if (c.a < cut) discard; c.rgb = col(c.rgb) * mu + ad * c.a; vec3 N = normalize(n);
  
   // the game's own light: a soft half-lambert, a little more from above, and a brighter outline. No hard shadow step and no
   // turned normals on the back of a strand: both made the hair look striped.
   float h = dot(N, normalize(vec3(-.35, .6, .75))) * .5 + .5, e = dot(N.xy, N.xy), s = mix(1., min(h * h * .62 + .44 + N.y * .05 + e * e * .08, 1.08), lit);
-  vec3 o = c.rgb * kd * s; if (hasEm > .5) o += texture2D(em, u).rgb * ek; gl_FragColor = vec4(o, (see < .5 ? 1. : c.a) * op); }`;
+  vec3 o = c.rgb * kd * vc.rgb * s; if (hasEm > .5) o += texture2D(em, u).rgb * ek; gl_FragColor = vec4(o, (see < .5 ? 1. : c.a) * op); }`;
 
 // a colour is one number: a palette place, or 100 and up for any mix (hue 0-360, saturation and brightness 0-100)
 const dollMix = (h, s, v) => 100 + h * 10201 + s * 101 + v, DOLL_MIX_MAX = dollMix(360, 100, 100);
@@ -196,6 +203,7 @@ class Doll {
     if (!this.geo.has(i)) this.geo.set(i, AV.bin(`${typeof i == "string" ? i : "m/" + this.ix.m[i]}.bin`).then(({h, take}) => {
       const T = this.T, g = new T.BufferGeometry(), v = h.v, P = take(Uint16Array, v * 3), N = take(Int8Array, v * 3), U = take(Uint16Array, v * 2);
       g.setAttribute("position", new T.Float16BufferAttribute(P, 3)); g.setAttribute("normal", new T.BufferAttribute(N, 3, true)); g.setAttribute("uv", new T.Float16BufferAttribute(U, 2));
+      if (h.c) g.setAttribute("tint", new T.BufferAttribute(take(Uint8Array, v * 4), 4, true));
       if (h.s){ g.setAttribute("aj", new T.BufferAttribute(take(Uint8Array, v * 4), 4)); g.setAttribute("aw", new T.BufferAttribute(take(Uint8Array, v * 4), 4, true)); }
       if (h.own){ const [a, b] = h.own.f, n = h.x.length, q = take(Int16Array, (b - a + 1) * n * 4), p = take(Float32Array, (b - a + 1) * n * 3), Q = new Float32Array(q.length); for (let k = 0; k < q.length; k++) Q[k] = q[k] / 32767; h.own.tr = {base: {a, b, q: Q, p}}; for (const e of h.own.tl.ev) e[1] = "base"; }
       const last = h.f[h.f.length - 1], I = take(Uint16Array, last[1] + last[2]); g.setIndex(new T.BufferAttribute(I, 1));
@@ -263,7 +271,7 @@ class Doll {
     h.f.forEach(([name, start, count, , fl, kd, ref], k) => {
       const al = kd[3] ?? 1; kd = kd.slice(0, 3); const own = Math.max(...kd) < .1 && !(it.sim && !solid && fl & 4); if (own) kd = [1, 1, 1];      // no diffuse colour: the texture shows as it is, only by ambient light
       const add = fl & 2, mix = !add && fl & 1, [map, em] = it.tx[k];
-      const m = new T.ShaderMaterial({vertexShader: DOLL_VS, fragmentShader: DOLL_FS, side: T.DoubleSide, transparent: !!(mix || add), defines: h.s ? {SKIN: 1} : {},
+      const m = new T.ShaderMaterial({vertexShader: DOLL_VS, fragmentShader: DOLL_FS, side: T.DoubleSide, transparent: !!(mix || add), defines: {...(h.s ? {SKIN: 1} : {}), ...(h.c ? {VC: 1} : {})},
         uniforms: {t: {value: map}, see: {value: add || mix ? 1 : 0}, em: {value: em || this.white}, hasEm: {value: em ? 1 : 0}, cut: {value: add ? 0 : mix ? .02 : fl & 8 ? Math.max(.12, ref) : 0}, off: {value: new T.Vector2()}, op: {value: al}, mu: {value: new T.Vector3(1, 1, 1)}, ad: {value: new T.Vector3()}, ek: {value: new T.Vector3(1, 1, 1)}, lit: {value: fl & 4 || add || own ? 0 : 1}, kd: {value: new T.Vector3(...kd)}, hsv: {value: new T.Vector3(0, 1, 1)}, bt: {value: it.bt || null}}});
       setBlend(T, m, fl & 32 ? "add" : add ? "mixadd" : mix ? "mix" : "off"); if (it.w.r?.o) m.depthTest = false;
       const s = new T.BufferGeometry(); for (const a in g.attributes) s.setAttribute(a, g.attributes[a]); s.setIndex(g.index); s.setDrawRange(start, count);
